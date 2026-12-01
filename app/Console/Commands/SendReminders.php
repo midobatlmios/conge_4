@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Company;
 use App\Services\Reminders;
+use App\Support\CurrentCompany;
 use Illuminate\Console\Command;
 
 /**
@@ -15,7 +17,18 @@ class SendReminders extends Command
 
     protected $description = 'Send the daily reminders (requests waiting, HR summary, data protection notice)';
 
-    public function handle(Reminders $reminders): int
+    public function handle(Reminders $reminders, CurrentCompany $current): int
+    {
+        // Each company in turn, with its own employees and settings.
+        foreach (Company::query()->orderBy('id')->get() as $company) {
+            $this->line("<options=bold>{$company->name}</>");
+            $current->run($company, fn () => $this->handleCompany($reminders));
+        }
+
+        return self::SUCCESS;
+    }
+
+    private function handleCompany(Reminders $reminders): int
     {
         $done = $reminders->run(send: ! $this->option('dry-run'));
 

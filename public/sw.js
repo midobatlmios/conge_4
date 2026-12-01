@@ -5,12 +5,12 @@
  * documents) and phones can be shared or lost:
  * - pages and data are NEVER cached, they always come from the server;
  * - only the built JS/CSS files (/build/assets, names change at every build)
- *   and the icons are cached, so the app opens faster;
+ *   and the icons (/app-icon, versioned with ?v=) are cached, so the app opens faster;
  * - without a connection, a page opened from the app shows offline.html.
  *
  * Bump VERSION when this file or offline.html changes.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `conge-${VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
@@ -18,7 +18,7 @@ self.addEventListener('install', (event) => {
     event.waitUntil(
         caches
             .open(CACHE)
-            .then((cache) => cache.addAll([OFFLINE_URL, '/icons/icon-192.png']))
+            .then((cache) => cache.addAll([OFFLINE_URL]))
             .then(() => self.skipWaiting()),
     );
 });
@@ -46,7 +46,7 @@ self.addEventListener('fetch', (event) => {
     }
 
     // Built files and icons never change under the same name: cache first.
-    if (url.pathname.startsWith('/build/assets/') || url.pathname.startsWith('/icons/')) {
+    if (url.pathname.startsWith('/build/assets/') || url.pathname.startsWith('/app-icon/')) {
         event.respondWith(
             caches.match(request).then(
                 (cached) =>

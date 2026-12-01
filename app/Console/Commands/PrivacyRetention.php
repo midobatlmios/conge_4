@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Company;
 use App\Services\DataRetention;
+use App\Support\CurrentCompany;
 use Illuminate\Console\Command;
 
 /**
@@ -15,7 +17,18 @@ class PrivacyRetention extends Command
 
     protected $description = 'Apply the personal data retention periods (loi 09-08)';
 
-    public function handle(DataRetention $retention): int
+    public function handle(DataRetention $retention, CurrentCompany $current): int
+    {
+        // Each company in turn, with its own employees and settings.
+        foreach (Company::query()->orderBy('id')->get() as $company) {
+            $this->line("<options=bold>{$company->name}</>");
+            $current->run($company, fn () => $this->handleCompany($retention));
+        }
+
+        return self::SUCCESS;
+    }
+
+    private function handleCompany(DataRetention $retention): int
     {
         $due = $retention->due();
 

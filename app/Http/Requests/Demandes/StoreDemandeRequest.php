@@ -4,7 +4,7 @@ namespace App\Http\Requests\Demandes;
 
 use App\Http\Controllers\DemandeDocumentController;
 use App\Models\Demande;
-use Illuminate\Validation\Rule;
+use App\Models\User;
 
 class StoreDemandeRequest extends LeaveRequestForm
 {
@@ -20,7 +20,7 @@ class StoreDemandeRequest extends LeaveRequestForm
         // Only admins may file for someone else; an employee's user_id is ignored.
         if ($this->actor()->can('createForOthers', Demande::class)) {
             // Deactivated employees (who have left) can't receive new requests.
-            $rules['user_id'] = ['nullable', 'integer', Rule::exists('users', 'id')->whereNull('deactivated_at')];
+            $rules['user_id'] = ['nullable', 'integer', User::existsInCompany()->whereNull('deactivated_at')];
         }
 
         return $rules;

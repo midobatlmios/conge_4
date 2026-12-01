@@ -55,7 +55,7 @@ class DelegationController extends Controller
             'delegate_id' => [
                 'required',
                 'integer',
-                Rule::exists('users', 'id')->whereNull('deactivated_at'),
+                User::existsInCompany()->whereNull('deactivated_at'),
                 Rule::notIn([$manager->id]),
             ],
             'starts_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],

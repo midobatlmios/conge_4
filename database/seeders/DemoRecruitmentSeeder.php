@@ -4,9 +4,11 @@ namespace Database\Seeders;
 
 use App\Models\Candidate;
 use App\Models\CandidateInterview;
+use App\Models\Company;
 use App\Models\Department;
 use App\Models\JobOffer;
 use App\Models\User;
+use App\Support\CurrentCompany;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -25,6 +27,8 @@ class DemoRecruitmentSeeder extends Seeder
 {
     public function run(): void
     {
+        // Seeded data belongs to company #1.
+        app(CurrentCompany::class)->set(Company::FIRST);
         if (JobOffer::exists()) {
             $this->command?->warn('Des offres d’emploi existent déjà : rien n’est ajouté.');
 

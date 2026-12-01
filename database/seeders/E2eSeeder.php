@@ -3,8 +3,10 @@
 namespace Database\Seeders;
 
 use App\Enums\Role;
+use App\Models\Company;
 use App\Models\Department;
 use App\Models\User;
+use App\Support\CurrentCompany;
 use Illuminate\Database\Seeder;
 
 /**
@@ -18,6 +20,8 @@ class E2eSeeder extends Seeder
 
     public function run(): void
     {
+        // Seeded data belongs to company #1.
+        app(CurrentCompany::class)->set(Company::FIRST);
         $department = Department::create(['name' => 'Comptabilité']);
 
         $this->account('admin@e2e.test', 'Amal Admin', Role::Admin, ['hire_date' => '2012-01-02']);

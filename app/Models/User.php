@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\Role;
+use App\Models\Concerns\BelongsToCompany;
+use App\Support\CurrentCompany;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,8 +12,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 
 /**
+ * @property int $company_id
  * @property Role $role
  * @property string|null $matricule
  * @property int|null $department_id
@@ -22,7 +27,7 @@ use Illuminate\Notifications\Notifiable;
 class User extends Authenticatable implements \Illuminate\Contracts\Translation\HasLocalePreference
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable;
+    use BelongsToCompany, HasFactory, Notifiable;
 
     /**
      * The attributes that are mass assignable.
@@ -66,6 +71,15 @@ class User extends Authenticatable implements \Illuminate\Contracts\Translation\
         'anonymized_at' => 'datetime',
         'hire_date' => 'date:Y-m-d',
     ];
+
+    /**
+     * For validation: an id of a user of the current company. The plain
+     * exists:users rule reads the table directly and would accept anyone's.
+     */
+    public static function existsInCompany(): Exists
+    {
+        return Rule::exists('users', 'id')->where('company_id', app(CurrentCompany::class)->idOrFail());
+    }
 
     /** E-mails (password reset…) in the recipient's language, not the sender's. */
     public function preferredLocale(): string

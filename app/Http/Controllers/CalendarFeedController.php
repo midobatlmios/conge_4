@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Scopes\CompanyScope;
 use App\Models\User;
 use App\Services\IcalFeed;
+use App\Support\CurrentCompany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -50,8 +52,10 @@ class CalendarFeedController extends Controller
     /** The .ics file. Unknown token, account deactivated, or no team: not found. */
     public function feed(string $token, string $feed, IcalFeed $ical): HttpResponse
     {
-        $user = User::where('calendar_token', $token)->whereNull('deactivated_at')->first();
+        // No one is logged in: the token finds the user in any company, whose company then applies.
+        $user = User::withoutGlobalScope(CompanyScope::class)->where('calendar_token', $token)->whereNull('deactivated_at')->first();
         abort_unless($user && in_array($feed, ['me', 'team'], true), 404);
+        app(CurrentCompany::class)->set($user->company_id);
         abort_if($feed === 'team' && ! $user->approvesRequests(), 404);
 
         return response($feed === 'me' ? $ical->mine($user) : $ical->team($user), 200, [

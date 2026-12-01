@@ -121,6 +121,142 @@ See also 4.5 (installable on phone) and 4.6 (Arabic / English).
 
 ---
 
+## 7. Complete SIRH: remaining modules
+
+What a full SIRH still has that this app does not yet. Each item is new;
+nothing below is built.
+
+### Whole employee lifecycle (do first)
+
+| # | Item | Why | Size |
+|---|------|-----|------|
+| 7.1 | **Onboarding / offboarding**: arrival and departure checklists (tasks per role: IT, HR, manager); departure reason, notice period, final settlement (solde de tout compte: leave not taken, prorated pay, severance), certificat de travail and reçu pour solde de tout compte as PDF; deactivates the account at the end | Closes the employee lifecycle from hire to exit | L |
+| 7.2 | **Training (formation)**: yearly training plan, sessions, participants, attendance, cost; links to "training needs" from annual reviews; OFPPT / CSF refund tracking (contrats spéciaux de formation); skills matrix per employee | Second most asked module after payroll; feeds performance | M |
+| 7.3 | **Expense reports (notes de frais)**: employee submits with receipt photo → manager → HR approves; categories and ceilings; approved amounts added to the next payslip as a non-taxable reimbursement | Daily need, and plugs straight into payroll | M |
+| 7.4 | **Yearly tax filing (état 9421 / Simpl-IR)**: annual income-tax return built from locked payslips (XML/EDI export to verify on the DGI portal), plus each employee's yearly income summary | Legal yearly obligation; completes payroll | M |
+
+### HR administration
+
+| # | Item | Why | Size |
+|---|------|-----|------|
+| 7.5 | **Disciplinary records**: warning (avertissement), reprimand (blâme), suspension (mise à pied), with the legal steps (convocation, hearing within 8 days, written decision) and PDFs; visible to HR only | Labour Code procedure HR must be able to prove | M |
+| 7.6 | **Equipment**: laptops, phones, badges, cars, keys handed out and returned (with a signed handover PDF); checked in the offboarding checklist | Avoids lost assets when people leave | S |
+| 7.7 | **Occupational health**: medical check visits (embauche, periodic) with reminders, workplace accidents (accidents du travail) with the 48 h declaration reminder | Legal follow-up, today done on paper | S |
+
+### Pay and benefits
+
+| # | Item | Why | Size |
+|---|------|-----|------|
+| 7.8 | **Benefits**: CIMR pension and health insurance (mutuelle / AMO complémentaire) per employee, rates per company, deductions on payslips | Most companies have them; payroll is wrong without | M |
+| 7.9 | **Loans and salary advances**: one loan repaid in monthly instalments, deducted automatically until paid off (payroll v2 only has manual advances) | Frequent request; removes manual work each month | S |
+
+### Platform
+
+| # | Item | Why | Size |
+|---|------|-----|------|
+| 7.10 | **Shift planning**: several work schedules and rotating shifts per team; attendance and overtime use the employee's schedule (today one company schedule) | Needed for factories, shops, call centres | L |
+| 7.11 | **Electronic signature**: employees sign contracts, attestations, handover and disciplinary PDFs in the app (simple signature + timestamp + audit trail) | Removes printing and scanning | M |
+| 7.12 | **Announcements and HR library**: company news, internal rules, policies, with read receipts | Internal communication in one place | S |
+| 7.13 | **Integrations**: REST API with tokens, sign-in with Google / Microsoft (SSO), accounting export of the payroll journal | Fits into the company's other tools | M |
+| 7.14 | **Mobile app**: finish the installable app (PWA) with offline pages and push notifications for approvals and clock-in | Employees use HR tools from their phone | M |
+
+## 8. Multi-company SaaS
+
+Turn the app into one platform used by many companies: each company has its
+own subdomain, data, settings and dashboard; the platform owner (super-admin)
+sees companies, usage and revenue. Personal project: billing is simulated
+(invoices marked paid by hand, no payment gateway).
+
+**Decisions:** self sign-up, no trial; **50 DH per active employee per month**,
+or **40 DH per employee per month if paid yearly**; one database with a
+`company_id` on every company-owned table, filtered automatically; one
+subdomain per company (`atlas.example.ma`); the super-admin sees counts, never
+employees' personal data; an e-mail address belongs to one company (stays
+unique app-wide).
+
+**Rules for every task below (to keep risk low):**
+- One task = one small change that leaves the app working, tests green and
+  deployable. Never two modules in one task.
+- New `company_id` columns are added nullable, filled with company #1, then
+  made required — in the same migration, so existing data never breaks.
+- Every module task ends with **isolation tests**: a user of company B gets
+  404 on company A's pages, files, exports and PDFs, and sees none of its rows
+  in lists, counts or Excel files.
+- Until phase C, the deployed app keeps working exactly as today (one company).
+
+### Phase A — Foundations (nothing visible changes)
+
+| # | Task | Done when | Size |
+|---|------|-----------|------|
+| 8.1 | `companies` table + `Company` model (name, slug, status, created_at); migration creates company #1 from the current `company_settings` row and links it (`company_settings.company_id`) | Existing app unchanged; company #1 exists | S |
+| 8.2 | `users.company_id` (backfilled to #1, required, indexed); `User::company()` | All users belong to company #1 | S |
+| 8.3 | `CurrentCompany` service (set from the logged-in user; set explicitly in commands, jobs, tests) + `BelongsToCompany` trait (global scope filtering on the current company, fills `company_id` on create, throws if no company is set) — applied to no model yet | Trait unit-tested on a test model | S |
+| 8.4 | Isolation test helpers: `TwoCompanies` setup (A and B with an admin, RH, employee each), `assertCannotSee()` / `assertNotFoundFor()` helpers; `UserFactory` gets a company by default | Helpers used by one sample test | S |
+| 8.5 | Apply `BelongsToCompany` to `User`; login, password reset, invitations and user lists stay inside the company | Users of B invisible to A; tests green | M |
+
+### Phase B — Make each module per-company (one task each)
+
+Each task: add `company_id` (nullable → backfill #1 → required, index), apply
+the trait, turn app-wide unique indexes into `(company_id, …)`, fix any raw
+`DB::table` query, add isolation tests.
+
+| # | Task | Watch out for | Size |
+|---|------|---------------|------|
+| 8.6 | Departments, sites | Unique names per company | S |
+| 8.7 | Holidays | `Holiday::keys()` cache keyed by company (+ site); seed the national holidays for each new company | S |
+| 8.8 | Company settings per company (`CompanySetting::current()` → current company's row); branding shared prop, logo route `/brand/logo` per company | Guests (sign-in page) need the company too — until 8.23 fall back to #1 | M |
+| 8.9 | Leave rules per company: move `config/conge.php` rules (allowance, caps, carry-over, half days, documents…) to a `leave_settings` JSON on the company; config values become defaults | `LeaveCalculator` reads the company's rules | M |
+| 8.10 | Leave requests: `demandes`, `demande_events`, `demande_documents`, approval delegations | Audit trail has no FK — add `company_id` explicitly | M |
+| 8.11 | Attendance: records, corrections, schedule | Schedule already lives in company settings (8.8) | S |
+| 8.12 | Employee record: profiles (`cin_hash` unique per company), contracts, career changes, employee documents | Encrypted fields unchanged | M |
+| 8.13 | Attestations | Numbering `ATT-YYYY-NNNN` per company | S |
+| 8.14 | Payroll runs + payslips | Journal, CNSS list and e-BDS file only for the run's company | M |
+| 8.15 | Payroll rates per company: `config/payroll.php` → company settings (defaults copied at creation), editable by Admin | Payslip calculator reads company rates | M |
+| 8.16 | Performance: campaigns, reviews, objectives | One open campaign per company | S |
+| 8.17 | Recruitment: job offers (slug unique per company), candidates, interviews; careers page shows only the company's offers | Public page has no logged-in user — company from the URL (until 8.23: #1) | M |
+| 8.18 | Data protection: access log, retention, export; `privacy:retention` loops over companies | Each company's CNDP number/contact | S |
+| 8.19 | Notifications & background jobs: `reminders:send` loops over companies and sets `CurrentCompany`; reminder logs, invitation tokens; queued jobs carry the company | A reminder never lists another company's people | M |
+| 8.20 | Reports: overview, indicators (Excel/PDF), payroll export, org chart, calendar + iCal feeds, Excel import/template | Token feeds resolve the company from the user | M |
+| 8.21 | Files: store uploads under `companies/{id}/…` (documents, certificates, CVs, logos, imports) + command that moves existing files of #1 | Old paths keep working until the move ran | M |
+| 8.22 | Safety audit: search for `withoutGlobalScopes`, `DB::table`, raw SQL, queries in commands; one test per route that company B gets 404/403 on every company-A URL (generated from the route list) | Full PHP suite + e2e green | M |
+
+### Phase C — Subdomains and sign-up
+
+| # | Task | Done when | Size |
+|---|------|-----------|------|
+| 8.23 | Subdomain routing: `{slug}.domain` sets `CurrentCompany` (guests included); unknown slug → 404; a user can only log in on their company's subdomain; local dev with `*.localhost`; wildcard domain on Laravel Cloud (DEPLOY.md) | Company #1 works on its subdomain | M |
+| 8.24 | Main domain = public site: product presentation, modules, prices (50 DH / 40 DH yearly, price calculator), "Créer mon espace" | Page translated FR/AR/EN | M |
+| 8.25 | Sign-up: company name, subdomain (checked, reserved words), admin name/e-mail/password, billing cycle, terms + CNDP; creates company, defaults (settings, holidays, leave + payroll rules), first Admin, e-mail verification; redirects to the subdomain | New company usable end to end; rate-limited | M |
+| 8.26 | Welcome checklist on the new company's dashboard: logo/colors, departments, schedule, import employees, invite them | Disappears when done or dismissed | S |
+| 8.27 | Company "Abonnement" page for the Admin: plan, billing cycle, active employees, next invoice estimate, change cycle | Admin only | S |
+
+### Phase D — Super-admin (platform owner)
+
+| # | Task | Done when | Size |
+|---|------|-----------|------|
+| 8.28 | Separate `platform_admins` table + guard, login on `admin.domain`, command `platform:admin` to create one; no access to company pages | Company users can't reach it and vice versa | S |
+| 8.29 | Companies list: name, subdomain, status, cycle, active employees, sign-up date, last activity; search/filter | Counts only, no personal data | S |
+| 8.30 | Company detail: usage per module (requests, clock-ins, payslips, reviews, applications per month), active users, last logins, invoices; suspend / reactivate | Suspended company sees a "compte suspendu" page | M |
+| 8.31 | Platform dashboard: companies by status, total employees, monthly revenue, yearly vs monthly, sign-ups per month chart, companies inactive 14+ days ("à risque") | Numbers match the lists | M |
+| 8.32 | Support access ("voir en tant que"): only if the company Admin allowed it, time-limited, read-only, written to the company's access log | Company Admin sees who looked and when | M |
+
+### Phase E — Billing (simulated)
+
+| # | Task | Done when | Size |
+|---|------|-----------|------|
+| 8.33 | `invoices` table + numbering; monthly command: active employees during the month × 50 DH (yearly companies: 40 DH × employees × 12 at the start of their year, adjustment for added employees) | Amounts tested on edge cases (hire/leave mid-month) | M |
+| 8.34 | Invoice PDF + list on the company's Abonnement page | Downloadable by the company Admin | S |
+| 8.35 | Super-admin marks an invoice paid (date, method, reference); unpaid 15 days after due → company read-only (can log in, view, export; can't create or edit) with a banner; paid → back to normal | Read-only middleware tested | M |
+| 8.36 | Company closes its account: full data export (ZIP), then deletion after 30 days (command) | Other companies' data untouched | M |
+
+### Phase F — Finish
+
+| # | Task | Done when | Size |
+|---|------|-----------|------|
+| 8.37 | Demo platform: `demo:reset` builds 4–5 fictional companies of different sizes/cycles/statuses (one late payer, one inactive) + a super-admin, so every dashboard shows realistic numbers | Platform dashboard looks alive | M |
+| 8.38 | E2E: sign-up → new company → import → leave request; company B can't see A; super-admin flows | New e2e specs green | M |
+| 8.39 | Docs: README, DEPLOY.md (wildcard domain, scheduler), Aide pages for the company Admin and the super-admin | — | S |
+
 ### Suggested order
 
 1. **1.1, 1.2, 3.1** — quick wins that remove real blockers.
@@ -129,3 +265,5 @@ See also 4.5 (installable on phone) and 4.6 (Arabic / English).
 4. **1.3, 1.4, 3.2** — robustness.
 5. **1.5** when it's time to deploy; **section 5** before showing it to anyone.
 6. **6.1 → 6.2 → 6.3 → 6.16 + 6.15** — sick leave, attestations, contracts, then demo data and branding: the shortest path to being seen as an HR application.
+7. **7.1 → 7.2 → 7.3 → 7.4** — offboarding, training, expense reports and the yearly tax filing: the whole employee lifecycle, hire to exit. Then 7.8 + 7.9 (payroll), then the rest.
+8. **Section 8 strictly in order, one task at a time** (8.1 → 8.39): foundations, then one module at a time with isolation tests, then subdomains, super-admin and billing. Deploy after each phase.

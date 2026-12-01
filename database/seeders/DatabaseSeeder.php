@@ -3,7 +3,9 @@
 namespace Database\Seeders;
 
 use App\Enums\Role;
+use App\Models\Company;
 use App\Models\User;
+use App\Support\CurrentCompany;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -16,6 +18,8 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // Seeded data belongs to company #1.
+        app(CurrentCompany::class)->set(Company::FIRST);
         $this->createAccount('admin@example.com', 'Admin', Role::Admin);
         $this->createAccount('rh@example.com', 'RH', Role::Hr);
         $this->createAccount('paie@example.com', 'Paie', Role::Payroll);

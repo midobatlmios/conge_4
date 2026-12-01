@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AppManifestController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceCorrectionController;
 use App\Http\Controllers\AttendanceReportController;
@@ -38,6 +39,10 @@ use Inertia\Inertia;
 
 // The company logo, shown on the sign-in pages too (not sensitive).
 Route::get('/brand/logo', [CompanyController::class, 'logo'])->name('brand.logo');
+
+// Installable app (PWA): manifest and home-screen icons from the company branding.
+Route::get('/manifest.webmanifest', [AppManifestController::class, 'manifest'])->name('pwa.manifest');
+Route::get('/app-icon/{variant}.png', [AppManifestController::class, 'icon'])->whereIn('variant', array_keys(AppManifestController::ICONS))->name('pwa.icon');
 
 // Public careers page: published offers and applications (rate-limited).
 Route::get('/carrieres', [CareersController::class, 'index'])->name('careers.index');

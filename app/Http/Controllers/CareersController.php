@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Company;
 use App\Models\CompanySetting;
 use App\Models\JobOffer;
 use App\Notifications\AppNotice;
+use App\Support\CurrentCompany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -17,6 +19,13 @@ use Inertia\Response;
  */
 class CareersController extends Controller
 {
+    public function __construct()
+    {
+        // Visitors are not logged in: until each company has its own careers
+        // subdomain (8.23), the careers page is company #1's.
+        app(CurrentCompany::class)->set(Company::FIRST);
+    }
+
     public function index(): Response
     {
         return Inertia::render('Careers/Index', [

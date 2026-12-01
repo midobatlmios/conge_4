@@ -2,10 +2,12 @@
 
 namespace Database\Seeders;
 
+use App\Models\Company;
 use App\Models\Objective;
 use App\Models\Review;
 use App\Models\ReviewCampaign;
 use App\Models\User;
+use App\Support\CurrentCompany;
 use Illuminate\Database\Seeder;
 
 /**
@@ -33,6 +35,8 @@ class DemoReviewSeeder extends Seeder
 
     public function run(): void
     {
+        // Seeded data belongs to company #1.
+        app(CurrentCompany::class)->set(Company::FIRST);
         if (ReviewCampaign::exists()) {
             $this->command?->warn('Des campagnes d’entretiens existent déjà : rien n’est ajouté.');
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -11,6 +12,7 @@ use Illuminate\Support\Str;
  * sidebar and on the sign-in pages. A single row (current()). The logo is a
  * PNG/JPG on the private disk, served by /brand/logo and embedded in PDFs.
  *
+ * @property int $company_id
  * @property string|null $name
  * @property string|null $city
  * @property string|null $brand_color
@@ -45,6 +47,18 @@ class CompanySetting extends Model
     protected $casts = ['attendance_started_on' => 'date:Y-m-d', 'late_tolerance_minutes' => 'integer'];
 
     protected $hidden = ['logo_path'];
+
+    protected static function booted(): void
+    {
+        // Until requests know their company, the one settings row is company #1's.
+        static::creating(fn (self $settings) => $settings->company_id ??= Company::FIRST);
+    }
+
+    /** @return BelongsTo<Company, $this> */
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
 
     public static function current(): self
     {

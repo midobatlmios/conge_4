@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Company;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -24,6 +25,8 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
+            // The company every existing test assumes; forCompany() for another one.
+            'company_id' => Company::FIRST,
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
@@ -35,6 +38,12 @@ class UserFactory extends Factory
             // now() follows travelTo() in tests; Faker's relative dates use the real clock.
             'hire_date' => fake()->dateTimeBetween(now()->subYears(4), now()->subYear())->format('Y-m-d'),
         ];
+    }
+
+    /** A user of another company (isolation tests). */
+    public function forCompany(Company $company): static
+    {
+        return $this->state(fn () => ['company_id' => $company->id]);
     }
 
     /** Has not yet read and accepted the data protection notice. */

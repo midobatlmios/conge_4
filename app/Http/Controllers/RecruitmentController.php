@@ -266,7 +266,7 @@ class RecruitmentController extends Controller
         abort_unless($request->user()->isHr() && $candidate->isActive(), 403);
         $validated = $request->validate([
             'scheduled_at' => ['required', 'date'],
-            'interviewer_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereNull('deactivated_at')],
+            'interviewer_id' => ['nullable', 'integer', User::existsInCompany()->whereNull('deactivated_at')],
             'mode' => ['nullable', 'string', 'max:100'],
         ], [], ['scheduled_at' => 'date et heure', 'interviewer_id' => 'interviewer', 'mode' => 'lieu ou visio']);
 
@@ -312,7 +312,7 @@ class RecruitmentController extends Controller
             'matricule' => ['nullable', 'string', 'max:50', 'unique:users,matricule'],
             'job_title' => ['required', 'string', 'max:100'],
             'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')],
-            'manager_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereNull('deactivated_at')],
+            'manager_id' => ['nullable', 'integer', User::existsInCompany()->whereNull('deactivated_at')],
             'hire_date' => ['required', 'date_format:Y-m-d'],
             'contract_type' => ['required', Rule::enum(ContractType::class)],
             'category' => ['nullable', Rule::enum(StaffCategory::class)],
@@ -411,7 +411,7 @@ class RecruitmentController extends Controller
             'contract_type' => ['required', Rule::enum(ContractType::class)],
             'description' => ['required', 'string', 'max:10000'],
             'requirements' => ['nullable', 'string', 'max:5000'],
-            'hiring_manager_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereNull('deactivated_at')],
+            'hiring_manager_id' => ['nullable', 'integer', User::existsInCompany()->whereNull('deactivated_at')],
             'closes_on' => ['nullable', 'date_format:Y-m-d'],
         ], [], ['title' => 'intitulé', 'contract_type' => 'type de contrat', 'description' => 'description', 'requirements' => 'profil recherché', 'hiring_manager_id' => 'responsable du recrutement', 'closes_on' => 'date limite']);
     }

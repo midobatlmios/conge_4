@@ -61,7 +61,8 @@ return [
 
     'providers' => [
         'users' => [
-            'driver' => 'eloquent',
+            // Eloquent, searching across companies (App\Auth\CompanyUserProvider).
+            'driver' => 'company-eloquent',
             'model' => env('AUTH_MODEL', App\Models\User::class),
         ],
 

@@ -9,6 +9,7 @@ use App\Enums\LeaveType;
 use App\Enums\Role;
 use App\Models\Attestation;
 use App\Models\CareerChange;
+use App\Models\Company;
 use App\Models\CompanySetting;
 use App\Models\Demande;
 use App\Models\DemandeDocument;
@@ -19,6 +20,7 @@ use App\Models\Holiday;
 use App\Models\User;
 use App\Services\AttestationIssuer;
 use App\Services\LeaveCalculator;
+use App\Support\CurrentCompany;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -52,6 +54,8 @@ class DemoSeeder extends Seeder
 
     public function run(): void
     {
+        // Seeded data belongs to company #1.
+        app(CurrentCompany::class)->set(Company::FIRST);
         fake()->seed(2026);
         mt_srand(2026);
         $this->calculator = app(LeaveCalculator::class);
@@ -123,6 +127,8 @@ class DemoSeeder extends Seeder
 
     private function company(): void
     {
+        Company::query()->whereKey(Company::FIRST)->update(['name' => 'Atlas Distribution', 'slug' => 'atlas']);
+
         CompanySetting::create([
             'name' => 'Atlas Distribution',
             'legal_form' => 'SARL',

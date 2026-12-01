@@ -27,8 +27,8 @@ trait ValidatesEmployeeRecord
                 // A newly picked manager must be active; an unchanged one who has since
                 // left is kept so HR can still edit the rest of the record.
                 $target && (int) $this->input('manager_id') === $target->manager_id
-                    ? Rule::exists('users', 'id')
-                    : Rule::exists('users', 'id')->whereNull('deactivated_at'),
+                    ? User::existsInCompany()
+                    : User::existsInCompany()->whereNull('deactivated_at'),
                 Rule::notIn(array_filter([$target?->id])),
             ],
         ];
