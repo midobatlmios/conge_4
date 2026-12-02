@@ -91,6 +91,7 @@ class AttestationIssuer
     private function nextNumber(int $year): string
     {
         $prefix = "ATT-{$year}-";
+        // Each company has its own sequence: the company filter limits the search to it.
         $last = Attestation::where('number', 'like', "{$prefix}%")->lockForUpdate()->max('number');
         $next = $last ? ((int) substr($last, strlen($prefix))) + 1 : 1;
 

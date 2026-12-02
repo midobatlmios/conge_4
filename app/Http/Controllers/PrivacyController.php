@@ -7,6 +7,7 @@ use App\Models\PersonalDataAccess;
 use App\Models\User;
 use App\Services\DataRetention;
 use App\Services\PersonalDataExport;
+use App\Support\CurrentCompany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -69,6 +70,20 @@ class PrivacyController extends Controller
                 'personal' => $due['personal']->map(fn (User $user) => ['name' => $user->name, 'left' => $user->deactivated_at->toDateString()])->values(),
                 'anonymize' => $due['anonymize']->map(fn (User $user) => ['name' => $user->name, 'left' => $user->deactivated_at->toDateString()])->values(),
                 'candidates' => $due['candidates']->count(),
+            ],
+            // The platform's support (8.32): allowed until, and its last visits.
+            'support' => [
+                'until' => ($company = app(CurrentCompany::class)->get())->allowsSupportAccess() ? $company->support_access_until->toIso8601String() : null,
+                'days' => SupportAccessController::DAYS,
+                'visits' => PersonalDataAccess::query()
+                    ->whereIn('action', ['support_start', 'support_end', 'support_allow', 'support_revoke'])
+                    ->latest('created_at')->latest('id')->limit(6)->get()
+                    ->map(fn (PersonalDataAccess $access) => [
+                        'id' => $access->id,
+                        'at' => $access->created_at->toIso8601String(),
+                        'action' => PersonalDataAccess::ACTIONS[$access->action],
+                        'detail' => $access->detail,
+                    ]),
             ],
         ]);
     }

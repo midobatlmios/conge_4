@@ -6,7 +6,6 @@ use App\Models\Site;
 use App\Services\LeaveCalculator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -56,7 +55,7 @@ class SiteController extends Controller
     private function validated(Request $request, ?Site $site = null): array
     {
         return $request->validate([
-            'name' => ['required', 'string', 'max:100', Rule::unique('sites', 'name')->ignore($site?->id)],
+            'name' => ['required', 'string', 'max:100', Site::uniqueInCompany('name')->ignore($site?->id)],
             'city' => ['nullable', 'string', 'max:100'],
         ], ['name.unique' => 'Ce site existe déjà.'], ['name' => 'nom', 'city' => 'ville']);
     }

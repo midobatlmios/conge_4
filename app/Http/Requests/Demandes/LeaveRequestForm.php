@@ -6,6 +6,7 @@ use App\Enums\LeaveType;
 use App\Models\Demande;
 use App\Models\User;
 use App\Services\LeaveCalculator;
+use App\Support\LeaveRules;
 use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -75,7 +76,7 @@ abstract class LeaveRequestForm extends FormRequest
     private function earliestStart(): string
     {
         return $this->input('type_conge') === LeaveType::Sick->value
-            ? today()->subDays(config('conge.sick_leave_backdate_days'))->toDateString()
+            ? today()->subDays(LeaveRules::get('sick_leave_backdate_days'))->toDateString()
             : 'today';
     }
 

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CompanySetting;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
+use App\Support\PayrollRates;
 use Illuminate\Support\Str;
 
 /**
@@ -93,7 +94,7 @@ class CnssDeclarationFile
             (int) preg_replace('/\D/', '', (string) ($f['employee']['cnss_number'] ?? '0')),
             min(26, (int) ($f['cnss_days'] ?? 26)),
             (int) round($gross * 100),
-            (int) round(min($gross, (float) config('payroll.cnss_ceiling')) * 100),
+            (int) round(min($gross, (float) PayrollRates::get('cnss_ceiling')) * 100),
         ];
     }
 

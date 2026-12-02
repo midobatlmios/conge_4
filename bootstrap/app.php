@@ -1,15 +1,22 @@
 <?php
 
+use App\Http\Middleware\EnforceSupportSession;
+use App\Http\Middleware\EnforceUnpaidReadOnly;
+use App\Http\Middleware\EnsureCompanyNotSuspended;
 use App\Http\Middleware\EnsurePrivacyAcknowledged;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\ResolveCompanyFromHost;
 use App\Http\Middleware\RoleMiddleware;
 use App\Http\Middleware\SetLocale;
+use App\Support\CompanyHost;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Http\Request;
 use Sentry\Laravel\Integration;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -21,14 +28,30 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        // The subdomain's company (8.23): after the session starts, before
+        // sign-in checks and route model binding.
+        $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: ResolveCompanyFromHost::class);
+
         $middleware->web(append: [
+            ResolveCompanyFromHost::class,
             SetLocale::class,
             EnsureUserIsActive::class,
             EnsurePrivacyAcknowledged::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
+            // After HandleInertiaRequests: its page needs the shared props (8.30).
+            EnsureCompanyNotSuspended::class,
+            // A platform admin's support visit: read-only, time-limited (8.32).
+            EnforceSupportSession::class,
+            // An invoice unpaid too long: the space is read-only until it is paid (8.35).
+            EnforceUnpaidReadOnly::class,
         ]);
+
+        // Signed in to the platform administration (admin.{domain}, 8.28): its
+        // sign-in page leads to its own home. Its guests: AuthenticatePlatformAdmin.
+        $middleware->redirectUsersTo(fn (Request $request) => CompanyHost::isAdmin($request->getHost()) ? route('platform.dashboard') : route('dashboard'));
+
         $middleware->alias(
             [
                 'role' => RoleMiddleware::class,

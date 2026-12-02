@@ -1,0 +1,144 @@
+<?php
+
+use App\Models\ApprovalDelegation;
+use App\Models\AttendanceCorrection;
+use App\Models\Attestation;
+use App\Models\Candidate;
+use App\Models\CandidateInterview;
+use App\Models\CareerChange;
+use App\Models\Demande;
+use App\Models\DemandeDocument;
+use App\Models\Department;
+use App\Models\EmployeeDocument;
+use App\Models\EmploymentContract;
+use App\Models\Holiday;
+use App\Models\Invoice;
+use App\Models\JobOffer;
+use App\Models\PayrollRun;
+use App\Models\Payslip;
+use App\Models\Review;
+use App\Models\ReviewCampaign;
+use App\Models\Site;
+use App\Models\User;
+use App\Support\CompanyHost;
+use App\Support\CurrentCompany;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\TwoCompanies;
+use Tests\Support\CompanyPeople;
+
+/*
+ * 8.22, safety audit: generated from the route list. Every route that takes a
+ * record in its URL is called by company B's Administrateur (the widest
+ * rights) with a record of company A: the answer must be 404 or 403, whatever
+ * the method. A new route with a record type not listed below fails here
+ * until a company-A example is added.
+ */
+
+uses(RefreshDatabase::class, TwoCompanies::class);
+
+/** @return array<class-string<Model>, Model> One record of each kind, in company A. */
+function companyARecords(CompanyPeople $a): array
+{
+    $employee = $a->employee;
+    $hr = $a->hr;
+    $at = ['created_at' => now(), 'updated_at' => now()];
+    $make = fn (string $class, array $attributes) => tap((new $class)->forceFill($attributes))->save();
+
+    $demande = Demande::create(['user_id' => $employee->id, 'date_demande' => '2026-02-01', 'date_debut' => '2026-03-02', 'date_fin' => '2026-03-04', 'type_conge' => 'annuel', 'etat' => 'en attente']);
+    $campaign = $make(ReviewCampaign::class, ['year' => 2026, 'status' => 'open']);
+    $offer = JobOffer::create(['title' => 'Offre A', 'contract_type' => 'cdi', 'description' => 'x', 'status' => 'published', 'published_at' => now()]);
+    $candidate = Candidate::create(['job_offer_id' => $offer->id, 'name' => 'Candidat A', 'email' => 'candidat@a.test', 'stage' => 'new']);
+    $run = $make(PayrollRun::class, ['month' => '2026-06-01', 'status' => 'draft']);
+
+    $records = [
+        User::class => $employee,
+        Demande::class => $demande,
+        DemandeDocument::class => $make(DemandeDocument::class, ['demande_id' => $demande->id, 'original_name' => 'a.pdf', 'path' => 'companies/1/documents/a.pdf', 'mime_type' => 'application/pdf', 'size' => 1]),
+        EmployeeDocument::class => $make(EmployeeDocument::class, ['user_id' => $employee->id, 'category' => 'contrat', 'original_name' => 'a.pdf', 'path' => 'companies/1/employee-documents/a.pdf', 'mime_type' => 'application/pdf', 'size' => 1]),
+        ApprovalDelegation::class => ApprovalDelegation::create(['manager_id' => $hr->id, 'delegate_id' => $a->admin->id, 'starts_on' => '2026-06-15', 'ends_on' => '2026-06-26', 'created_by' => $hr->id]),
+        AttendanceCorrection::class => $make(AttendanceCorrection::class, ['user_id' => $employee->id, 'date' => '2026-06-09', 'clock_in' => '08:30', 'reason' => 'x', 'status' => 'pending']),
+        ReviewCampaign::class => $campaign,
+        Review::class => $make(Review::class, ['review_campaign_id' => $campaign->id, 'user_id' => $employee->id, 'status' => 'self']),
+        JobOffer::class => $offer,
+        Candidate::class => $candidate,
+        CandidateInterview::class => $make(CandidateInterview::class, ['candidate_id' => $candidate->id, 'scheduled_at' => '2026-12-15 10:00:00']),
+        PayrollRun::class => $run,
+        Payslip::class => $make(Payslip::class, ['payroll_run_id' => $run->id, 'user_id' => $employee->id, 'inputs' => [], 'figures' => []]),
+        Attestation::class => Attestation::create(['user_id' => $employee->id, 'type' => 'travail', 'status' => 'demandee', 'requested_by' => $employee->id]),
+        EmploymentContract::class => EmploymentContract::create(['user_id' => $employee->id, 'type' => 'cdi', 'start_date' => '2020-01-01']),
+        CareerChange::class => $make(CareerChange::class, ['user_id' => $employee->id, 'kind' => 'promotion', 'effective_date' => '2026-06-01', ...$at]),
+        Holiday::class => Holiday::create(['name' => 'Fête A', 'date' => '2026-06-10', 'recurring' => false]),
+        Site::class => Site::create(['name' => 'Site A']),
+        Department::class => Department::create(['name' => 'Département A']),
+        Invoice::class => Invoice::create(['kind' => 'month', 'period_start' => '2026-11-01', 'period_end' => '2026-11-30', 'employees' => 3, 'unit_price' => 50, 'months' => 1, 'amount' => 150, 'company_name' => 'A', 'issued_on' => '2026-12-01', 'due_on' => '2026-12-16']),
+    ];
+
+    foreach ($records as $class => $record) {
+        expect($record->company_id)->toBe($a->company->id, "{$class} fixture is not in company A");
+    }
+
+    return $records;
+}
+
+test('company B\'s Administrateur gets 404 or 403 on every route given a company-A record', function () {
+    Storage::fake('uploads');
+    $records = app(CurrentCompany::class)->run($this->a->company, fn () => companyARecords($this->a));
+
+    $checked = 0;
+    $leaks = [];
+    $missing = [];
+    $this->actingAs($this->b->admin);
+
+    foreach (Route::getRoutes() as $route) {
+        /** @var RoutingRoute $route */
+        // The platform administration (admin.{domain}) works across companies on
+        // purpose, for platform admins only: PlatformAdminTest, PlatformCompany*Test.
+        if ($route->getDomain() === CompanyHost::adminHost()) {
+            continue;
+        }
+
+        $bound = collect($route->signatureParameters(['subClass' => Model::class]))
+            ->mapWithKeys(fn (ReflectionParameter $p) => [$p->getName() => $p->getType()?->getName()]);
+        if ($bound->isEmpty()) {
+            continue;
+        }
+
+        $parameters = [];
+        foreach ($route->parameterNames() as $name) {
+            $class = $bound[$name] ?? null;
+            if ($class === null) {
+                continue 2; // a plain string parameter (token, slug): covered by the module's own tests
+            }
+            if (! isset($records[$class])) {
+                $missing[] = "{$route->uri()} needs a company-A {$class}";
+
+                continue 2;
+            }
+            $parameters[$name] = $records[$class]->getKey();
+        }
+
+        $method = collect($route->methods())->reject(fn ($m) => $m === 'HEAD')->first();
+        $url = url(strtr('/'.$route->uri(), collect($parameters)->mapWithKeys(fn ($id, $name) => ['{'.$name.'}' => $id])->all()));
+        $status = $this->call($method, $url, [])->getStatusCode();
+        $checked++;
+
+        if (! in_array($status, [403, 404], true)) {
+            $leaks[] = "{$method} {$route->uri()} → {$status}";
+        }
+    }
+
+    expect($missing)->toBe([], 'Routes with a record type this audit has no company-A example of')
+        ->and($leaks)->toBe([], 'Routes company B can reach with company A\'s records')
+        ->and($checked)->toBeGreaterThan(40);
+});
+
+test('uploaded files are never served straight from the disk', function () {
+    Storage::disk('uploads')->put('companies/1/documents/secret.pdf', 'x');
+
+    $this->actingAs($this->b->admin)->get('/storage/companies/1/documents/secret.pdf')->assertNotFound();
+    expect(config('filesystems.disks.local.serve'))->toBeFalse();
+});

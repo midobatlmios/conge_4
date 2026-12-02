@@ -21,3 +21,18 @@ Schedule::command('reminders:send')
     ->timezone(config('conge.reminders.timezone'))
     ->withoutOverlapping()
     ->onOneServer();
+
+// The companies' invoices (8.33): monthly ones on the 1st, yearly ones on their anniversary.
+// Every day, so a yearly anniversary or a missed day is never skipped; nothing is invoiced twice.
+Schedule::command('invoices:generate')
+    ->dailyAt('05:00')
+    ->timezone(config('conge.reminders.timezone'))
+    ->withoutOverlapping()
+    ->onOneServer();
+
+// Closed accounts (8.36): their data is deleted once their time is up.
+Schedule::command('companies:delete-closed')
+    ->dailyAt('03:00')
+    ->timezone(config('conge.reminders.timezone'))
+    ->withoutOverlapping()
+    ->onOneServer();

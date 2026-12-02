@@ -1,0 +1,597 @@
+import SiteLayout, { ACCENT, primaryButton, secondaryButton } from '@/layouts/site-layout';
+import { intlLocale, useLocale, useT } from '@/lib/i18n';
+import { Head, Link } from '@inertiajs/react';
+import {
+    Briefcase,
+    Check,
+    ChevronDown,
+    FileSpreadsheet,
+    Globe,
+    Languages,
+    type LucideIcon,
+    Palette,
+    Scale,
+    ShieldCheck,
+    Smartphone,
+    UserCog,
+    UserRound,
+    Users,
+    Wallet,
+} from 'lucide-react';
+import { type ReactNode, useState } from 'react';
+
+interface Props {
+    /** DH per active employee per month (config/billing.php). */
+    prices: { monthly: number; yearly: number };
+    /** The platform's domain, for the example address (votre-entreprise.domain). */
+    domain: string;
+}
+
+/**
+ * Screenshots of the demo company (Atlas Distribution, `demo:reset`) in
+ * public/images/site, taken at 1440 x 900 (x1.5). To renew them, sign in as
+ * admin@atlas-demo.test and capture the same pages.
+ */
+const SHOTS = {
+    overview: { src: '/images/site/app-overview.jpg', width: 2160, height: 1350 },
+    calendar: { src: '/images/site/calendrier.jpg', width: 1770, height: 1110 },
+    attendance: { src: '/images/site/pointage.jpg', width: 1770, height: 1110 },
+    indicators: { src: '/images/site/indicateurs.jpg', width: 1770, height: 1110 },
+    recruitment: { src: '/images/site/recrutement.jpg', width: 1770, height: 1110 },
+    phone: { src: '/images/site/mobile.jpg', width: 780, height: 1688 },
+};
+
+type Shot = (typeof SHOTS)[keyof typeof SHOTS];
+
+/** A screenshot of the app in a browser window, at the company's own address. */
+function BrowserFrame({ shot, address, alt, eager = false }: { shot: Shot; address: string; alt: string; eager?: boolean }) {
+    return (
+        <div className="bg-card overflow-hidden rounded-xl border shadow-2xl shadow-black/10">
+            <div className="bg-muted/60 flex items-center gap-2 border-b px-4 py-2.5" aria-hidden>
+                <span className="size-2.5 rounded-full bg-[#ff5f57]" />
+                <span className="size-2.5 rounded-full bg-[#febc2e]" />
+                <span className="size-2.5 rounded-full bg-[#28c840]" />
+                <span className="bg-background text-muted-foreground mx-auto rounded px-3 py-0.5 font-mono text-[11px]" dir="ltr">
+                    {address}
+                </span>
+            </div>
+            <img
+                src={shot.src}
+                width={shot.width}
+                height={shot.height}
+                alt={alt}
+                loading={eager ? 'eager' : 'lazy'}
+                decoding="async"
+                className="block h-auto w-full"
+            />
+        </div>
+    );
+}
+
+/** The employee's screen on a phone: clocking in and the leave balance. */
+function PhoneFrame({ alt, className = '' }: { alt: string; className?: string }) {
+    return (
+        <div className={`w-40 rounded-[1.75rem] border-4 border-neutral-900 bg-neutral-900 shadow-2xl shadow-black/25 sm:w-48 ${className}`}>
+            <img
+                src={SHOTS.phone.src}
+                width={SHOTS.phone.width}
+                height={SHOTS.phone.height}
+                alt={alt}
+                loading="lazy"
+                decoding="async"
+                className="block aspect-[390/700] w-full rounded-[1.4rem] object-cover object-top"
+            />
+        </div>
+    );
+}
+
+/** One module: what it does in a few lines, next to the real screen. */
+function Feature({
+    id,
+    eyebrow,
+    title,
+    text,
+    points,
+    picture,
+    reverse = false,
+}: {
+    id?: string;
+    eyebrow: string;
+    title: string;
+    text: string;
+    points: string[];
+    picture: ReactNode;
+    reverse?: boolean;
+}) {
+    return (
+        <section id={id} className="scroll-mt-16 border-t">
+            <div
+                className={`mx-auto grid max-w-6xl items-center gap-12 px-5 py-20 md:px-8 md:py-28 lg:gap-16 ${
+                    reverse ? 'lg:grid-cols-[1.15fr_0.85fr]' : 'lg:grid-cols-[0.85fr_1.15fr]'
+                }`}
+            >
+                <div className={reverse ? 'lg:order-2' : ''}>
+                    <span className="text-sm font-semibold" style={{ color: ACCENT }}>
+                        {eyebrow}
+                    </span>
+                    <h2 className="mt-3 text-3xl font-semibold tracking-tight text-balance md:text-4xl">{title}</h2>
+                    <p className="text-muted-foreground mt-4 text-lg text-pretty">{text}</p>
+                    <ul className="mt-8 grid gap-3.5">
+                        {points.map((point) => (
+                            <li key={point} className="flex items-start gap-3">
+                                <span
+                                    className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full"
+                                    style={{ backgroundColor: `${ACCENT}14`, color: ACCENT }}
+                                    aria-hidden
+                                >
+                                    <Check className="size-3.5" strokeWidth={3} />
+                                </span>
+                                <span>{point}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+                <div className={reverse ? 'lg:order-1' : ''}>{picture}</div>
+            </div>
+        </section>
+    );
+}
+
+/** "Your own space": the sign-in page at the company's address, in its colors. */
+function SpacePreview({ domain }: { domain: string }) {
+    const t = useT();
+    const color = '#1D4E89';
+
+    return (
+        <div className="bg-card overflow-hidden rounded-xl border shadow-xl shadow-black/5" aria-hidden>
+            <div className="bg-muted/60 border-b px-4 py-2.5 text-center">
+                <span className="bg-background text-muted-foreground rounded px-3 py-0.5 font-mono text-[11px]" dir="ltr">
+                    atlas.{domain}
+                </span>
+            </div>
+            <div className="h-1" style={{ backgroundColor: color }} />
+            <div className="mx-auto flex max-w-xs flex-col items-center gap-3 px-6 py-10">
+                <span className="grid size-12 place-items-center rounded-lg text-lg font-semibold text-white" style={{ backgroundColor: color }}>
+                    AD
+                </span>
+                <span className="text-sm font-semibold" style={{ color }}>
+                    Atlas Distribution · {t('Congés & RH')}
+                </span>
+                <span className="bg-background text-muted-foreground mt-3 w-full rounded-md border px-3 py-2 text-xs">{t('Adresse e-mail')}</span>
+                <span className="bg-background text-muted-foreground w-full rounded-md border px-3 py-2 text-xs">{t('Mot de passe')}</span>
+                <span className="w-full rounded-md py-2 text-center text-xs font-medium text-white" style={{ backgroundColor: color }}>
+                    {t('Se connecter')}
+                </span>
+            </div>
+        </div>
+    );
+}
+
+function Pricing({ prices }: { prices: Props['prices'] }) {
+    const t = useT();
+    const locale = useLocale();
+    const [cycle, setCycle] = useState<'monthly' | 'yearly'>('yearly');
+    const [employees, setEmployees] = useState(25);
+
+    const count = Math.min(Math.max(Math.round(employees) || 0, 1), 1000);
+    const perEmployee = prices[cycle];
+    const perMonth = count * perEmployee;
+    const perYear = perMonth * 12;
+    const saving = count * (prices.monthly - prices.yearly) * 12;
+    const dh = (n: number) => `${new Intl.NumberFormat(intlLocale(locale)).format(n)} ${t('DH')}`;
+
+    const cycles = [
+        { value: 'monthly' as const, label: t('Paiement mensuel') },
+        { value: 'yearly' as const, label: t('Paiement annuel') },
+    ];
+
+    return (
+        <div className="grid gap-8 lg:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                {cycles.map((c) => (
+                    <button
+                        key={c.value}
+                        type="button"
+                        onClick={() => setCycle(c.value)}
+                        aria-pressed={cycle === c.value}
+                        className={`bg-card flex flex-col items-start gap-2 rounded-xl border p-6 text-start transition hover:-translate-y-0.5 hover:shadow-md motion-reduce:transition-none ${
+                            cycle === c.value ? 'border-[#C71618] ring-1 ring-[#C71618]' : ''
+                        }`}
+                    >
+                        <span className="text-muted-foreground text-sm font-medium">{c.label}</span>
+                        <span className="text-4xl font-semibold tracking-tight">{dh(prices[c.value])}</span>
+                        <span className="text-muted-foreground text-sm">{t('par employé actif et par mois')}</span>
+                        {c.value === 'yearly' && (
+                            <span className="mt-1 rounded-full px-2.5 py-0.5 text-xs font-medium text-white" style={{ backgroundColor: ACCENT }}>
+                                {t(':percent % de moins, payé en une fois', {
+                                    percent: Math.round((1 - prices.yearly / prices.monthly) * 100),
+                                })}
+                            </span>
+                        )}
+                    </button>
+                ))}
+                <ul className="text-muted-foreground grid gap-2 text-sm sm:col-span-2 lg:col-span-1 xl:col-span-2">
+                    {['Les huit modules inclus', 'Seuls les employés actifs du mois comptent', 'Pas de frais d’installation'].map((line) => (
+                        <li key={line} className="flex items-center gap-2">
+                            <Check className="size-4 shrink-0" style={{ color: ACCENT }} aria-hidden />
+                            {t(line)}
+                        </li>
+                    ))}
+                </ul>
+            </div>
+
+            <div className="bg-card flex flex-col gap-6 rounded-xl border p-6 md:p-8">
+                <div className="grid gap-3">
+                    <label htmlFor="employees" className="text-sm font-medium">
+                        {t('Nombre d’employés')}
+                    </label>
+                    <div className="flex items-center gap-4">
+                        <input
+                            type="range"
+                            min={1}
+                            max={300}
+                            value={Math.min(count, 300)}
+                            onChange={(e) => setEmployees(Number(e.target.value))}
+                            className="h-11 flex-1 accent-[#C71618]"
+                            aria-label={t('Nombre d’employés')}
+                        />
+                        <input
+                            id="employees"
+                            type="number"
+                            min={1}
+                            max={1000}
+                            inputMode="numeric"
+                            value={employees}
+                            onChange={(e) => setEmployees(Number(e.target.value))}
+                            className="border-input bg-background h-11 w-24 rounded-md border px-3 text-end text-sm"
+                        />
+                    </div>
+                </div>
+
+                <dl className="grid gap-4 sm:grid-cols-2" aria-live="polite">
+                    <div className="bg-muted/40 rounded-lg border p-4">
+                        <dt className="text-muted-foreground text-sm">{t('Par mois')}</dt>
+                        <dd className="mt-1 text-2xl font-semibold tracking-tight">{dh(perMonth)}</dd>
+                    </div>
+                    <div className="bg-muted/40 rounded-lg border p-4">
+                        <dt className="text-muted-foreground text-sm">{cycle === 'yearly' ? t('Payé pour l’année') : t('Sur un an')}</dt>
+                        <dd className="mt-1 text-2xl font-semibold tracking-tight">{dh(perYear)}</dd>
+                    </div>
+                </dl>
+
+                <p className="text-sm">
+                    {cycle === 'yearly'
+                        ? t('En annuel, vous économisez :amount par an.', { amount: dh(saving) })
+                        : t('En passant à l’annuel, vous économiseriez :amount par an.', { amount: dh(saving) })}
+                </p>
+
+                <Link href={route('signup')} className={`${primaryButton} mt-auto w-full`}>
+                    {t('Créer mon espace')}
+                </Link>
+            </div>
+        </div>
+    );
+}
+
+const ROLES: { icon: LucideIcon; title: string; text: string }[] = [
+    { icon: UserRound, title: 'Employé', text: 'Demande ses congés, pointe, suit son solde et retrouve ses bulletins de paie.' },
+    { icon: Users, title: 'Manager', text: 'Donne son avis sur les demandes de son équipe, voit qui est absent et mène les entretiens annuels.' },
+    { icon: Briefcase, title: 'RH', text: 'Décide des congés, tient les dossiers et les contrats, recrute et lance les campagnes d’évaluation.' },
+    { icon: Wallet, title: 'Paie', text: 'Prépare les bulletins du mois, le journal de paie et le fichier e-BDS pour la CNSS.' },
+    { icon: UserCog, title: 'Administrateur', text: 'Règle l’entreprise, les sites, les jours fériés, les droits de chacun et l’abonnement.' },
+];
+
+const FAQ: { q: string; a: string }[] = [
+    {
+        q: 'Combien de temps faut-il pour démarrer ?',
+        a: 'Créer l’espace prend quelques minutes. Importez ensuite vos employés depuis un fichier Excel : chacun reçoit une invitation par e-mail pour choisir son mot de passe.',
+    },
+    {
+        q: 'Les soldes de congé suivent-ils le Code du travail ?',
+        a: 'Oui : 1,5 jour par mois de travail, plus les jours d’ancienneté ; les week-ends et les jours fériés ne sont pas décomptés. Les congés exceptionnels (mariage, naissance, décès) et la maladie sont comptés à part.',
+    },
+    {
+        q: 'Qui voit les données de mes employés ?',
+        a: 'Chacun ne voit que ce que son rôle permet. Les consultations de données personnelles sont inscrites dans un registre, et notre support n’entre dans votre espace que si un administrateur l’autorise, pour une durée limitée et en lecture seule.',
+    },
+    {
+        q: 'Puis-je passer du paiement mensuel à l’annuel ?',
+        a: 'Oui, depuis la page Abonnement. Le changement s’applique au prochain renouvellement, sans frais.',
+    },
+    {
+        q: 'Que se passe-t-il si j’arrête ?',
+        a: 'Vous téléchargez toutes vos données dans un fichier ZIP, puis vous fermez l’espace. Elles sont supprimées 30 jours plus tard ; d’ici là, vous pouvez changer d’avis.',
+    },
+    {
+        q: 'Mes employés peuvent-ils utiliser l’application en arabe ?',
+        a: 'Oui. Chaque utilisateur choisit le français, l’arabe ou l’anglais ; les documents officiels (attestations, bulletins) restent en français.',
+    },
+];
+
+export default function Home({ prices, domain }: Props) {
+    const t = useT();
+    const sectionHead = 'max-w-2xl text-3xl font-semibold tracking-tight text-balance md:text-4xl';
+    const address = (path: string) => `atlas.${domain}${path}`;
+
+    return (
+        <SiteLayout>
+            <Head title={t('Congés, pointage et paie pour les PME marocaines')}>
+                <meta
+                    name="description"
+                    content={t('Congés, pointage, paie, évaluations et recrutement dans un seul espace à votre nom. 50 DH par employé et par mois.')}
+                />
+                <meta property="og:title" content={t('Congés, pointage et paie pour les PME marocaines')} />
+                <meta property="og:image" content="/images/site/app-overview.jpg" />
+            </Head>
+
+            {/* Hero: what is sold, to whom, the price, then the app itself. */}
+            <section className="relative overflow-hidden">
+                <div
+                    className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[38rem] bg-[radial-gradient(60%_60%_at_50%_0%,rgba(199,22,24,0.09),transparent_70%)]"
+                    aria-hidden
+                />
+                <div className="mx-auto flex max-w-6xl flex-col items-center px-5 pt-16 text-center md:px-8 md:pt-20">
+                    <div className="flex flex-col items-center gap-6 transition duration-700 ease-out motion-reduce:transition-none starting:translate-y-3 starting:opacity-0">
+                        <span className="bg-card text-muted-foreground inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs sm:text-sm">
+                            <span className="size-1.5 rounded-full" style={{ backgroundColor: ACCENT }} aria-hidden />
+                            {t('Logiciel RH en ligne pour les entreprises au Maroc')}
+                        </span>
+                        <h1 className="max-w-4xl text-4xl font-semibold tracking-tight text-balance md:text-6xl rtl:leading-[1.3]">
+                            {t('Congés, pointage et paie pour les PME marocaines')}
+                        </h1>
+                        <p className="text-muted-foreground max-w-2xl text-lg text-pretty md:text-xl">
+                            {t(
+                                'Vos employés demandent leurs congés et pointent depuis leur téléphone. Les managers valident, les RH préparent la paie et le fichier CNSS.',
+                            )}
+                        </p>
+                        <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+                            <Link href={route('signup')} className={primaryButton}>
+                                {t('Créer mon espace')}
+                            </Link>
+                            <a href="#tarifs" className={secondaryButton}>
+                                {t('Calculer mon tarif')}
+                            </a>
+                        </div>
+                        <p className="text-muted-foreground text-sm">
+                            {t(':monthly DH par employé et par mois, :yearly DH en payant l’année.', {
+                                monthly: prices.monthly,
+                                yearly: prices.yearly,
+                            })}
+                        </p>
+                    </div>
+
+                    <div className="relative mt-14 w-full transition delay-150 duration-700 ease-out motion-reduce:transition-none md:mt-16 starting:translate-y-6 starting:opacity-0">
+                        <BrowserFrame
+                            shot={SHOTS.overview}
+                            address={address('/admin/overview')}
+                            alt={t('Vue d’ensemble des RH : absents du jour, demandes à traiter, dossiers CNSS et contrats à suivre')}
+                            eager
+                        />
+                        <PhoneFrame
+                            alt={t('L’espace employé sur téléphone : pointage du jour et solde de congés')}
+                            className="absolute end-3 -bottom-6 hidden sm:block md:end-8 lg:-end-6"
+                        />
+                    </div>
+                </div>
+
+                {/* What is built in for Morocco. */}
+                <ul className="mx-auto mt-20 grid max-w-6xl gap-x-8 gap-y-6 px-5 pb-16 sm:grid-cols-2 md:px-8 lg:grid-cols-4">
+                    {[
+                        { icon: Scale, title: 'Code du travail', text: 'Soldes, ancienneté et jours fériés marocains' },
+                        { icon: FileSpreadsheet, title: 'CNSS', text: 'Fichier e-BDS et dossiers maladie à déposer' },
+                        { icon: ShieldCheck, title: 'Loi 09-08', text: 'Registre des accès et durées de conservation' },
+                        { icon: Languages, title: 'Trois langues', text: 'Français, arabe et anglais, au choix de chacun' },
+                    ].map(({ icon: Icon, title, text }) => (
+                        <li key={title} className="flex items-start gap-3">
+                            <Icon className="mt-0.5 size-5 shrink-0" style={{ color: ACCENT }} aria-hidden />
+                            <span>
+                                <span className="block font-semibold">{t(title)}</span>
+                                <span className="text-muted-foreground block text-sm">{t(text)}</span>
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            </section>
+
+            <Feature
+                id="modules"
+                eyebrow={t('Congés')}
+                title={t('Une demande, un avis du manager, une décision des RH')}
+                text={t(
+                    'Fini les formulaires papier et les soldes tenus dans Excel. Chaque étape est notifiée et gardée dans l’historique de la demande.',
+                )}
+                points={[
+                    t('Soldes calculés pour chacun : 1,5 jour par mois, ancienneté, jours fériés exclus.'),
+                    t('Calendrier des absences par département, pour voir qui manque avant de valider.'),
+                    t('Congés exceptionnels, maladie, sans solde et récupérations, chacun avec ses règles.'),
+                    t('Un manager absent délègue ses validations le temps de son congé.'),
+                ]}
+                picture={
+                    <BrowserFrame shot={SHOTS.calendar} address={address('/calendrier')} alt={t('Calendrier des absences du mois, par employé')} />
+                }
+            />
+
+            <Feature
+                reverse
+                eyebrow={t('Pointage')}
+                title={t('Le pointage depuis le téléphone, les retards comptés pour vous')}
+                text={t('L’employé pointe son arrivée et son départ en un geste. Les RH voient qui est là, qui est en retard et qui n’a pas pointé.')}
+                points={[
+                    t('Vos horaires et votre tolérance de retard, réglés une fois.'),
+                    t('Heures supplémentaires à 25, 50 et 100 %, reprises dans la paie.'),
+                    t('Oubli de pointage : l’employé demande une correction, les RH la valident.'),
+                    t('Récapitulatif du mois exporté en Excel.'),
+                ]}
+                picture={
+                    <div className="relative pb-8 sm:pe-10">
+                        <BrowserFrame
+                            shot={SHOTS.attendance}
+                            address={address('/admin/attendance')}
+                            alt={t('Pointage du jour et récapitulatif du mois par employé')}
+                        />
+                        <PhoneFrame
+                            alt={t('Bouton « Pointer le départ » sur le téléphone de l’employé')}
+                            className="absolute end-0 bottom-0 !w-32 sm:!w-36"
+                        />
+                    </div>
+                }
+            />
+
+            <Feature
+                eyebrow={t('Paie et indicateurs')}
+                title={t('La paie du mois préparée à partir des pointages et des contrats')}
+                text={t('Le service paie prépare les bulletins, les RH les valident, puis chaque employé retrouve le sien dans son espace.')}
+                points={[
+                    t('Prime d’ancienneté, heures supplémentaires et jours sans solde repris automatiquement.'),
+                    t('Journal de paie et fichier e-BDS prêts pour la CNSS.'),
+                    t('Effectif, rotation, absentéisme et masse salariale, par département.'),
+                    t('Bilan social exporté en Excel ou en PDF.'),
+                ]}
+                picture={
+                    <BrowserFrame
+                        shot={SHOTS.indicators}
+                        address={address('/admin/indicators')}
+                        alt={t('Indicateurs RH : effectif, rotation, absentéisme et masse salariale')}
+                    />
+                }
+            />
+
+            <Feature
+                reverse
+                eyebrow={t('Recrutement et évaluations')}
+                title={t('Du candidat à l’employé, sans ressaisir le dossier')}
+                text={t(
+                    'Vos offres paraissent sur une page carrières à votre nom. À l’embauche, le dossier, le contrat et l’invitation sont créés d’un coup.',
+                )}
+                points={[
+                    t('Candidats suivis en six étapes, avec l’avis du responsable de l’offre.'),
+                    t('Entretiens planifiés et notés au même endroit.'),
+                    t('Campagne annuelle : auto-évaluation, avis du manager, objectifs.'),
+                    t('Augmentation ou promotion décidée par les RH et gardée dans le dossier.'),
+                ]}
+                picture={
+                    <BrowserFrame
+                        shot={SHOTS.recruitment}
+                        address={address('/recrutement')}
+                        alt={t('Offres d’emploi publiées et nombre de candidats en cours')}
+                    />
+                }
+            />
+
+            <section className="bg-muted/40 border-y">
+                <div className="mx-auto max-w-6xl px-5 py-20 md:px-8 md:py-28">
+                    <h2 className={sectionHead}>{t('Chacun voit ce qui le concerne')}</h2>
+                    <p className="text-muted-foreground mt-4 max-w-2xl text-lg">
+                        {t('Cinq rôles, cumulables. Le dossier de chaque employé réunit ses congés, pointages, contrats, pièces et bulletins.')}
+                    </p>
+                    <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                        {ROLES.map(({ icon: Icon, title, text }) => (
+                            <li key={title} className="bg-card rounded-xl border p-5">
+                                <span
+                                    className="mb-4 grid size-10 place-items-center rounded-lg"
+                                    style={{ backgroundColor: `${ACCENT}14`, color: ACCENT }}
+                                    aria-hidden
+                                >
+                                    <Icon className="size-5" />
+                                </span>
+                                <h3 className="font-semibold">{t(title)}</h3>
+                                <p className="text-muted-foreground mt-1.5 text-sm">{t(text)}</p>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            </section>
+
+            <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-20 md:px-8 md:py-28 lg:grid-cols-2">
+                <div>
+                    <h2 className={sectionHead}>{t('Un espace à votre nom, en trois langues')}</h2>
+                    <ul className="mt-8 grid gap-6">
+                        {[
+                            { icon: Globe, text: t('Votre propre adresse : votre-entreprise.:domain', { domain }) },
+                            { icon: Palette, text: t('Votre logo et votre couleur sur chaque page, attestation et bulletin.') },
+                            { icon: Languages, text: t('Français, arabe ou anglais : chaque employé choisit sa langue.') },
+                            { icon: Smartphone, text: t('S’installe sur le téléphone comme une application.') },
+                        ].map(({ icon: Icon, text }) => (
+                            <li key={text} className="flex items-start gap-4">
+                                <Icon className="mt-0.5 size-5 shrink-0" style={{ color: ACCENT }} aria-hidden />
+                                <span>{text}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+                <SpacePreview domain={domain} />
+            </section>
+
+            <section className="border-t">
+                <div className="mx-auto max-w-6xl px-5 py-20 md:px-8 md:py-28">
+                    <h2 className={sectionHead}>{t('Prêt en trois étapes')}</h2>
+                    <ol className="mt-12 grid gap-8 md:grid-cols-3">
+                        {[
+                            { title: 'Créez votre espace', text: 'Choisissez l’adresse de votre entreprise et votre mot de passe administrateur.' },
+                            { title: 'Importez vos employés', text: 'Un fichier Excel suffit : noms, matricules, départements, dates d’embauche.' },
+                            {
+                                title: 'Invitez votre équipe',
+                                text: 'Chacun reçoit son lien par e-mail et peut demander son premier congé le jour même.',
+                            },
+                        ].map((step, i) => (
+                            <li key={step.title} className="border-t-2 pt-6" style={{ borderColor: i === 0 ? ACCENT : undefined }}>
+                                <span className="text-muted-foreground font-mono text-sm">0{i + 1}</span>
+                                <h3 className="mt-2 text-xl font-semibold">{t(step.title)}</h3>
+                                <p className="text-muted-foreground mt-2">{t(step.text)}</p>
+                            </li>
+                        ))}
+                    </ol>
+                </div>
+            </section>
+
+            <section id="tarifs" className="bg-muted/40 scroll-mt-16 border-y">
+                <div className="mx-auto max-w-6xl px-5 py-20 md:px-8 md:py-28">
+                    <h2 className={sectionHead}>{t('Un prix par employé, rien d’autre')}</h2>
+                    <p className="text-muted-foreground mt-4 mb-12 max-w-2xl text-lg">
+                        {t('Vous payez pour les employés actifs du mois. Au mois, ou pour l’année à prix réduit.')}
+                    </p>
+                    <Pricing prices={prices} />
+                </div>
+            </section>
+
+            <section id="questions" className="scroll-mt-16">
+                <div className="mx-auto grid max-w-6xl gap-12 px-5 py-20 md:px-8 md:py-28 lg:grid-cols-[0.8fr_1.2fr]">
+                    <h2 className={sectionHead}>{t('Questions fréquentes')}</h2>
+                    <div className="divide-y border-y">
+                        {FAQ.map(({ q, a }) => (
+                            <details key={q} className="group">
+                                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 py-5 font-medium [&::-webkit-details-marker]:hidden">
+                                    {t(q)}
+                                    <ChevronDown
+                                        className="text-muted-foreground size-5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                                        aria-hidden
+                                    />
+                                </summary>
+                                <p className="text-muted-foreground pb-5">{t(a)}</p>
+                            </details>
+                        ))}
+                    </div>
+                </div>
+            </section>
+
+            <section className="px-5 pb-20 md:px-8 md:pb-28">
+                <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 rounded-2xl bg-neutral-950 px-6 py-14 text-white md:items-center md:px-12 md:py-20 md:text-center">
+                    <h2 className="max-w-2xl text-3xl font-semibold tracking-tight text-balance md:text-4xl">
+                        {t('Importez vos employés, les premières demandes suivent')}
+                    </h2>
+                    <p className="max-w-2xl text-lg text-white/70">
+                        {t('Choisissez votre adresse, importez la liste de vos employés depuis Excel et envoyez-leur leur invitation.')}
+                    </p>
+                    <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+                        <Link href={route('signup')} className={primaryButton}>
+                            {t('Créer mon espace')}
+                        </Link>
+                        <Link href={route('login')} className={`${secondaryButton} border-white/20 bg-transparent text-white hover:border-white/50`}>
+                            {t('J’ai déjà un espace')}
+                        </Link>
+                    </div>
+                </div>
+            </section>
+        </SiteLayout>
+    );
+}

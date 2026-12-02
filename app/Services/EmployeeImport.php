@@ -11,6 +11,7 @@ use App\Http\Requests\Admin\UpdateEmployeeProfileRequest;
 use App\Models\Department;
 use App\Models\EmployeeProfile;
 use App\Models\PersonalDataAccess;
+use App\Models\Scopes\CompanyScope;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -207,6 +208,9 @@ class EmployeeImport
                 $errors[] = 'E-mail professionnel manquant ou invalide.';
             } elseif (isset($inFile['email'][$email])) {
                 $errors[] = "E-mail déjà présent ligne {$inFile['email'][$email]}.";
+            } elseif (! isset($byEmail[$email]) && User::withoutGlobalScope(CompanyScope::class)->where('email', $email)->exists()) {
+                // An e-mail is unique across the platform; never say which company uses it.
+                $errors[] = 'Cet e-mail est déjà utilisé par un autre compte.';
             }
             $inFile['email'][$email] = $row['line'];
 

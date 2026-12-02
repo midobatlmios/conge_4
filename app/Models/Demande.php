@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Enums\LeaveStatus;
 use App\Enums\LeaveType;
+use App\Models\Concerns\BelongsToCompany;
 use App\Services\LeaveCalculator;
+use App\Support\LeaveRules;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,7 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Demande extends Model
 {
-    use HasFactory;
+    use BelongsToCompany, HasFactory;
 
     protected $fillable = [
         'date_demande',
@@ -66,7 +68,7 @@ class Demande extends Model
     /** Whether HR needs a supporting document before accepting this kind of leave. */
     public function needsDocument(): bool
     {
-        return in_array($this->type_conge->value, config('conge.document_types'), true);
+        return in_array($this->type_conge->value, LeaveRules::get('document_types'), true);
     }
 
     /** Audit trail, oldest first. */

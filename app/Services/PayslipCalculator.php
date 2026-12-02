@@ -8,6 +8,7 @@ use App\Enums\MaritalStatus;
 use App\Enums\StaffCategory;
 use App\Models\Demande;
 use App\Models\User;
+use App\Support\PayrollRates;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 
@@ -76,7 +77,7 @@ class PayslipCalculator
             'month_days' => $monthDays,
             'employed_days' => min($employedDays, $monthDays),
             'hire_date' => $user->hire_date?->toDateString(),
-            'dependents' => min($dependents, (int) config('payroll.family_deduction_max_persons')),
+            'dependents' => min($dependents, (int) PayrollRates::get('family_deduction_max_persons')),
             'overtime_hours' => $overtime,
             'overtime_from_attendance' => $overtime,
             'unpaid_days' => $unpaid,
@@ -98,7 +99,7 @@ class PayslipCalculator
      */
     public function compute(array $inputs, CarbonInterface $month): array
     {
-        $c = config('payroll');
+        $c = app(PayrollRates::class)->all();
         $end = Carbon::parse($month)->endOfMonth()->startOfDay();
         $round = fn (float $value) => round($value, 2);
 

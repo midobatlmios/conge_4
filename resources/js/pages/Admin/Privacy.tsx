@@ -1,6 +1,7 @@
 import { toastErrors } from '@/components/app-toaster';
 import { confirmAction } from '@/components/confirm-dialog';
 import { NoticeFacts, NoticeText } from '@/components/privacy/NoticeText';
+import SupportAccessCard, { type SupportAccess } from '@/components/privacy/SupportAccessCard';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,6 +26,7 @@ interface PrivacyRegisterProps {
     employees: number;
     notAcknowledged: string[];
     due: Due;
+    support: SupportAccess;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -48,7 +50,7 @@ function Check({ done, children }: { done: boolean; children: React.ReactNode })
 }
 
 /** For the Administrateur: what to declare to the CNDP, who accepted the notice, what is due for deletion. */
-export default function PrivacyRegister({ notice, acknowledged, employees, notAcknowledged, due }: PrivacyRegisterProps) {
+export default function PrivacyRegister({ notice, acknowledged, employees, notAcknowledged, due, support }: PrivacyRegisterProps) {
     const [applying, setApplying] = useState(false);
     const dueCount = due.certificates.length + due.personal.length + due.anonymize.length + due.candidates;
 
@@ -157,6 +159,8 @@ export default function PrivacyRegister({ notice, acknowledged, employees, notAc
                         </CardContent>
                     </Card>
                 </div>
+
+                <SupportAccessCard support={support} />
 
                 <Card className="print:hidden">
                     <CardHeader>

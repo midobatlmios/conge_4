@@ -2,6 +2,10 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, Page, test } from '@playwright/test';
 import { ACCOUNTS, signIn } from './helpers';
 
+// Each test scans several pages in a row (up to 11 for HR, about 3 s each):
+// more than the default 30 s, without anything being wrong.
+test.describe.configure({ timeout: 90_000 });
+
 /**
  * Accessibility (WCAG 2.1 A and AA) of every page, checked with axe-core in a
  * real browser, as each kind of user sees it. Fails on any violation, with

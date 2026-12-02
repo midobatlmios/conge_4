@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class ApprovalDelegation extends Model
 {
+    use BelongsToCompany;
+
     protected $fillable = ['manager_id', 'delegate_id', 'starts_on', 'ends_on', 'created_by'];
 
     /** @var array<string, string> */

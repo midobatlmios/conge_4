@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Enums\Role;
 use App\Models\Concerns\BelongsToCompany;
-use App\Support\CurrentCompany;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,8 +11,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Exists;
 
 /**
  * @property int $company_id
@@ -24,10 +21,22 @@ use Illuminate\Validation\Rules\Exists;
  * @property \Illuminate\Support\Carbon|null $hire_date
  * @property int|null $manager_id
  */
-class User extends Authenticatable implements \Illuminate\Contracts\Translation\HasLocalePreference
+class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVerifyEmail, \Illuminate\Contracts\Translation\HasLocalePreference
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use BelongsToCompany, HasFactory, Notifiable;
+
+    protected static function booted(): void
+    {
+        // Accounts made by HR, the import or a hire are vouched for by HR. Only
+        // the person who signs a company up (8.25) verifies their address: the
+        // sign-up sets email_verified_at to null on purpose, so it stays null.
+        static::creating(function (self $user) {
+            if (! array_key_exists('email_verified_at', $user->getAttributes())) {
+                $user->email_verified_at = now();
+            }
+        });
+    }
 
     /**
      * The attributes that are mass assignable.
@@ -65,21 +74,14 @@ class User extends Authenticatable implements \Illuminate\Contracts\Translation\
         'password' => 'hashed',
         'role' => Role::class,
         'deactivated_at' => 'datetime',
+        // Last sign-in (8.30), for the platform's counts.
+        'last_login_at' => 'datetime',
         // Read and accepted the data protection notice (loi 09-08).
         'privacy_acknowledged_at' => 'datetime',
         // Former employee whose identity was erased at the end of the retention period.
         'anonymized_at' => 'datetime',
         'hire_date' => 'date:Y-m-d',
     ];
-
-    /**
-     * For validation: an id of a user of the current company. The plain
-     * exists:users rule reads the table directly and would accept anyone's.
-     */
-    public static function existsInCompany(): Exists
-    {
-        return Rule::exists('users', 'id')->where('company_id', app(CurrentCompany::class)->idOrFail());
-    }
 
     /** E-mails (password reset…) in the recipient's language, not the sender's. */
     public function preferredLocale(): string

@@ -19,6 +19,55 @@ const breadcrumbs: BreadcrumbItem[] = [
 /** The user guide (French), by role. Each topic links to the screen it describes. */
 const GUIDES: Guide[] = [
     {
+        id: 'administrateur',
+        title: 'Administrateur',
+        intro: 'L’espace de votre entreprise : sa mise en route, son abonnement et ses données.',
+        topics: [
+            {
+                title: 'Premiers pas',
+                steps: [
+                    'Confirmez votre adresse e-mail avec le lien reçu à l’inscription.',
+                    'Le tableau de bord affiche une liste « Premiers pas » : coordonnées de l’entreprise, départements, horaires, employés (un par un ou par import Excel), puis invitations. Chaque étape se coche toute seule une fois faite.',
+                    'Vos employés se connectent à l’adresse de votre espace (votre sous-domaine), et seulement là.',
+                ],
+                link: { href: '/admin/company', label: 'Entreprise' },
+            },
+            {
+                title: 'Abonnement et factures',
+                steps: [
+                    'Le prix dépend du nombre d’employés actifs : au mois, ou à l’année (moins cher, payé d’avance). Un employé désactivé libère sa place.',
+                    'Au mois : une facture le 1er pour chaque compte ouvert pendant le mois écoulé. À l’année : une facture au début de l’année, puis un « complément » si vous ajoutez des employés, pour les mois restants.',
+                    'Changer de formule prend effet au prochain renouvellement. « Abonnement » montre la formule, les prochaines factures (estimation) et vos factures en PDF avec leur statut.',
+                ],
+                link: { href: '/admin/abonnement', label: 'Abonnement' },
+            },
+            {
+                title: 'Facture impayée',
+                steps: [
+                    'Chaque facture est à payer sous 15 jours. Une facture encore impayée 15 jours après son échéance met l’espace en lecture seule : tout le monde peut se connecter, consulter et exporter, mais plus rien créer ni modifier.',
+                    'Un bandeau l’indique en haut de chaque page. Tout redevient normal dès que le paiement est enregistré.',
+                ],
+            },
+            {
+                title: 'Accès du support',
+                steps: [
+                    '« Protection des données » → « Accès du support de la plateforme » : autorisez le support de la plateforme à voir votre espace, de 1 à 7 jours. Vous pouvez retirer l’accès à tout moment.',
+                    'Le support voit l’espace en lecture seule, une heure au plus par visite ; chaque visite et chaque donnée consultée sont inscrites dans le journal des accès.',
+                ],
+                link: { href: '/admin/privacy', label: 'Protection des données' },
+            },
+            {
+                title: 'Récupérer ses données, fermer le compte',
+                steps: [
+                    '« Abonnement » → « Télécharger toutes les données (ZIP) » : un ZIP avec un fichier CSV par table et tous les documents (sans les mots de passe).',
+                    '« Fermer le compte », avec votre mot de passe : les données sont supprimées 30 jours plus tard. D’ici là, vous pouvez annuler la fermeture.',
+                    'Les factures sont conservées par la plateforme, pour sa comptabilité.',
+                ],
+                link: { href: '/admin/abonnement', label: 'Abonnement' },
+            },
+        ],
+    },
+    {
         id: 'employe',
         title: 'Employé',
         intro: 'Ce que chaque salarié fait dans l’application.',
@@ -218,9 +267,11 @@ export default function Help() {
     const can = usePermissions();
     const { auth } = usePage<SharedData>().props;
     const isManager = Boolean((auth.user as { is_manager?: boolean }).is_manager);
+    const isAdmin = (auth.user as { role?: string }).role === 'admin';
     const visible = GUIDES.filter(
         (g) =>
             g.id === 'employe' ||
+            (g.id === 'administrateur' && isAdmin) ||
             (g.id === 'responsable' && (isManager || can.manage_hr)) ||
             (g.id === 'rh' && can.manage_hr) ||
             (g.id === 'paie' && can.view_hr),
@@ -233,7 +284,9 @@ export default function Help() {
           : isManager
             ? ['responsable', 'employe']
             : ['employe'];
-    const guides = [...visible].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    // The Administrateur's own guide comes before everything else.
+    const rank = (id: string) => (id === 'administrateur' ? -1 : order.indexOf(id));
+    const guides = [...visible].sort((a, b) => rank(a.id) - rank(b.id));
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>

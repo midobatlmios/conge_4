@@ -20,7 +20,7 @@ class PrivacyRetention extends Command
     public function handle(DataRetention $retention, CurrentCompany $current): int
     {
         // Each company in turn, with its own employees and settings.
-        foreach (Company::query()->orderBy('id')->get() as $company) {
+        foreach (Company::query()->where('status', '!=', Company::CLOSED)->orderBy('id')->get() as $company) {
             $this->line("<options=bold>{$company->name}</>");
             $current->run($company, fn () => $this->handleCompany($retention));
         }

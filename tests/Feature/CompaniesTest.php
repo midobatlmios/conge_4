@@ -35,7 +35,9 @@ test('a new user belongs to company #1', function () {
 
 test('the migrations name company #1 after the existing settings and attach settings and users to it', function () {
     $user = User::factory()->create();
-    $this->artisan('migrate:rollback', ['--step' => 2])->assertSuccessful();
+    // Back to before multi-company, whatever migrations came after it.
+    $steps = DB::table('migrations')->where('migration', '>=', '2026_12_20_000000_create_companies')->count();
+    $this->artisan('migrate:rollback', ['--step' => $steps])->assertSuccessful();
     DB::table('company_settings')->insert(['name' => 'Société Atlas Distribution', 'created_at' => '2026-01-15 09:00:00', 'updated_at' => now()]);
 
     $this->artisan('migrate')->assertSuccessful();

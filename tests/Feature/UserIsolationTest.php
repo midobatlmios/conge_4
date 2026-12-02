@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\User;
-use App\Notifications\AppNotice;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -50,31 +49,49 @@ test('company B cannot pick company A\'s people as manager', function () {
     ])->assertSessionHasErrors('manager_id');
 });
 
-test('anyone signs in with their e-mail and then works in their own company', function () {
-    $this->post('/login', ['email' => $this->b->employee->email, 'password' => 'password'])->assertSessionHasNoErrors();
+test('anyone signs in on their company\'s address and then works in their own company', function () {
+    $this->post($this->b->url('/login'), ['email' => $this->b->employee->email, 'password' => 'password'])
+        ->assertSessionHasNoErrors()->assertRedirect($this->b->url('/dashboard'));
 
     $this->assertAuthenticatedAs($this->b->employee);
     expect(User::pluck('company_id')->unique()->all())->toBe([$this->b->company->id]);
 });
 
-test('a password reset reaches the user, whatever their company', function () {
+test('nobody signs in on another company\'s address, nor on the bare domain', function () {
+    $this->post($this->a->url('/login'), ['email' => $this->b->employee->email, 'password' => 'password'])->assertSessionHasErrors('email');
+    $this->assertGuest();
+
+    $this->post(config('app.url').'/login', ['email' => $this->b->employee->email, 'password' => 'password'])->assertNotFound();
+    $this->assertGuest();
+});
+
+test('a password reset reaches the user only from their company\'s address', function () {
     Notification::fake();
 
-    $this->post('/forgot-password', ['email' => $this->b->employee->email]);
+    $this->post($this->a->url('/forgot-password'), ['email' => $this->b->employee->email]);
+    Notification::assertNothingSent();
 
-    Notification::assertSentTo($this->b->employee, ResetPassword::class);
+    $this->post($this->b->url('/forgot-password'), ['email' => $this->b->employee->email]);
+    Notification::assertSentTo($this->b->employee, ResetPassword::class, function (ResetPassword $notification) {
+        // The link in the e-mail opens on company B's address.
+        return str_starts_with($notification->toMail($this->b->employee)->actionUrl, $this->b->url('/reset-password/'));
+    });
 });
 
 test('a calendar feed opens without signing in, with the owner\'s company', function () {
     $this->b->employee->forceFill(['calendar_token' => str_repeat('b', 48)])->save();
+    $path = '/calendrier/abonnement/'.str_repeat('b', 48).'/me.ics';
 
-    $this->get('/calendrier/abonnement/'.str_repeat('b', 48).'/me.ics')->assertOk();
+    $this->get($this->b->url($path))->assertOk();
+    $this->get($this->a->url($path))->assertNotFound();
+    // Links handed out before subdomains are on the bare domain: they keep working.
+    $this->get(config('app.url').$path)->assertOk();
 });
 
-test('the careers page opens for visitors', function () {
-    $this->get('/carrieres')->assertOk();
-    // Until 8.23 the careers page is company #1's: applications reach its HR.
-    expect(AppNotice::hr()->pluck('company_id')->unique()->all())->toBe([$this->a->company->id]);
+test('the careers page opens for visitors on the company\'s address', function () {
+    $this->get($this->b->url('/carrieres'))->assertOk();
+    // The request leaves no company behind.
+    expect(app(App\Support\CurrentCompany::class)->id())->toBeNull();
 });
 
 test('the daily reminders run for each company', function () {

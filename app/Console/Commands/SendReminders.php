@@ -19,8 +19,9 @@ class SendReminders extends Command
 
     public function handle(Reminders $reminders, CurrentCompany $current): int
     {
-        // Each company in turn, with its own employees and settings.
-        foreach (Company::query()->orderBy('id')->get() as $company) {
+        // Each company in turn, with its own employees and settings; none for
+        // a suspended (8.30) or closed (8.36) one.
+        foreach (Company::query()->where('status', Company::ACTIVE)->orderBy('id')->get() as $company) {
             $this->line("<options=bold>{$company->name}</>");
             $current->run($company, fn () => $this->handleCompany($reminders));
         }

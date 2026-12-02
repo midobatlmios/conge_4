@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ReviewRating;
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -16,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class CandidateInterview extends Model
 {
+    use BelongsToCompany;
+
     protected $fillable = ['candidate_id', 'scheduled_at', 'interviewer_id', 'mode', 'rating', 'comment', 'created_by'];
 
     /** @var array<string, string> */

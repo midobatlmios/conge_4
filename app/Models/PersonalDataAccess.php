@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompany;
+use App\Support\CurrentCompany;
+use App\Support\SupportSession;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -17,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class PersonalDataAccess extends Model
 {
+    use BelongsToCompany;
+
     public const UPDATED_AT = null;
 
     /** What each action means, for the log page. */
@@ -33,6 +38,13 @@ class PersonalDataAccess extends Model
         'attestation_pdf' => 'Téléchargement d\'une attestation',
         'export' => 'Export des données',
         'retention' => 'Application de la durée de conservation',
+        // Leaving the platform (8.36).
+        'company_export' => 'Export complet des données de l\'entreprise',
+        // The platform's support (8.32).
+        'support_allow' => 'Accès du support autorisé',
+        'support_revoke' => 'Accès du support retiré',
+        'support_start' => 'Consultation par le support de la plateforme',
+        'support_end' => 'Fin de la consultation par le support',
     ];
 
     protected $fillable = ['actor_id', 'subject_id', 'action', 'detail', 'ip'];
@@ -43,17 +55,23 @@ class PersonalDataAccess extends Model
     /** Records an access by $actor to $subject's data (nothing when it is their own). */
     public static function record(?User $actor, ?User $subject, string $action, ?string $detail = null): void
     {
-        if ($actor && $subject && $actor->is($subject)) {
+        // During a support visit (8.32) the actor is the Administrateur's account:
+        // say who really looked.
+        if ($support = SupportSession::name()) {
+            $detail = ($detail === null ? '' : $detail.' — ').'Par le support : '.$support;
+        } elseif ($actor && $subject && $actor->is($subject)) {
             return;
         }
 
-        static::create([
+        (new static)->forceFill([
+            // The person's company, explicitly: the log outlives deleted accounts.
+            'company_id' => $subject->company_id ?? $actor->company_id ?? app(CurrentCompany::class)->idOrFail(),
             'actor_id' => $actor?->id,
             'subject_id' => $subject?->id,
             'action' => $action,
             'detail' => $detail === null ? null : mb_substr($detail, 0, 255),
             'ip' => app()->runningInConsole() ? null : request()->ip(),
-        ]);
+        ])->save();
     }
 
     public function actor(): BelongsTo

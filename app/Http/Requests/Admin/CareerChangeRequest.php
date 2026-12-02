@@ -4,7 +4,9 @@ namespace App\Http\Requests\Admin;
 
 use App\Enums\CareerChangeKind;
 use App\Enums\StaffCategory;
+use App\Models\Department;
 use App\Models\EmploymentContract;
+use App\Models\Review;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
@@ -37,12 +39,12 @@ class CareerChangeRequest extends FormRequest
             'effective_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'job_title' => ['nullable', 'string', 'max:100'],
             'change_department' => ['boolean'],
-            'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')],
+            'department_id' => ['nullable', 'integer', Department::existsInCompany()],
             'category' => ['nullable', Rule::enum(StaffCategory::class)],
             'gross_salary' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
             'notes' => ['nullable', 'string', 'max:1000'],
             // Applying a manager's recommendation from an annual review.
-            'review_id' => ['nullable', 'integer', Rule::exists('reviews', 'id')->where('user_id', $this->employee()->id)->where('recommendation_status', 'pending')],
+            'review_id' => ['nullable', 'integer', Review::existsInCompany()->where('user_id', $this->employee()->id)->where('recommendation_status', 'pending')],
         ];
     }
 

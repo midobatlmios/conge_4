@@ -7,6 +7,8 @@ use App\Enums\LeaveType;
 use App\Models\Demande;
 use App\Models\Holiday;
 use App\Models\User;
+use App\Support\CurrentCompany;
+use App\Support\LeaveRules;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -24,8 +26,8 @@ class LeaveCalculator
     /** Already set to a site (forSite / forUser). */
     private bool $scoped = false;
 
-    /** @var array<int, int|null> Site of each user, loaded once. */
-    private static ?array $userSites = null;
+    /** @var array<int, array<int, int|null>> Site of each user, loaded once per company. */
+    private static array $userSites = [];
 
     /** The same calculator, counting the holidays of a site. */
     public function forSite(?int $siteId): static
@@ -46,21 +48,22 @@ class LeaveCalculator
         if ($user === null) {
             return $this->forSite(null);
         }
-        self::$userSites ??= User::pluck('site_id', 'id')->all();
+        // Per company: the map only holds the current company's people.
+        $sites = self::$userSites[app(CurrentCompany::class)->idOrFail()] ??= User::pluck('site_id', 'id')->all();
 
-        return $this->forSite(self::$userSites[$user] ?? null);
+        return $this->forSite($sites[$user] ?? null);
     }
 
     /** Forget the cached user → site map (after a site change, and in tests). */
     public static function flushUserSites(): void
     {
-        self::$userSites = null;
+        self::$userSites = [];
     }
 
     /** Annual leave earned over a full calendar year, before any seniority bonus. */
     public function maxDaysPerYear(): int
     {
-        return (int) config('conge.max_days_per_year');
+        return (int) LeaveRules::get('max_days_per_year');
     }
 
     /**
@@ -77,9 +80,9 @@ class LeaveCalculator
         }
 
         $years = max(0, (int) floor($user->hire_date->diffInYears(Carbon::create($year, 1, 1), false)));
-        $bonus = intdiv($years, (int) config('conge.seniority_years')) * (float) config('conge.seniority_bonus_days');
+        $bonus = intdiv($years, (int) LeaveRules::get('seniority_years')) * (float) LeaveRules::get('seniority_bonus_days');
 
-        return min($base + $bonus, (float) config('conge.max_days_with_seniority'));
+        return min($base + $bonus, (float) LeaveRules::get('max_days_with_seniority'));
     }
 
     /**
@@ -109,7 +112,7 @@ class LeaveCalculator
     /** Date from which annual leave may be taken (6 months after hiring), or null if unknown. */
     public function eligibleFrom(User $user): ?Carbon
     {
-        return $user->hire_date?->copy()->addMonthsNoOverflow((int) config('conge.eligibility_months'));
+        return $user->hire_date?->copy()->addMonthsNoOverflow((int) LeaveRules::get('eligibility_months'));
     }
 
     /** Whether this leave starts before the user may take annual leave. */
@@ -118,14 +121,14 @@ class LeaveCalculator
         $eligibleFrom = $this->eligibleFrom($user);
 
         return $eligibleFrom !== null
-            && in_array($type->value, config('conge.counted_types'), true)
+            && in_array($type->value, LeaveRules::get('counted_types'), true)
             && Carbon::parse($start)->lt($eligibleFrom);
     }
 
     /** Maximum working days for a fixed-length leave type (mariage, naissance, décès), or null. */
     public function typeLimit(LeaveType $type): ?int
     {
-        return config('conge.type_limits')[$type->value] ?? null;
+        return LeaveRules::get('type_limits')[$type->value] ?? null;
     }
 
     /** Whether a leave type uses up any of the yearly allowance. */
@@ -159,7 +162,7 @@ class LeaveCalculator
         $day = Carbon::parse($day);
         $holidays = Holiday::keys($this->siteId);
 
-        return in_array($day->isoWeekday(), config('conge.working_days'), true)
+        return in_array($day->isoWeekday(), LeaveRules::get('working_days'), true)
             && ! in_array($day->format('m-d'), $holidays, true)
             && ! in_array($day->format('Y-m-d'), $holidays, true);
     }
@@ -167,7 +170,7 @@ class LeaveCalculator
     /** Whether a leave type can start in the afternoon or end at noon. */
     public function allowsHalfDays(LeaveType $type): bool
     {
-        return in_array($type->value, config('conge.half_day_types'), true);
+        return in_array($type->value, LeaveRules::get('half_day_types'), true);
     }
 
     /**
@@ -225,11 +228,11 @@ class LeaveCalculator
             $to = $to->min(Carbon::parse($until)->startOfDay());
         }
 
-        if (in_array($type->value, config('conge.counted_types'), true)) {
+        if (in_array($type->value, LeaveRules::get('counted_types'), true)) {
             return $this->leaveDays($start, $end, $startHalf, $endHalf, $year ? Carbon::create($year, 1, 1) : null, $to);
         }
 
-        $deduction = config('conge.fixed_deductions')[$type->value] ?? null;
+        $deduction = LeaveRules::get('fixed_deductions')[$type->value] ?? null;
 
         if ($deduction === null || ($year && $start->year !== $year) || $start->gt($to)) {
             return 0.0;
@@ -280,7 +283,7 @@ class LeaveCalculator
     /** Last day (end of 31 March by default) on which days carried into a year can be used. */
     public function carryOverExpiry(int $year): Carbon
     {
-        return Carbon::parse($year.'-'.config('conge.carry_over_expiry'));
+        return Carbon::parse($year.'-'.LeaveRules::get('carry_over_expiry'));
     }
 
     /**
@@ -500,6 +503,6 @@ class LeaveCalculator
     /** @return list<string> */
     private function allowanceTypeValues(): array
     {
-        return [...config('conge.counted_types'), ...array_keys(config('conge.fixed_deductions'))];
+        return [...LeaveRules::get('counted_types'), ...array_keys(LeaveRules::get('fixed_deductions'))];
     }
 }

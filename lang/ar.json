@@ -61,5 +61,8 @@
     "Utilisateur modifié avec succès": "تم تعديل المستخدم بنجاح",
     "Votre arrivée est déjà pointée aujourd'hui.": "سبق تسجيل وصولك اليوم.",
     "Whoops!": "عذرًا!",
-    "You are receiving this email because we received a password reset request for your account.": "تتلقى هذه الرسالة لأننا تلقينا طلب إعادة تعيين كلمة مرور حسابك."
+    "You are receiving this email because we received a password reset request for your account.": "تتلقى هذه الرسالة لأننا تلقينا طلب إعادة تعيين كلمة مرور حسابك.",
+    "Votre espace est créé. Confirmez votre adresse e-mail pour commencer.": "تم إنشاء فضائكم. أكّدوا بريدكم الإلكتروني للبدء.",
+    "Votre formule reste inchangée.": "صيغة اشتراككم تبقى دون تغيير.",
+    "Changement de formule enregistré : il prendra effet au prochain renouvellement.": "تم تسجيل تغيير الصيغة: سيسري عند التجديد القادم."
 }

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompany;
+use App\Support\CurrentCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -17,6 +19,25 @@ use Illuminate\Support\Carbon;
  */
 class Holiday extends Model
 {
+    use BelongsToCompany;
+
+    /**
+     * Moroccan fixed public holidays, given to every new company. Stored in
+     * leap year 2000 (recurring: only month and day matter).
+     */
+    public const NATIONAL = [
+        '01-01' => 'Nouvel An',
+        '01-11' => "Manifeste de l'Indépendance",
+        '01-14' => 'Nouvel An amazigh',
+        '05-01' => 'Fête du Travail',
+        '07-30' => 'Fête du Trône',
+        '08-14' => 'Allégeance Oued Eddahab',
+        '08-20' => 'Révolution du Roi et du Peuple',
+        '08-21' => 'Fête de la Jeunesse',
+        '11-06' => 'Marche Verte',
+        '11-18' => "Fête de l'Indépendance",
+    ];
+
     protected $fillable = ['name', 'date', 'recurring', 'site_id'];
 
     protected $casts = [
@@ -24,11 +45,27 @@ class Holiday extends Model
         'recurring' => 'boolean',
     ];
 
-    /** @var list<array{key: string, site_id: int|null}>|null */
-    private static ?array $all = null;
+    /** @var array<int, list<array{key: string, site_id: int|null}>> Holidays by company. */
+    private static array $all = [];
 
-    /** @var array<string, list<string>> Keys by site ('' = national only). */
+    /** @var array<string, list<string>> Keys by "company:site" (site '' = national only). */
     private static array $keys = [];
+
+    /** The national holidays, for a company just created. */
+    public static function seedNational(Company $company): void
+    {
+        // Bulk insert with the company given: no current company needed.
+        static::withoutGlobalScopes()->insert(array_map(fn (string $monthDay, string $name) => [
+            'company_id' => $company->id,
+            'name' => $name,
+            'date' => "2000-{$monthDay}",
+            'recurring' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ], array_keys(self::NATIONAL), self::NATIONAL));
+
+        static::flushKeys();
+    }
 
     public function site(): BelongsTo
     {
@@ -45,25 +82,27 @@ class Holiday extends Model
     }
 
     /**
-     * Keys of the holidays that apply to a site: the national ones plus the
-     * site's own (no site: national only). Cached for the request because
-     * working days are counted for every request shown; cleared on change.
+     * Keys of the current company's holidays that apply to a site: the
+     * national ones plus the site's own (no site: national only). Cached for
+     * the request because working days are counted for every request shown;
+     * kept apart per company, cleared on change.
      *
      * @return list<string>
      */
     public static function keys(?int $siteId = null): array
     {
-        self::$all ??= static::all()->map(fn (Holiday $h) => ['key' => $h->key(), 'site_id' => $h->site_id])->all();
+        $companyId = app(CurrentCompany::class)->idOrFail();
+        $all = self::$all[$companyId] ??= static::all()->map(fn (Holiday $h) => ['key' => $h->key(), 'site_id' => $h->site_id])->all();
 
-        return self::$keys[(string) $siteId] ??= array_values(array_map(
+        return self::$keys["{$companyId}:{$siteId}"] ??= array_values(array_map(
             fn (array $h) => $h['key'],
-            array_filter(self::$all, fn (array $h) => $h['site_id'] === null || $h['site_id'] === $siteId),
+            array_filter($all, fn (array $h) => $h['site_id'] === null || $h['site_id'] === $siteId),
         ));
     }
 
     public static function flushKeys(): void
     {
-        self::$all = null;
+        self::$all = [];
         self::$keys = [];
     }
 

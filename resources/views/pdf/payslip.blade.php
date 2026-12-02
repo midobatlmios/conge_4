@@ -97,8 +97,8 @@
             <tr><td>{{ $line['label'] }}</td><td></td><td></td><td class="r">{{ $dh($line['amount']) }}</td><td></td></tr>
         @endforeach
         <tr class="sub"><td>Salaire brut</td><td></td><td></td><td class="r">{{ $dh($p['gross']) }}</td><td></td></tr>
-        <tr><td>CNSS prestations sociales</td><td class="r">{{ $dh($p['cnss_base']) }}</td><td class="r">{{ $pct(config('payroll.cnss_employee_rate')) }}</td><td></td><td class="r">{{ $dh($p['cnss']) }}</td></tr>
-        <tr><td>AMO</td><td class="r">{{ $dh($p['gross']) }}</td><td class="r">{{ $pct(config('payroll.amo_employee_rate')) }}</td><td></td><td class="r">{{ $dh($p['amo']) }}</td></tr>
+        <tr><td>CNSS prestations sociales</td><td class="r">{{ $dh($p['cnss_base']) }}</td><td class="r">{{ $pct(\App\Support\PayrollRates::get('cnss_employee_rate')) }}</td><td></td><td class="r">{{ $dh($p['cnss']) }}</td></tr>
+        <tr><td>AMO</td><td class="r">{{ $dh($p['gross']) }}</td><td class="r">{{ $pct(\App\Support\PayrollRates::get('amo_employee_rate')) }}</td><td></td><td class="r">{{ $dh($p['amo']) }}</td></tr>
         <tr><td>Impôt sur le revenu (IR)</td><td class="r">{{ $dh($p['taxable']) }}</td><td class="r">{{ $pct($p['ir_rate']) }}</td><td></td><td class="r">{{ $dh($p['ir']) }}</td></tr>
         @foreach (collect($p['bonus_lines'] ?? [])->where('taxable', false) as $line)
             <tr><td>{{ $line['label'] }} (non imposable)</td><td></td><td></td><td class="r">{{ $dh($line['amount']) }}</td><td></td></tr>

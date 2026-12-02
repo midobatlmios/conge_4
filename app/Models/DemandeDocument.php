@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
@@ -18,6 +19,8 @@ use Illuminate\Support\Facades\Storage;
  */
 class DemandeDocument extends Model
 {
+    use BelongsToCompany;
+
     public const DISK = 'uploads';
 
     protected $fillable = ['demande_id', 'uploaded_by', 'original_name', 'path', 'mime_type', 'size'];

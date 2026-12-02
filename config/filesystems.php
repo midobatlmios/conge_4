@@ -33,7 +33,9 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Not served by URL: this folder holds every company's uploads, which
+            // the app only hands out through its own checked routes.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

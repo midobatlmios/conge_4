@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ContractType;
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,6 +23,8 @@ use Illuminate\Support\Str;
  */
 class JobOffer extends Model
 {
+    use BelongsToCompany;
+
     public const STATUS_LABELS = ['draft' => 'Brouillon', 'published' => 'Publiée', 'closed' => 'Clôturée'];
 
     protected $fillable = ['title', 'slug', 'department_id', 'location', 'contract_type', 'description', 'requirements', 'hiring_manager_id', 'status', 'published_at', 'closes_on', 'created_by'];

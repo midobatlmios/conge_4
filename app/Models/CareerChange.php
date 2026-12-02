@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\CareerChangeKind;
 use App\Enums\StaffCategory;
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -31,6 +32,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class CareerChange extends Model
 {
+    use BelongsToCompany;
+
     protected $fillable = [
         'user_id', 'contract_id', 'effective_date', 'kind',
         'previous_job_title', 'job_title',

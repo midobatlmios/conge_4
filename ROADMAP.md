@@ -267,3 +267,39 @@ the trait, turn app-wide unique indexes into `(company_id, …)`, fix any raw
 6. **6.1 → 6.2 → 6.3 → 6.16 + 6.15** — sick leave, attestations, contracts, then demo data and branding: the shortest path to being seen as an HR application.
 7. **7.1 → 7.2 → 7.3 → 7.4** — offboarding, training, expense reports and the yearly tax filing: the whole employee lifecycle, hire to exit. Then 7.8 + 7.9 (payroll), then the rest.
 8. **Section 8 strictly in order, one task at a time** (8.1 → 8.39): foundations, then one module at a time with isolation tests, then subdomains, super-admin and billing. Deploy after each phase.
+9. **Section 9**: 9.1 → 9.4 (front-end only, real facts), then 9.5 (public demo), 9.6 (mid-year import) before selling to companies that switch mid-year; 9.7+ once there are real clients.
+
+## 9. Public site: a home page that sells
+
+The bare domain's home page (`Site/Home.tsx`) after 8.24, compared with
+leading HR software sites (Factorial, PayFit, and an agency review of 13 HR
+tech sites, December 2026). What they all have: two ways in from the hero
+(sign up / see a demo), ratings and customer counts, client logos and quotes,
+named integrations, a security block one click away, content by company size
+or sector, FAQ, final call to action.
+
+**Done (December 2026):** hero with a real screenshot of the app (demo company
+Atlas Distribution, `public/images/site/`) and the phone view; "built for
+Morocco" strip (Code du travail, CNSS, loi 09-08, three languages); four
+module sections with screenshots; the five roles; three start-up steps;
+pricing calculator; FAQ (6 questions); final call to action; all in FR/AR/EN.
+
+**Rules:** only real facts and real screens — no invented clients, logos,
+quotes, ratings or numbers; every new string translated (ar/en); keep the
+Aide pages, README and the page in step when a fact changes.
+
+| # | Task | Done when | Size |
+|---|------|-----------|------|
+| 9.1 | "Sécurité et données" block on the home page + its own page (`/securite`): loi 09-08, access log, support enters only with the Admin's permission (read-only, time-limited), ZIP export, deletion 30 days after closing, hosting place and backups once deployed | Reachable in one click from the home page and the footer | S |
+| 9.2 | Named tools row: e-BDS / Damancom (CNSS), Excel import and export, PDF payslips and attestations, leave calendar in Outlook / Google Agenda (ICS feed) | Each name matches a working feature | S |
+| 9.3 | "Excel ou Gestion des Congés" comparison table: balances, CNSS, approvals, history, phone, access rights | Short, honest, no competitor named | S |
+| 9.4 | "Côté employé" strip: phone screenshots of a leave request, clocking in and a payslip — the page speaks to the employees, not only to the buyer | Screenshots from the demo data | S |
+| 9.5 | Public demo: "Essayer la démo" button signs the visitor into a read-only demo company (reset every night by `demo:reset`); no sign-up needed | Visitor can browse but not change anything; no real e-mail ever sent | M |
+| 9.6 | Mid-year switch: opening leave balances (and days already taken) in the Excel import, explained on the home page and in the FAQ | A company starting in June gets the right balances | M |
+| 9.7 | "Pour votre secteur" tabs (distribution, clinique, boulangerie, conseil): one real need per sector, with its screen | Each tab shows a feature that exists | S |
+| 9.8 | Proof slot: client logos, quotes and "X entreprises, Y employés" from the platform's own counts — only once there are real clients who agreed | Hidden until there is real data | S |
+| 9.9 | Contact: WhatsApp / phone / contact form in the header and footer (decide who answers) | — | S |
+| 9.10 | Guides for search engines: "Calcul des congés payés au Maroc", "Déclaration CNSS e-BDS", "Jours fériés au Maroc" | Pages linked from the footer | M |
+
+**Not planned:** an "AI" section (no named task it would do), a launch offer
+or free trial (decision: no trial).

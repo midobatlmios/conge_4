@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\LeaveStatus;
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -16,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class DemandeEvent extends Model
 {
+    use BelongsToCompany;
+
     public const UPDATED_AT = null;
 
     /** Fields whose changes are recorded. */
@@ -90,13 +93,15 @@ class DemandeEvent extends Model
 
     private static function record(Demande $demande, string $action, ?array $changes): void
     {
-        static::create([
+        (new static)->forceFill([
+            // The request's company, explicitly: the trail has no foreign key to it.
+            'company_id' => $demande->company_id,
             'demande_id' => $demande->id,
             'employee_id' => $demande->user_id,
             'user_id' => auth()->id(),
             'action' => $action,
             'changes' => $changes,
-        ]);
+        ])->save();
     }
 
     /** @return array<string, mixed> */

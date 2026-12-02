@@ -8,6 +8,8 @@ import { defineConfig, devices } from '@playwright/test';
  * database is never touched. The frontend must be built (`npm run build`).
  */
 const PORT = 8001;
+// Company #1 of the e2e database (slug from APP_NAME): the app runs on its subdomain.
+const COMPANY = 'gestion-des-conges';
 
 export default defineConfig({
     testDir: './tests/e2e',
@@ -18,7 +20,7 @@ export default defineConfig({
     retries: process.env.CI ? 1 : 0,
     reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
     use: {
-        baseURL: `http://127.0.0.1:${PORT}`,
+        baseURL: `http://${COMPANY}.localhost:${PORT}`,
         locale: 'fr-FR',
         timezoneId: 'Africa/Casablanca',
         trace: 'retain-on-failure',

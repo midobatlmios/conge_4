@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Services\AttendanceCalculator;
 use App\Services\LeaveCalculator;
+use App\Services\SetupChecklist;
+use App\Support\CurrentCompany;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -29,6 +32,16 @@ class DashboardController extends Controller
             'demandes' => $user->demandes()->with('documents')->latest()->get(),
             // The clock-in / clock-out card.
             'attendance' => AttendanceController::todayState($user, app(AttendanceCalculator::class)),
+            // A new company's first steps (Admin and RH), until done or dismissed.
+            'setup' => app(SetupChecklist::class)->for($user),
         ]);
+    }
+
+    /** Hides the welcome checklist for the whole company. */
+    public function dismissSetup(): RedirectResponse
+    {
+        app(CurrentCompany::class)->get()->update(['setup_dismissed_at' => now()]);
+
+        return back();
     }
 }

@@ -2,8 +2,9 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompany;
+use App\Support\CurrentCompany;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -20,6 +21,8 @@ use Illuminate\Support\Str;
  */
 class CompanySetting extends Model
 {
+    use BelongsToCompany;
+
     public const DISK = 'uploads';
 
     /** The accent color when HR has not chosen one. */
@@ -48,20 +51,18 @@ class CompanySetting extends Model
 
     protected $hidden = ['logo_path'];
 
-    protected static function booted(): void
-    {
-        // Until requests know their company, the one settings row is company #1's.
-        static::creating(fn (self $settings) => $settings->company_id ??= Company::FIRST);
-    }
-
-    /** @return BelongsTo<Company, $this> */
-    public function company(): BelongsTo
-    {
-        return $this->belongsTo(Company::class);
-    }
-
+    /**
+     * The current company's settings (a blank row until HR fills them in).
+     *
+     * Visitors get the subdomain's company; on the bare domain there is none,
+     * and the platform's own name and colors apply (a blank row).
+     */
     public static function current(): self
     {
+        if (! app(CurrentCompany::class)->has()) {
+            return new static;
+        }
+
         return static::query()->first() ?? new static;
     }
 

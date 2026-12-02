@@ -8,6 +8,7 @@ use App\Models\AttendanceRecord;
 use App\Models\CompanySetting;
 use App\Models\Demande;
 use App\Models\User;
+use App\Support\CurrentCompany;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -37,6 +38,8 @@ class AttendanceCalculator
 
     private ?array $schedule = null;
 
+    private ?int $scheduleCompanyId = null;
+
     public function __construct(private readonly LeaveCalculator $leaves) {}
 
     /**
@@ -46,10 +49,13 @@ class AttendanceCalculator
      */
     public function schedule(): array
     {
-        if ($this->schedule !== null) {
+        // Cached for the company it was read for: never reused for another one.
+        $companyId = app(CurrentCompany::class)->id();
+        if ($this->schedule !== null && $this->scheduleCompanyId === $companyId) {
             return $this->schedule;
         }
 
+        $this->scheduleCompanyId = $companyId;
         $company = CompanySetting::current();
         $start = self::minutes($company->work_start ?: '08:30');
         $lunchStart = self::minutes($company->lunch_start ?: '12:30');

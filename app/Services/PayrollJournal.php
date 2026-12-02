@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CompanySetting;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
+use App\Support\PayrollRates;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -56,7 +57,7 @@ class PayrollJournal
 
         $cnss = $spreadsheet->createSheet()->setTitle('CNSS');
         $this->title($cnss, "Déclaration CNSS — {$period}", 'Aide à la déclaration sur Damancom (pas le fichier officiel BDS). Jours déclarés : 26 pour un mois complet, moins les jours non payés.');
-        $ceiling = (float) config('payroll.cnss_ceiling');
+        $ceiling = (float) PayrollRates::get('cnss_ceiling');
         $this->table($cnss, ['N° CNSS', 'Nom', 'CIN', 'Jours déclarés', 'Salaire réel', 'Salaire plafonné', 'Part salariale (CNSS + AMO)', 'Part patronale'], $payslips->map(fn (Payslip $p) => [
             $p->figures['employee']['cnss_number'] ?? '',
             $p->figures['employee']['name'],

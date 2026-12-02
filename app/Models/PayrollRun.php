@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class PayrollRun extends Model
 {
+    use BelongsToCompany;
+
     public const STATUS_LABELS = ['draft' => 'En préparation', 'ready' => 'À valider', 'locked' => 'Validée'];
 
     protected $fillable = ['month', 'status', 'prepared_by', 'prepared_at', 'locked_by', 'locked_at'];

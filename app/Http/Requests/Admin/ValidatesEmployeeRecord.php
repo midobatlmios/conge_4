@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\Department;
+use App\Models\Site;
 use App\Models\User;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -16,9 +18,9 @@ trait ValidatesEmployeeRecord
     protected function employeeRecordRules(?User $target = null): array
     {
         return [
-            'matricule' => ['nullable', 'string', 'max:50', Rule::unique('users', 'matricule')->ignore($target?->id)],
-            'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')],
-            'site_id' => ['nullable', 'integer', Rule::exists('sites', 'id')],
+            'matricule' => ['nullable', 'string', 'max:50', User::uniqueInCompany('matricule')->ignore($target?->id)],
+            'department_id' => ['nullable', 'integer', Department::existsInCompany()],
+            'site_id' => ['nullable', 'integer', Site::existsInCompany()],
             'job_title' => ['nullable', 'string', 'max:100'],
             'hire_date' => ['required', 'date_format:Y-m-d'],
             'manager_id' => [

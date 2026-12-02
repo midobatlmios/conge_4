@@ -14,6 +14,7 @@ use App\Notifications\DemandeStatusChanged;
 use App\Notifications\LeaveRequestAwaitingDecision;
 use App\Notifications\SickLeaveDeclared;
 use App\Services\LeaveCalculator;
+use App\Support\LeaveRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -144,7 +145,7 @@ class DemandesController extends Controller
         $type = $request->leaveType();
 
         if ($status === LeaveStatus::Accepted
-            && in_array($type->value, config('conge.document_types'), true)
+            && in_array($type->value, LeaveRules::get('document_types'), true)
             && ! $demande->documents()->exists()) {
             return back()->withErrors([
                 'etat' => "Impossible d'accepter ce congé : un justificatif ({$type->label()}) doit d'abord être joint à la demande.",
@@ -155,7 +156,7 @@ class DemandesController extends Controller
             && $this->calculator->startsBeforeEligibility($demande->user, $type, $request->validated('date_debut'))) {
             return back()->withErrors([
                 'etat' => "Impossible d'accepter ce congé annuel : l'employé n'y a droit qu'après "
-                    .config('conge.eligibility_months').' mois de service, soit à partir du '
+                    .LeaveRules::get('eligibility_months').' mois de service, soit à partir du '
                     .$this->calculator->eligibleFrom($demande->user)->format('d/m/Y').'.',
             ]);
         }

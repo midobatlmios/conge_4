@@ -17,7 +17,11 @@ abstract class TestCase extends BaseTestCase
         \App\Services\LeaveCalculator::flushUserSites();
 
         // Single-company tests read data outside requests (no one logged in):
-        // it is company #1's. TwoCompanies removes this fallback.
-        app(\App\Support\CurrentCompany::class)->fallBackTo(\App\Models\Company::FIRST);
+        // it is company #1's. Isolation tests (TwoCompanies) get no fallback, so
+        // code that forgets the company throws. (Traits are set up before this
+        // line runs, so the check must be here rather than in TwoCompanies.)
+        if (! in_array(Concerns\TwoCompanies::class, class_uses_recursive(static::class), true)) {
+            app(\App\Support\CurrentCompany::class)->fallBackTo(\App\Models\Company::FIRST);
+        }
     }
 }

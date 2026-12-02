@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Notifications\AppNotice;
 use App\Services\PayrollJournal;
 use App\Services\PayslipCalculator;
+use App\Support\PayrollRates;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -65,7 +66,7 @@ class PayrollRunController extends Controller
                     ->only(['base', 'absence_deduction', 'seniority', 'overtime', 'taxable_bonuses', 'exempt_allowances', 'advances', 'gross', 'cnss', 'amo', 'ir', 'net', 'employer_total', 'cost', 'employed_days', 'month_days'])->all(),
             ]),
             'missing' => $run && ! $run->isLocked() ? $this->withoutSalary($month) : [],
-            'bonusPresets' => config('payroll.bonus_presets'),
+            'bonusPresets' => PayrollRates::get('bonus_presets'),
             'runs' => PayrollRun::orderByDesc('month')->limit(12)->get()->map(fn (PayrollRun $r) => [
                 'month' => $r->month->format('Y-m'), 'status_label' => PayrollRun::STATUS_LABELS[$r->status],
             ]),

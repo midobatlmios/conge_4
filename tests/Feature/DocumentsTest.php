@@ -59,7 +59,7 @@ test('a certificate can be sent with the request itself, and is stored privately
 
     $document = Demande::first()->documents()->first();
     expect($document->original_name)->toBe('acte.jpg')
-        ->and($document->path)->toStartWith('documents/')
+        ->and($document->path)->toStartWith('companies/1/documents/')
         ->and($document->path)->not->toContain('acte'); // random name on disk
     Storage::disk(DemandeDocument::DISK)->assertExists($document->path);
 });

@@ -8,6 +8,7 @@ import DemandeHistoryModal from '@/components/demandes/DemandeHistoryModal';
 import DocumentsModal, { DocumentsButton } from '@/components/demandes/DocumentsModal';
 import EditDemandeModal from '@/components/EditDemandeModal';
 import EmptyState from '@/components/empty-state';
+import SetupChecklist, { type SetupStep } from '@/components/setup-checklist';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
@@ -31,9 +32,11 @@ interface DashboardProps extends PageProps {
     };
     demandes: Demande[];
     attendance: TodayState;
+    /** A new company's first steps (Admin and RH); null once done or dismissed. */
+    setup?: SetupStep[] | null;
 }
 
-export default function Dashboard({ auth, demandes = [], attendance }: DashboardProps) {
+export default function Dashboard({ auth, demandes = [], attendance, setup }: DashboardProps) {
     const rules = useLeaveRules();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -72,6 +75,7 @@ export default function Dashboard({ auth, demandes = [], attendance }: Dashboard
         <AppLayout>
             <Head title={t('Tableau de bord')} />
             <div className="flex h-full flex-1 flex-col gap-4 rounded-xl p-4">
+                {setup && <SetupChecklist steps={setup} />}
                 {attendance && <ClockCard state={attendance} />}
                 <div className="grid auto-rows-min gap-4 md:grid-cols-3">
                     <div className="border-sidebar-border/70 dark:border-sidebar-border rounded-xl border p-4">

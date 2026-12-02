@@ -52,16 +52,24 @@ class CalendarFeedController extends Controller
     /** The .ics file. Unknown token, account deactivated, or no team: not found. */
     public function feed(string $token, string $feed, IcalFeed $ical): HttpResponse
     {
-        // No one is logged in: the token finds the user in any company, whose company then applies.
-        $user = User::withoutGlobalScope(CompanyScope::class)->where('calendar_token', $token)->whereNull('deactivated_at')->first();
+        // No one is logged in: the token finds the user, whose company then applies.
+        // Links made before subdomains are on the bare domain: any company there;
+        // on a subdomain, only that company's.
+        $current = app(CurrentCompany::class);
+        $user = User::withoutGlobalScope(CompanyScope::class)->where('calendar_token', $token)->whereNull('deactivated_at')
+            ->when($current->isSet(), fn ($query) => $query->where('company_id', $current->id()))
+            ->first();
         abort_unless($user && in_array($feed, ['me', 'team'], true), 404);
-        app(CurrentCompany::class)->set($user->company_id);
-        abort_if($feed === 'team' && ! $user->approvesRequests(), 404);
 
-        return response($feed === 'me' ? $ical->mine($user) : $ical->team($user), 200, [
-            'Content-Type' => 'text/calendar; charset=utf-8',
-            'Content-Disposition' => 'inline; filename="'.($feed === 'me' ? 'mes-conges' : 'mon-equipe').'.ics"',
-            'Cache-Control' => 'private, max-age=900',
-        ]);
+        // The owner's company, for this request only.
+        return $current->run($user->company_id, function () use ($user, $feed, $ical) {
+            abort_if($feed === 'team' && ! $user->approvesRequests(), 404);
+
+            return response($feed === 'me' ? $ical->mine($user) : $ical->team($user), 200, [
+                'Content-Type' => 'text/calendar; charset=utf-8',
+                'Content-Disposition' => 'inline; filename="'.($feed === 'me' ? 'mes-conges' : 'mon-equipe').'.ics"',
+                'Cache-Control' => 'private, max-age=900',
+            ]);
+        });
     }
 }

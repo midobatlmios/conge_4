@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\Department;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 /** Admin adding or renaming a department. Access is checked by the role:admin,rh route middleware. */
 class DepartmentRequest extends FormRequest
@@ -12,7 +12,7 @@ class DepartmentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:100', Rule::unique('departments', 'name')->ignore($this->route('department'))],
+            'name' => ['required', 'string', 'max:100', Department::uniqueInCompany('name')->ignore($this->route('department'))],
         ];
     }
 

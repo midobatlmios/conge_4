@@ -65,6 +65,13 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // E-mails written instead of sent (MAIL_MAILER=log, MAIL_LOG_CHANNEL=mail), e.g. for the e2e tests.
+        'mail' => [
+            'driver' => 'single',
+            'path' => env('MAIL_LOG_PATH') ? base_path(env('MAIL_LOG_PATH')) : storage_path('logs/mail.log'),
+            'level' => 'debug',
+        ],
+
         'daily' => [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),

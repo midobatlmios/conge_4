@@ -19,7 +19,9 @@ class EnsurePrivacyAcknowledged
     {
         $user = $request->user();
 
-        if (! $user || $user->privacy_acknowledged_at !== null || $request->routeIs(...self::ALLOWED)) {
+        // An address still to verify (a company's sign-up) comes first: the
+        // "verified" middleware sends them to verify it.
+        if (! $user || ! $user->hasVerifiedEmail() || $user->privacy_acknowledged_at !== null || $request->routeIs(...self::ALLOWED)) {
             return $next($request);
         }
 

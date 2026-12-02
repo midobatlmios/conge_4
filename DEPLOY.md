@@ -29,19 +29,38 @@ there, since names and prices change.
   name **`uploads`**. All uploaded files go there: employee and leave documents,
   CVs, the company logo and Excel imports. Without it, every deploy erases them.
   Locally, the `uploads` disk is simply `storage/app/private`.
-- **Scheduler:** turn it on (it runs `schedule:run` every minute). It sends the
-  weekday morning reminders (`reminders:send`).
+- **Scheduler:** turn it on (it runs `schedule:run` every minute). Without it,
+  nothing below happens:
+
+  | Command | When (Morocco time) | What |
+  |---------|--------------------|------|
+  | `reminders:send` | weekdays 08:00 | Morning reminders to managers and HR |
+  | `invoices:generate` | every day 05:00 | Invoices due that day (monthly on the 1st, yearly on their anniversary, complements); never twice |
+  | `companies:delete-closed` | every day 03:00 | Deletes the data of accounts closed 30 days ago |
+
+  A missed day is caught up the next: `invoices:generate --date=YYYY-MM-DD`
+  also replays a given day by hand.
 - **Queue worker:** not needed. Nothing is queued (`QUEUE_CONNECTION=sync`).
 
 ## 3. Environment variables
 
 Copy `.env.production.example` into the environment's variables and fill in:
 
-- `APP_URL`: the real `https://` address. Links in e-mails are built from it.
+- `APP_URL`: the platform's `https://` address, without a subdomain
+  (`https://conge.ma`). Each company works on `https://{slug}.conge.ma`; links in
+  e-mails are built from `APP_URL` with the company's subdomain.
+- `APP_DOMAIN`: only if it differs from the host of `APP_URL` (`conge.ma`).
+- Leave `SESSION_DOMAIN` empty: each company's sign-in cookie must stay on its
+  own subdomain.
 - `MAIL_USERNAME` / `MAIL_PASSWORD`: the Brevo SMTP login and key.
 - `MAIL_FROM_ADDRESS`: a sender address verified in Brevo.
 - `SENTRY_LARAVEL_DSN`: from a new Laravel project in sentry.io. Leave it empty
   to keep Sentry off.
+- `BILLING_ISSUER_NAME`, `_ADDRESS`, `_CITY`, `_ICE`, `_EMAIL`: who issues the
+  invoices, printed on their PDF (the name defaults to `APP_NAME`). Prices and
+  delays are in `config/billing.php`.
+- `CACHE_STORE=database`: one-time links (sign-up, support access) live in the
+  cache and must be seen by every server.
 
 ## 4. Build and deploy commands
 
@@ -64,20 +83,41 @@ add `php artisan optimize` to the deploy commands.
 
 ## 5. Domain
 
-Add the custom domain in the environment, create the DNS record Cloud shows
-you, and wait for the certificate (HTTPS is automatic).
+Add **two** domains in the environment: the bare domain (`conge.ma`) and the
+wildcard (`*.conge.ma`). The wildcard serves every company (`{slug}.conge.ma`)
+and the platform administration (`admin.conge.ma`). Create the DNS records Cloud
+shows you for both (the wildcard is a `*` record) and wait until both show a
+valid certificate: HTTPS is automatic, but the wildcard gets its own
+certificate, so check it is issued before telling anyone their address.
+
+The bare domain is the public site: presentation, prices, sign-up
+(`/creer-mon-espace`) and a sign-in page that asks for the space's address.
+It belongs to no company. Subdomains that can never be a company (`admin`,
+`www`, `api`, `mail`…) are listed in `App\Support\CompanyHost::RESERVED`.
 
 ## 6. First login
 
-The database starts empty. Create the first administrator from the Cloud
-command runner:
+The database starts empty. Create the platform administrator from the Cloud
+command runner (it asks for the name and a 12-character password; where the
+runner can't answer questions, use the second form):
 
 ```
-php artisan tinker --execute="App\Models\User::forceCreate(['name' => 'Admin', 'email' => 'admin@example.ma', 'password' => 'change-me', 'role' => 'admin', 'email_verified_at' => now()]);"
+php artisan platform:admin you@conge.ma --name="Votre nom"
+php artisan tinker --execute="App\Models\PlatformAdmin::create(['name' => 'Votre nom', 'email' => 'you@conge.ma', 'password' => 'a-long-password-to-change']);"
 ```
 
-Then sign in, change the password, and fill in **Entreprise** (company
-settings, sites), departments and holidays before importing employees.
+Sign in on `https://admin.conge.ma`. Companies then sign themselves up on
+`https://conge.ma/creer-mon-espace`; each lands on its own subdomain.
+
+A company that used the app before multi-company is company #1 (its address:
+see section 8). If it has no Administrateur yet, create one once:
+
+```
+php artisan tinker --execute="app(App\Support\CurrentCompany::class)->run(1, fn () => App\Models\User::forceCreate(['name' => 'Admin', 'email' => 'admin@example.ma', 'password' => 'change-me', 'role' => 'admin', 'email_verified_at' => now()]));"
+```
+
+Then sign in on its subdomain, change the password, and fill in **Entreprise**
+(company settings, sites), departments and holidays before importing employees.
 
 > Never run `demo:reset` on the company's environment: it erases all data.
 > It refuses to run when `APP_ENV=production`.
@@ -85,12 +125,46 @@ settings, sites), departments and holidays before importing employees.
 ## 7. After going live
 
 - Send a test e-mail (forgotten password) to check Brevo.
+- Sign a test company up on `https://conge.ma/creer-mon-espace`: it must land
+  signed in on its own subdomain and receive the e-mail to verify its address.
+  (The one-time sign-in link is kept in the cache: keep `CACHE_STORE=database`
+  so every server sees it.)
 - Upload a document, deploy again, and check the document is still there.
 - Trigger a test error and check it reaches Sentry.
 - Check the next morning that the reminders were sent.
+- On the 1st of the next month, check the platform's company pages: last
+  month's invoices are there, and their PDF shows your issuer details.
+- Sign in to `https://admin.conge.ma` and check the dashboard counts your test
+  company; then close the test company from its **Abonnement** page (it is
+  deleted 30 days later).
+
+## 8. Once, after deploying multi-company
+
+Files uploaded before multi-company sit in `documents/`, `employee-documents/`,
+`candidates/` and `company/`. They keep working where they are; to store them
+like new uploads (`companies/{id}/…`), run once — first to see, then to move:
+
+```
+php artisan files:move-to-companies --dry-run
+php artisan files:move-to-companies
+```
+
+Running it again is harmless: it only moves what is still in the old folders.
+
+From 8.23 each company has its own address. Company #1's subdomain was made
+from its name when multi-company was deployed: check it, change it if needed,
+and tell its users their new address (the old one asks for it and sends them on).
+
+```
+php artisan tinker --execute="echo App\Models\Company::find(1)->slug;"
+```
 
 ## A public demo (portfolio)
 
 Create a second environment (Sandbox plan) with `APP_ENV=demo`, its own database
 and bucket, and add a scheduled reset. Use a separate environment because
-`demo:reset` refuses to run in production.
+`demo:reset` refuses to run in production. It loads five fictional companies
+(Atlas Distribution, a yearly one, a late payer in read-only, an inactive one, a
+new sign-up) with a year of invoices, and a platform administrator
+(`admin@plateforme-demo.test` / `demo-plateforme`): change that password if the
+demo is public.

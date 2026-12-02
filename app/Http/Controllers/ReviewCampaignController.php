@@ -59,7 +59,7 @@ class ReviewCampaignController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'year' => ['required', 'integer', 'min:2000', 'max:'.(now()->year + 1), 'unique:review_campaigns,year'],
+            'year' => ['required', 'integer', 'min:2000', 'max:'.(now()->year + 1), ReviewCampaign::uniqueInCompany('year')],
             'due_on' => ['nullable', 'date_format:Y-m-d'],
         ], ['year.unique' => 'La campagne de cette année existe déjà.'], ['year' => 'année', 'due_on' => 'date limite']);
 

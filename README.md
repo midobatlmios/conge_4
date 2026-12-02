@@ -43,7 +43,20 @@ Une plateforme de gestion des congés (leave management) built with **Laravel 12
   - `paie` (Paie, read-only): payroll export, overview, every leave request and the employee files (including RIB and CNSS), without changing anything.
   - `user` (Employé). Managers are not a role: anyone with employees reporting to them approves their requests first.
   - Nobody edits their own personal data; another RH/Admin does. HR pages live under `/admin`.
-- There is no public sign-up: admins create accounts from **Gérer les employés**. An admin can't remove their own admin role, and the last admin can't delete their account.
+- Companies sign themselves up on the public site (see **Multi-company platform** below); inside a company, admins create accounts from **Gérer les employés** or import them. An admin can't remove their own admin role, and the last admin can't delete their account.
+
+## Multi-company platform
+
+One installation serves many companies (ROADMAP.md §8). Each company works on its own subdomain, `https://{slug}.{domain}` (locally `http://{slug}.localhost:8000`), and sees only its own data: every company-owned table has a `company_id` filtered automatically (`App\Models\Concerns\BelongsToCompany`), uploaded files live under `companies/{id}/`, and an account only signs in on its own company's address.
+
+- **Public site and sign-up** (bare domain): presentation, prices and a price calculator, then **Créer mon espace**: company name, subdomain (checked as you type, reserved words refused), the Administrateur's name, e-mail and password, monthly or yearly payment, terms and data-protection notice. The new space opens signed in; the Administrateur confirms their e-mail, then a **Premiers pas** checklist on the dashboard walks through company details, departments, schedule, employees and invitations. The bare domain's **Se connecter** asks for the space's address.
+- **Billing (simulated, no payment gateway)**, prices in `config/billing.php`: 50 DH per active employee per month, or 40 DH paid for the year.
+  - `invoices:generate` (daily) invoices each month on the 1st for every account open at some point in it; yearly companies are invoiced when their year starts, then a **complément** for employees added, for the months left. Numbers run across the platform (`FA-2027-00001`). Changing cycle waits for the next renewal.
+  - The company's **Abonnement** page (Administrateur): plan, active employees, next invoices (estimate), change of cycle, invoices as PDF with their status.
+  - The platform marks invoices paid (date, method, reference). One still unpaid 15 days after its due date makes the space **read-only** (sign in, view, export; no creating or changing) with a banner, until it is paid.
+  - **Closing the account**: the Administrateur downloads all the company's data (ZIP: one CSV per table and the documents), then closes with their password; the data is deleted 30 days later by `companies:delete-closed` unless cancelled. The platform's invoices are kept.
+- **Platform administration** on `admin.{domain}` (own accounts, `php artisan platform:admin`): dashboard (companies, active employees, estimated monthly revenue, sign-ups, companies inactive for 14 days), companies list and detail (usage per module, sign-ins, invoices; counts only, never a company's personal data), suspend / reactivate, record payments. With the company's permission (**Protection des données → Accès du support**, 1 to 7 days), **Voir en tant que support** opens its space read-only for an hour; every step goes to the company's access log.
+- Scheduled commands: `reminders:send` (weekdays 08:00), `invoices:generate` (05:00), `companies:delete-closed` (03:00). Each runs company by company and skips suspended and closed ones.
 
 ## Requirements
 
@@ -75,9 +88,11 @@ composer run dev     # Laravel server, queue worker and Vite together
 
 Or run `php artisan serve` and `npm run dev` in two terminals, then open http://localhost:8000.
 
+http://localhost:8000 is the public site. Each company is on its own subdomain, for example http://atlas.localhost:8000 (browsers send any `*.localhost` to this machine), and the platform administration is on http://admin.localhost:8000. Create a platform administrator with `php artisan platform:admin`.
+
 ### Development accounts
 
-Running `php artisan db:seed` creates these accounts if they don't already exist:
+Running `php artisan db:seed` creates these accounts in company #1 (its address is shown by `php artisan tinker --execute="echo App\Models\Company::find(1)->slug;"`) if they don't already exist:
 
 | Role  | Email               | Password   |
 |-------|---------------------|------------|
@@ -100,6 +115,17 @@ These are for local development only. Never seed them in production.
 | Manager | manager@atlas-demo.test |
 | Employee | employe@atlas-demo.test |
 
+Atlas is on `http://atlas.localhost:8000`. Around it, the demo platform (`DemoPlatformSeeder`) adds four smaller companies with a year of invoices and payments, so the platform administration has realistic numbers:
+
+| Company | Space | Situation |
+|---------|-------|-----------|
+| Riad Conseil | `riad-conseil` | 7 people, yearly, grew during its year (a complement invoice) |
+| Clinique Al Andalous | `clinique-andalous` | 18 people, monthly, two months unpaid: read-only space |
+| Boulangeries Zitoun | `boulangeries-zitoun` | 10 people, nobody signed in for 40 days ("à risque") |
+| Studio Nour | `studio-nour` | 3 people, signed up this month, welcome checklist open |
+
+Their Administrateur is `admin@{space}.test` (password `password`). The platform administration is on `http://admin.localhost:8000`: `admin@plateforme-demo.test` / `demo-plateforme`.
+
 The religious holidays it adds for the current year are approximate. The `.test` addresses can't receive mail: actions that notify someone still work, the e-mail just fails quietly (the in-app notification is kept).
 
 ## Tests and checks
@@ -120,7 +146,12 @@ The GitHub `linter` workflow only checks; it fails if any of these report a prob
 
 
 A real browser follows a leave request through the app: the employee asks, their
-manager validates, HR accepts, and the employee is notified (`tests/e2e`).
+manager validates, HR accepts, and the employee is notified (`tests/e2e`). The
+multi-company specs sign a new company up on the public site, confirm its e-mail,
+import and invite its team and file a leave request (`signup.spec.ts`); check that
+two companies never see each other's people, requests or records (`isolation.spec.ts`);
+and drive the platform administration on `admin.localhost:8001`, including suspending
+a company (`platform.spec.ts`).
 
 ```bash
 npx playwright install chromium   # once: downloads the browser
@@ -129,8 +160,9 @@ npm run test:e2e
 ```
 
 The tests start their own server on port 8001 with `.env.e2e`: a throwaway SQLite
-database (`database/e2e.sqlite`, rebuilt on every run from `E2eSeeder`) and emails
-written to the log. Your development database is never touched. On failure,
+database (`database/e2e.sqlite`, rebuilt on every run from `E2eSeeder`: company #1,
+company B and a platform administrator) and e-mails written to
+`storage/logs/e2e-mail.log`, where the specs pick up verification and invitation links. Your development database is never touched. On failure,
 screenshots and a trace are saved in `test-results/` (`npx playwright show-trace …`).
 The GitHub `tests` workflow runs them in a separate `e2e` job.
 
@@ -148,4 +180,11 @@ The GitHub `tests` workflow runs them in a separate `e2e` job.
 | `app/Http/Middleware/RoleMiddleware.php` | `role:admin` route guard |
 | `resources/js/lib/leave.ts` | Frontend copy of the day-counting rules, for live feedback in forms |
 | `resources/js/pages/` | Inertia pages (Dashboard, Demandes, Admin/Users, auth, settings) |
-| `tests/Feature/` | Tests for permissions, leave rules and admin safeguards |
+| `config/billing.php` | Prices, payment terms, read-only delay, closure delay, invoice issuer |
+| `app/Support/CurrentCompany.php`, `app/Models/Concerns/BelongsToCompany.php` | The company being worked on, and the automatic `company_id` filter |
+| `app/Support/CompanyHost.php`, `app/Http/Middleware/ResolveCompanyFromHost.php` | Subdomains: which company a request is for |
+| `app/Services/CompanySignUp.php` | Self sign-up: company, settings, first Administrateur |
+| `app/Services/Subscription.php`, `InvoiceGenerator.php` | Billing cycle, renewal, invoice amounts |
+| `app/Services/CompanyData.php` | A company's full export (ZIP) and deletion |
+| `routes/platform.php`, `app/Http/Controllers/Platform/` | Platform administration (`admin.{domain}`) |
+| `tests/Feature/` | Tests for permissions, leave rules, admin safeguards and isolation between companies (`*IsolationTest`, `RouteIsolationAuditTest`) |

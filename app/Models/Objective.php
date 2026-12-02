@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ReviewRating;
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -19,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Objective extends Model
 {
+    use BelongsToCompany;
+
     protected $fillable = ['user_id', 'year', 'set_in_review_id', 'title', 'target', 'weight', 'rating', 'rating_comment'];
 
     /** @var array<string, string> */

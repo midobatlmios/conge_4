@@ -6,6 +6,7 @@ use App\Models\Demande;
 use App\Models\DemandeDocument;
 use App\Models\DemandeEvent;
 use App\Models\PersonalDataAccess;
+use App\Support\CurrentCompany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -82,7 +83,7 @@ class DemandeDocumentController extends Controller
     public static function attach(Demande $demande, UploadedFile $file, ?int $uploadedBy): DemandeDocument
     {
         $path = $file->storeAs(
-            "documents/{$demande->id}",
+            app(CurrentCompany::class)->storagePath("documents/{$demande->id}"),
             Str::uuid().'.'.strtolower($file->getClientOriginalExtension()),
             DemandeDocument::DISK,
         );

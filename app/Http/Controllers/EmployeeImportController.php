@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Notifications\EmployeeInvitation;
 use App\Services\EmployeeImport;
+use App\Support\CurrentCompany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
@@ -61,7 +62,7 @@ class EmployeeImportController extends Controller
         $this->deleteOldFiles();
         $file = $request->file('file');
         $token = Str::uuid().'.'.strtolower($file->getClientOriginalExtension());
-        $file->storeAs(self::DIRECTORY, $token, self::DISK);
+        $file->storeAs($this->directory(), $token, self::DISK);
 
         return to_route('admin.import.index', ['fichier' => $token]);
     }
@@ -79,7 +80,7 @@ class EmployeeImportController extends Controller
     {
         $token = $this->token($token) ?? abort(404);
         $result = $this->withFile($token, fn (string $path) => $this->import->import($path, $request->user()));
-        Storage::disk(self::DISK)->delete(self::DIRECTORY.'/'.$token);
+        Storage::disk(self::DISK)->delete($this->directory().'/'.$token);
 
         return to_route('admin.import.index')
             ->with('imported', [
@@ -124,7 +125,7 @@ class EmployeeImportController extends Controller
     {
         return is_string($token)
             && preg_match('/^[0-9a-f-]{36}\.(xlsx|xls|csv)$/', $token)
-            && Storage::disk(self::DISK)->exists(self::DIRECTORY.'/'.$token) ? $token : null;
+            && Storage::disk(self::DISK)->exists($this->directory().'/'.$token) ? $token : null;
     }
 
     /**
@@ -139,7 +140,7 @@ class EmployeeImportController extends Controller
     private function withFile(string $token, callable $callback): mixed
     {
         $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'import-'.$token;
-        file_put_contents($path, Storage::disk(self::DISK)->get(self::DIRECTORY.'/'.$token));
+        file_put_contents($path, Storage::disk(self::DISK)->get($this->directory().'/'.$token));
 
         try {
             return $callback($path);
@@ -148,10 +149,20 @@ class EmployeeImportController extends Controller
         }
     }
 
-    /** Files left from imports never confirmed. */
+    /**
+     * The current company's waiting files: a token only works inside the
+     * company that uploaded it.
+     */
+    private function directory(): string
+    {
+        return app(CurrentCompany::class)->storagePath(self::DIRECTORY);
+    }
+
+    /** Files left from imports never confirmed (this company's, and any from before multi-company). */
     private function deleteOldFiles(): void
     {
-        foreach (Storage::disk(self::DISK)->files(self::DIRECTORY) as $file) {
+        $files = [...Storage::disk(self::DISK)->files($this->directory()), ...Storage::disk(self::DISK)->files(self::DIRECTORY)];
+        foreach ($files as $file) {
             if (Storage::disk(self::DISK)->lastModified($file) < now()->subDay()->timestamp) {
                 Storage::disk(self::DISK)->delete($file);
             }

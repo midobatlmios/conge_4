@@ -2,9 +2,12 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Company;
 use App\Models\CompanySetting;
 use App\Models\Holiday;
 use App\Services\LeaveCalculator;
+use App\Support\LeaveRules;
+use App\Support\SupportSession;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -68,6 +71,26 @@ class HandleInertiaRequests extends Middleware
                     'can' => $request->user()->permissions(),
                 ] : null,
             ],
+            // A platform admin's read-only support visit (8.32): shown as a banner.
+            'support' => fn (): ?array => SupportSession::active()
+                ? ['name' => SupportSession::name(), 'expires_at' => SupportSession::expiresAt()?->toIso8601String()]
+                : null,
+            // An invoice unpaid too long (8.35): the space is read-only, shown as a banner.
+            'unpaid' => function () use ($request): ?array {
+                $invoice = $request->user() ? $request->attributes->get(EnforceUnpaidReadOnly::INVOICE) : null;
+
+                return $invoice ? ['number' => $invoice->number, 'amount' => $invoice->amount, 'due_on' => $invoice->due_on->toDateString()] : null;
+            },
+            // The account is being closed (8.36): everyone sees when the data goes.
+            'closing' => function () use ($request): ?array {
+                $company = $request->user() ? $request->attributes->get(ResolveCompanyFromHost::COMPANY) : null;
+
+                return $company instanceof Company && $company->isClosing() ? ['deletion_on' => $company->deletion_on->toDateString()] : null;
+            },
+            // Signed in to the platform administration (admin.{domain}, 8.28).
+            'platformAdmin' => fn (): ?array => $request->routeIs('platform.*')
+                ? $request->user('platform')?->only(['id', 'name', 'email'])
+                : null,
             'ziggy' => fn (): array => [
                 ...(new Ziggy)->toArray(),
                 'location' => $request->url(),
@@ -75,22 +98,22 @@ class HandleInertiaRequests extends Middleware
             // Sites for the employee forms (HR only; empty list: the field is hidden).
             'sites' => fn (): array => $request->user()?->isHr() ? \App\Models\Site::orderBy('name')->get(['id', 'name'])->all() : [],
             'leaveRules' => fn (): array => [
-                'maxDaysPerYear' => config('conge.max_days_per_year'),
-                'countedTypes' => config('conge.counted_types'),
-                'fixedDeductions' => config('conge.fixed_deductions'),
-                'seniorityBonusDays' => config('conge.seniority_bonus_days'),
-                'seniorityYears' => config('conge.seniority_years'),
+                'maxDaysPerYear' => LeaveRules::get('max_days_per_year'),
+                'countedTypes' => LeaveRules::get('counted_types'),
+                'fixedDeductions' => LeaveRules::get('fixed_deductions'),
+                'seniorityBonusDays' => LeaveRules::get('seniority_bonus_days'),
+                'seniorityYears' => LeaveRules::get('seniority_years'),
                 // The signed-in user's balance for the current year (days earned so far, used, left).
                 'balance' => $request->user() ? app(LeaveCalculator::class)->balance($request->user()) : null,
-                'typeLimits' => config('conge.type_limits'),
-                'halfDayTypes' => config('conge.half_day_types'),
+                'typeLimits' => LeaveRules::get('type_limits'),
+                'halfDayTypes' => LeaveRules::get('half_day_types'),
                 // Supporting documents: types that need one before HR accepts, accepted files, size limit.
-                'documentTypes' => config('conge.document_types'),
+                'documentTypes' => LeaveRules::get('document_types'),
                 // Sick leave can be declared up to this many days after it started.
-                'sickLeaveBackdateDays' => config('conge.sick_leave_backdate_days'),
+                'sickLeaveBackdateDays' => LeaveRules::get('sick_leave_backdate_days'),
                 'documentMimes' => config('conge.document_mimes'),
                 'documentMaxKb' => config('conge.document_max_kb'),
-                'workingDays' => config('conge.working_days'),
+                'workingDays' => LeaveRules::get('working_days'),
                 // Only signed-in pages count leave days; skip the query for guests.
                 // The signed-in person's site: national holidays plus its local ones.
                 'holidays' => $request->user() ? Holiday::keys($request->user()->site_id) : [],

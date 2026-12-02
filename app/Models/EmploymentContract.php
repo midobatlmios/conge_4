@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ContractType;
 use App\Enums\StaffCategory;
+use App\Models\Concerns\BelongsToCompany;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,6 +24,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class EmploymentContract extends Model
 {
+    use BelongsToCompany;
+
     protected $fillable = ['user_id', 'type', 'category', 'job_title', 'gross_salary', 'start_date', 'end_date', 'trial_end', 'trial_renewed', 'notes', 'created_by'];
 
     /** @var array<string, string> */

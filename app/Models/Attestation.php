@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AttestationStatus;
 use App\Enums\AttestationType;
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -21,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Attestation extends Model
 {
+    use BelongsToCompany;
+
     protected $fillable = ['user_id', 'type', 'purpose', 'status', 'requested_by', 'number', 'issued_at', 'handled_by', 'refusal_reason', 'snapshot'];
 
     // The snapshot holds the CIN and the salary: only the PDF route reads it.

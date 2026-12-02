@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class AttendanceCorrection extends Model
 {
+    use BelongsToCompany;
+
     public const STATUS_LABELS = ['pending' => 'En attente', 'approved' => 'Acceptée', 'refused' => 'Refusée'];
 
     protected $fillable = ['user_id', 'date', 'clock_in', 'clock_out', 'reason', 'status', 'decided_by', 'decided_at', 'refusal_reason'];

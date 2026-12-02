@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Services\AttestationIssuer;
 use App\Services\LeaveCalculator;
 use App\Support\CurrentCompany;
+use App\Support\LeaveRules;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -321,7 +322,7 @@ class DemoSeeder extends Seeder
 
     private function addDocument(User $person, string $category, string $title, ?string $expiresOn): void
     {
-        $path = "employee-documents/{$person->id}/".Str::uuid().'.pdf';
+        $path = app(CurrentCompany::class)->storagePath("employee-documents/{$person->id}/").Str::uuid().'.pdf';
         $content = self::pdf("{$title} - {$person->name}");
         Storage::disk(EmployeeDocument::DISK)->put($path, $content);
 
@@ -387,7 +388,7 @@ class DemoSeeder extends Seeder
     /** @param array<int, int> $annualByYear */
     private function pickType(User $person, Carbon $start, array $annualByYear): LeaveType
     {
-        $eligible = Carbon::parse($person->hire_date)->addMonths(config('conge.eligibility_months'));
+        $eligible = Carbon::parse($person->hire_date)->addMonths(LeaveRules::get('eligibility_months'));
         // Stay under what is earned (from the hire date, with carry-over) by then, or by today
         // for upcoming leave: the balance shown today must never go negative.
         $earned = $this->calculator->availableDays($person, $start->year, $start->copy()->min(now()));
@@ -459,7 +460,7 @@ class DemoSeeder extends Seeder
 
     private function addCertificate(Demande $demande, string $title): void
     {
-        $path = "documents/{$demande->id}/".Str::uuid().'.pdf';
+        $path = app(CurrentCompany::class)->storagePath("documents/{$demande->id}/").Str::uuid().'.pdf';
         $content = self::pdf("{$title} - {$demande->user->name}");
         Storage::disk(DemandeDocument::DISK)->put($path, $content);
 

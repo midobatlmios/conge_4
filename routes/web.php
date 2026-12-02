@@ -6,10 +6,12 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceCorrectionController;
 use App\Http\Controllers\AttendanceReportController;
 use App\Http\Controllers\AttestationController;
+use App\Http\Controllers\Auth\SignUpController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CalendarFeedController;
 use App\Http\Controllers\CareerChangeController;
 use App\Http\Controllers\CareersController;
+use App\Http\Controllers\CompanyClosureController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DelegationController;
@@ -27,15 +29,22 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrgChartController;
 use App\Http\Controllers\OverviewController;
 use App\Http\Controllers\PayrollController;
+use App\Http\Controllers\PayrollRatesController;
 use App\Http\Controllers\PayrollRunController;
 use App\Http\Controllers\PrivacyController;
+use App\Http\Controllers\PublicSiteController;
 use App\Http\Controllers\RecruitmentController;
 use App\Http\Controllers\ReviewCampaignController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SiteController;
+use App\Http\Controllers\SubscriptionController;
+use App\Http\Controllers\SupportAccessController;
 use App\Http\Controllers\TeamController;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
+
+// The platform administration, on admin.{domain} (8.28): first, so its
+// routes win on that host.
+require __DIR__.'/platform.php';
 
 // The company logo, shown on the sign-in pages too (not sensitive).
 Route::get('/brand/logo', [CompanyController::class, 'logo'])->name('brand.logo');
@@ -58,9 +67,15 @@ Route::get('/calendrier/abonnement/{token}/{feed}.ics', [CalendarFeedController:
     ->middleware('throttle:60,1')
     ->name('calendar.feed');
 
-Route::get('/', function () {
-    return Inertia::render('Welcome');
-})->name('home');
+// Bare domain: the public site (a company's subdomain: straight to the app).
+Route::get('/', [PublicSiteController::class, 'home'])->name('home');
+Route::get('/conditions', [PublicSiteController::class, 'terms'])->name('terms');
+
+// A company signs itself up (bare domain), then its Admin is signed in on its subdomain.
+Route::get('/creer-mon-espace', [SignUpController::class, 'create'])->name('signup');
+Route::get('/creer-mon-espace/adresse', [SignUpController::class, 'check'])->middleware('throttle:60,1')->name('signup.check');
+Route::post('/creer-mon-espace', [SignUpController::class, 'store'])->middleware('throttle:5,60')->name('signup.store');
+Route::get('/bienvenue/{token}', [SignUpController::class, 'welcome'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:10,1')->name('signup.welcome');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -198,11 +213,38 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin/privacy')->
     Route::get('/', [PrivacyController::class, 'register'])->name('register');
     Route::get('/log', [PrivacyController::class, 'log'])->name('log');
     Route::post('/retention', [PrivacyController::class, 'applyRetention'])->name('retention');
+    // The platform's support may look at the space, read-only, for a few days (8.32).
+    Route::post('/support', [SupportAccessController::class, 'allow'])->name('support.allow');
+    Route::delete('/support', [SupportAccessController::class, 'revoke'])->name('support.revoke');
+});
+
+// A platform admin's support visit (8.32): the one-time link from admin.{domain}, and leaving.
+Route::get('/support/{token}', [SupportAccessController::class, 'start'])->middleware('throttle:10,1')->name('support.start');
+Route::post('/support/quitter', [SupportAccessController::class, 'exit'])->middleware('auth')->name('support.exit');
+
+// Payroll rates (CNSS, AMO, IR…) of the company: Administrateur only.
+Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin/payroll-rates')->name('admin.payroll-rates.')->group(function () {
+    Route::get('/', [PayrollRatesController::class, 'edit'])->name('edit');
+    Route::put('/', [PayrollRatesController::class, 'update'])->name('update');
+});
+
+// The company's subscription (plan, cycle, next invoices): Administrateur only.
+Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin/abonnement')->name('admin.subscription.')->group(function () {
+    Route::get('/', [SubscriptionController::class, 'show'])->name('show');
+    Route::put('/formule', [SubscriptionController::class, 'updateCycle'])->name('cycle');
+    Route::get('/factures/{invoice}', [SubscriptionController::class, 'invoice'])->name('invoice');
+    // Leaving (8.36): all the data as a ZIP; closing the account, or cancelling it.
+    Route::get('/export', [CompanyClosureController::class, 'export'])->name('export');
+    Route::post('/fermeture', [CompanyClosureController::class, 'close'])->name('closure.store');
+    Route::delete('/fermeture', [CompanyClosureController::class, 'cancel'])->name('closure.destroy');
 });
 
 // HR changes: Admin and RH only. Which accounts RH may change is checked in
 // AdminController (RH handles plain employees; only Admin gives roles).
 Route::middleware(['auth', 'verified', 'role:admin,rh'])->prefix('admin')->name('admin.')->group(function () {
+    // The new company's welcome checklist on the dashboard: hide it for everyone.
+    Route::post('/premiers-pas/masquer', [DashboardController::class, 'dismissSetup'])->name('setup.dismiss');
+
     Route::post('/users', [AdminController::class, 'store'])->name('users.store');
     Route::put('/users/{user}', [AdminController::class, 'update'])->name('users.update');
     Route::put('/users/{user}/reset-password', [AdminController::class, 'resetPassword'])->name('users.reset-password');

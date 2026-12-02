@@ -8,8 +8,9 @@ use Illuminate\Support\Facades\Auth;
 /**
  * The company whose data the current request, command or job works on.
  *
- * In a web request it is the logged-in user's company. Commands, jobs and
- * tests have no logged-in user: they set it explicitly with set() or run().
+ * In a web request it is the company of the subdomain (ResolveCompanyFromHost),
+ * else the logged-in user's. Commands, jobs and tests have no logged-in user:
+ * they set it explicitly with set() or run().
  * Models using BelongsToCompany read it to filter their queries.
  */
 class CurrentCompany
@@ -35,9 +36,39 @@ class CurrentCompany
         return $this->id ?? Auth::user()?->company_id ?? $this->fallback;
     }
 
+    /** @var list<int|null> Companies set before each running queued job. */
+    private array $beforeJobs = [];
+
+    /**
+     * A queued job starts: work for the company it was dispatched from
+     * (AppServiceProvider stores it in the job's payload).
+     */
+    public function beginJob(?int $companyId): void
+    {
+        $this->beforeJobs[] = $this->id;
+        $this->id = $companyId;
+    }
+
+    /** The job is over (done or failed): back to the company before it. */
+    public function endJob(): void
+    {
+        if ($this->beforeJobs !== []) {
+            $this->id = array_pop($this->beforeJobs);
+        }
+    }
+
     public function fallBackTo(?int $companyId): void
     {
         $this->fallback = $companyId;
+    }
+
+    /**
+     * Whether the company was set explicitly (the subdomain, a command, a job)
+     * rather than taken from the logged-in user.
+     */
+    public function isSet(): bool
+    {
+        return $this->id !== null;
     }
 
     public function has(): bool
@@ -49,6 +80,15 @@ class CurrentCompany
     public function idOrFail(): int
     {
         return $this->id() ?? throw new NoCurrentCompany;
+    }
+
+    /**
+     * Where the current company's files go on the uploads disk:
+     * "companies/{id}/{$path}" (documents, certificates, CVs, logos, imports).
+     */
+    public function storagePath(string $path): string
+    {
+        return 'companies/'.$this->idOrFail().'/'.ltrim($path, '/');
     }
 
     public function get(): Company

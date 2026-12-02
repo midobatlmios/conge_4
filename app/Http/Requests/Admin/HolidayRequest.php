@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Holiday;
+use App\Models\Site;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Validator;
@@ -18,7 +19,7 @@ class HolidayRequest extends FormRequest
             'date' => ['required', 'date_format:Y-m-d'],
             'recurring' => ['required', 'boolean'],
             // A local holiday of one site; empty: every site (national).
-            'site_id' => ['nullable', 'integer', 'exists:sites,id'],
+            'site_id' => ['nullable', 'integer', Site::existsInCompany()],
         ];
     }
 

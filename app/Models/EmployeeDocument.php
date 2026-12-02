@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DocumentCategory;
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,6 +24,8 @@ use Illuminate\Support\Facades\Storage;
  */
 class EmployeeDocument extends Model
 {
+    use BelongsToCompany;
+
     public const DISK = 'uploads';
 
     protected $fillable = ['user_id', 'uploaded_by', 'category', 'title', 'expires_on', 'original_name', 'path', 'mime_type', 'size'];

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useBrand } from '@/lib/brand';
-import { applyLocale, t, useLocale } from '@/lib/i18n';
+import { applyLocale, intlLocale, t, useLocale } from '@/lib/i18n';
 import { usePermissions } from '@/lib/roles';
 import { type BreadcrumbItem } from '@/types';
 import { Link, router, usePage } from '@inertiajs/react';
@@ -22,6 +22,7 @@ import {
     CircleHelp,
     Clock,
     ClockAlert,
+    CreditCard,
     FileBadge,
     FileSpreadsheet,
     FileText,
@@ -31,6 +32,7 @@ import {
     Menu,
     MessagesSquare,
     Network,
+    Percent,
     Settings,
     ShieldCheck,
     UsersRound,
@@ -59,6 +61,85 @@ function NavLink({ href, onNavigate, children }: PropsWithChildren<{ href: strin
         >
             {children}
         </Link>
+    );
+}
+
+/** A platform admin's support visit (8.32): read-only, until a time; leaving goes back to the platform. */
+function SupportBanner() {
+    const support = usePage<{ support: { name: string; expires_at: string } | null }>().props.support;
+
+    if (!support) return null;
+
+    const until = new Date(support.expires_at).toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit' });
+
+    return (
+        <div
+            role="status"
+            className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-amber-100 px-4 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100 print:hidden"
+        >
+            <span>{t('Consultation par le support (:name), en lecture seule, jusqu’à :time.', { name: support.name, time: until })}</span>
+            <button type="button" className="font-semibold underline underline-offset-2" onClick={() => router.post(route('support.exit'))}>
+                {t('Quitter')}
+            </button>
+        </div>
+    );
+}
+
+/** The account is being closed (8.36): its data is deleted on a date, unless the Administrateur cancels. */
+function ClosingBanner() {
+    const page = usePage<{ closing: { deletion_on: string } | null; auth: { user: { role: string } | null } }>();
+    const closing = page.props.closing;
+
+    if (!closing) return null;
+
+    const on = new Date(`${closing.deletion_on}T00:00:00`).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
+
+    return (
+        <div
+            role="alert"
+            className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-red-100 px-4 py-2 text-sm text-red-950 dark:bg-red-950 dark:text-red-100 print:hidden"
+        >
+            <span>{t('Ce compte est en cours de fermeture : toutes ses données seront supprimées le :date.', { date: on })}</span>
+            {page.props.auth.user?.role === 'admin' && (
+                <Link href={route('admin.subscription.show')} className="font-semibold underline underline-offset-2">
+                    {t('Télécharger les données ou annuler')}
+                </Link>
+            )}
+        </div>
+    );
+}
+
+/** An invoice unpaid too long (8.35): the space is read-only until the platform records the payment. */
+function UnpaidBanner() {
+    const page = usePage<{ unpaid: { number: string; amount: number; due_on: string } | null; auth: { user: { role: string } | null } }>();
+    const unpaid = page.props.unpaid;
+
+    if (!unpaid) return null;
+
+    const due = new Date(`${unpaid.due_on}T00:00:00`).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
+    const isAdmin = page.props.auth.user?.role === 'admin';
+
+    return (
+        <div
+            role="alert"
+            className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-red-100 px-4 py-2 text-sm text-red-950 dark:bg-red-950 dark:text-red-100 print:hidden"
+        >
+            <span>
+                {t(
+                    'Espace en lecture seule : la facture :number, échue le :date, n’est pas réglée. Vous pouvez consulter et exporter, mais pas créer ni modifier.',
+                    {
+                        number: unpaid.number,
+                        date: due,
+                    },
+                )}{' '}
+                {!isAdmin && t('Contactez votre administrateur.')}
+            </span>
+            {isAdmin && (
+                <Link href={route('admin.subscription.show')} className="font-semibold underline underline-offset-2">
+                    {t('Voir mes factures')}
+                </Link>
+            )}
+        </div>
     );
 }
 
@@ -259,6 +340,13 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                             <FileSpreadsheet className="h-4 w-4" /> {t('Export paie')}
                                         </NavLink>
                                     </li>
+                                    {can.manage_roles && (
+                                        <li>
+                                            <NavLink href="/admin/payroll-rates" onNavigate={() => setSidebarOpen(false)}>
+                                                <Percent className="h-4 w-4" /> {t('Taux de paie')}
+                                            </NavLink>
+                                        </li>
+                                    )}
                                     {can.manage_hr && (
                                         <li>
                                             <NavLink href="/admin/holidays" onNavigate={() => setSidebarOpen(false)}>
@@ -270,6 +358,13 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                         <li>
                                             <NavLink href="/admin/privacy" onNavigate={() => setSidebarOpen(false)}>
                                                 <ShieldCheck className="h-4 w-4" /> {t('Protection des données')}
+                                            </NavLink>
+                                        </li>
+                                    )}
+                                    {can.manage_roles && (
+                                        <li>
+                                            <NavLink href="/admin/abonnement" onNavigate={() => setSidebarOpen(false)}>
+                                                <CreditCard className="h-4 w-4" /> {t('Abonnement')}
                                             </NavLink>
                                         </li>
                                     )}
@@ -338,6 +433,9 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
 
             {/* Main content */}
             <main className="flex w-full min-w-0 flex-1 flex-col">
+                <SupportBanner />
+                <UnpaidBanner />
+                <ClosingBanner />
                 {/* Header */}
                 <header className="flex h-16 items-center justify-between border-b ps-16 pe-4 lg:ps-4 print:hidden">
                     <div className="flex items-center gap-2">

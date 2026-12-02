@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -20,6 +21,8 @@ use Illuminate\Support\Facades\Storage;
  */
 class Candidate extends Model
 {
+    use BelongsToCompany;
+
     public const DISK = 'uploads';
 
     public const STAGES = [

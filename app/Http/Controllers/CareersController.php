@@ -2,11 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Company;
 use App\Models\CompanySetting;
 use App\Models\JobOffer;
 use App\Notifications\AppNotice;
-use App\Support\CurrentCompany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -15,17 +13,11 @@ use Inertia\Response;
 /**
  * The public careers page (no sign-in): published offers and the application
  * form. Applying needs consent to the processing of the data (loi 09-08); a
- * hidden field and a rate limit (routes) keep robots out.
+ * hidden field and a rate limit (routes) keep robots out. Each company's
+ * careers page is on its subdomain (atlas.conge.ma/carrieres).
  */
 class CareersController extends Controller
 {
-    public function __construct()
-    {
-        // Visitors are not logged in: until each company has its own careers
-        // subdomain (8.23), the careers page is company #1's.
-        app(CurrentCompany::class)->set(Company::FIRST);
-    }
-
     public function index(): Response
     {
         return Inertia::render('Careers/Index', [

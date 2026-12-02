@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Gender;
 use App\Enums\MaritalStatus;
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -26,7 +27,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class EmployeeProfile extends Model
 {
     /** @use HasFactory<\Database\Factories\EmployeeProfileFactory> */
-    use HasFactory;
+    use BelongsToCompany, HasFactory;
 
     /** Fields HR fills in (all optional: the record is completed over time). */
     public const FIELDS = [

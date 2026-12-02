@@ -93,7 +93,7 @@ class DemoRecruitmentSeeder extends Seeder
         foreach ($rows as [$name, $stage, $interviews]) {
             $applied = ($offer->published_at ?? now())->copy()->addDays(mt_rand(1, 6));
             $applied = $applied->gt(now()) ? now()->subHours(mt_rand(2, 30)) : $applied;
-            $path = "candidates/{$offer->id}/".Str::uuid().'.pdf';
+            $path = app(CurrentCompany::class)->storagePath("candidates/{$offer->id}/").Str::uuid().'.pdf';
             Storage::disk(Candidate::DISK)->put($path, DemoSeeder::pdf("CV - {$name}"));
 
             $isHired = $stage === 'hired' && $hired;

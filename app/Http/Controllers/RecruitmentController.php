@@ -16,6 +16,7 @@ use App\Models\JobOffer;
 use App\Models\User;
 use App\Notifications\AppNotice;
 use App\Notifications\EmployeeInvitation;
+use App\Support\CurrentCompany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -309,9 +310,9 @@ class RecruitmentController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
-            'matricule' => ['nullable', 'string', 'max:50', 'unique:users,matricule'],
+            'matricule' => ['nullable', 'string', 'max:50', User::uniqueInCompany('matricule')],
             'job_title' => ['required', 'string', 'max:100'],
-            'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')],
+            'department_id' => ['nullable', 'integer', Department::existsInCompany()],
             'manager_id' => ['nullable', 'integer', User::existsInCompany()->whereNull('deactivated_at')],
             'hire_date' => ['required', 'date_format:Y-m-d'],
             'contract_type' => ['required', Rule::enum(ContractType::class)],
@@ -350,7 +351,7 @@ class RecruitmentController extends Controller
 
             // The CV goes to the employee's document folder.
             if ($candidate->cv_path && Storage::disk(Candidate::DISK)->exists($candidate->cv_path)) {
-                $path = "employee-documents/{$employee->id}/".Str::uuid().'.'.pathinfo($candidate->cv_path, PATHINFO_EXTENSION);
+                $path = app(CurrentCompany::class)->storagePath("employee-documents/{$employee->id}/").Str::uuid().'.'.pathinfo($candidate->cv_path, PATHINFO_EXTENSION);
                 Storage::disk(EmployeeDocument::DISK)->copy($candidate->cv_path, $path);
                 EmployeeDocument::create([
                     'user_id' => $employee->id, 'uploaded_by' => $request->user()->id, 'category' => DocumentCategory::Resume,
@@ -395,7 +396,7 @@ class RecruitmentController extends Controller
         }
 
         return [
-            'cv_path' => $file->storeAs("candidates/{$offer->id}", Str::uuid().'.'.strtolower($file->getClientOriginalExtension()), Candidate::DISK),
+            'cv_path' => $file->storeAs(app(CurrentCompany::class)->storagePath("candidates/{$offer->id}"), Str::uuid().'.'.strtolower($file->getClientOriginalExtension()), Candidate::DISK),
             'cv_original_name' => Str::limit($file->getClientOriginalName(), 250, ''),
             'cv_mime_type' => $file->getMimeType(),
         ];
@@ -406,7 +407,7 @@ class RecruitmentController extends Controller
     {
         return $request->validate([
             'title' => ['required', 'string', 'max:150'],
-            'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')],
+            'department_id' => ['nullable', 'integer', Department::existsInCompany()],
             'location' => ['nullable', 'string', 'max:100'],
             'contract_type' => ['required', Rule::enum(ContractType::class)],
             'description' => ['required', 'string', 'max:10000'],

@@ -50,5 +50,8 @@
     "Seul le changement le plus récent peut être supprimé.": "Only the most recent change can be deleted.",
     "Utilisateur créé avec succès": "User created",
     "Utilisateur modifié avec succès": "User updated",
-    "Votre arrivée est déjà pointée aujourd'hui.": "Your arrival is already clocked today."
+    "Votre arrivée est déjà pointée aujourd'hui.": "Your arrival is already clocked today.",
+    "Votre espace est créé. Confirmez votre adresse e-mail pour commencer.": "Your space is ready. Confirm your e-mail address to get started.",
+    "Votre formule reste inchangée.": "Your plan stays the same.",
+    "Changement de formule enregistré : il prendra effet au prochain renouvellement.": "Plan change saved: it takes effect at the next renewal."
 }

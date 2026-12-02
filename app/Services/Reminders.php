@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Notifications\HrDailySummary;
 use App\Notifications\ManagerPendingReminder;
 use App\Notifications\PrivacyNoticeReminder;
+use App\Support\CurrentCompany;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -128,6 +129,7 @@ class Reminders
     /** Not sent today, and the last one is at least $everyWorkingDays working days old. */
     private function due(User $user, string $type, int $everyWorkingDays): bool
     {
+        // A user belongs to one company: their own log is already that company's.
         $last = DB::table('reminder_logs')->where('user_id', $user->id)->where('type', $type)->max('sent_on');
 
         if ($last === null) {
@@ -154,7 +156,8 @@ class Reminders
             report($e);
         }
 
-        DB::table('reminder_logs')->insertOrIgnore(['user_id' => $user->id, 'type' => $type, 'sent_on' => today()->toDateString()]);
+        // Reminders run company by company (SendReminders): the person's company is the current one.
+        DB::table('reminder_logs')->insertOrIgnore(['company_id' => app(CurrentCompany::class)->idOrFail(), 'user_id' => $user->id, 'type' => $type, 'sent_on' => today()->toDateString()]);
 
         return 1;
     }

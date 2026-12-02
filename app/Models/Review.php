@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ReviewRating;
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -27,6 +28,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Review extends Model
 {
+    use BelongsToCompany;
+
     public const STATUS_LABELS = [
         'self' => 'Auto-évaluation',
         'manager' => 'Évaluation du responsable',

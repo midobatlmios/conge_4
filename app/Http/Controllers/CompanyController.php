@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CompanySetting;
+use App\Support\CurrentCompany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -86,7 +87,7 @@ class CompanyController extends Controller
         $company = CompanySetting::current();
         $old = $company->logo_path;
         $file = $request->file('logo');
-        $company->logo_path = $file->storeAs('company', 'logo-'.Str::random(8).'.'.strtolower($file->getClientOriginalExtension()), CompanySetting::DISK);
+        $company->logo_path = $file->storeAs(app(CurrentCompany::class)->storagePath('company'), 'logo-'.Str::random(8).'.'.strtolower($file->getClientOriginalExtension()), CompanySetting::DISK);
         $company->save();
 
         if ($old) {

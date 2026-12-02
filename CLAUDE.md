@@ -1,0 +1,125 @@
+# CLAUDE.md
+
+HR / leave management app (Gestion des Congés): Laravel 12 + Inertia + React/TypeScript.
+UI and PDFs in French; code, comments and commits in English.
+
+## Checks (same as CI)
+
+```
+php artisan test --compact
+vendor/bin/pint --test
+npm run format:check
+npm run lint:check
+npm run types
+npm run build
+```
+
+- Tests use in-memory SQLite (phpunit.xml); local app uses MySQL.
+- Run only the affected test files while working, the full suite once at the end;
+  filter output to the summary (`| grep -E "^\s+FAILED|Tests:"`).
+- `public/build/` is committed: rebuild after frontend changes.
+
+## Multi-company (ROADMAP.md §8)
+
+One database, a `company_id` on every company-owned table, filtered automatically.
+Status: Phases A and B (8.1–8.22), 8.23 (subdomains), 8.24 (public site), 8.25 (sign-up) and
+8.26 (welcome checklist, `App\Services\SetupChecklist`) and 8.27 (Abonnement page,
+`App\Services\Subscription`), 8.28 (platform admins), 8.29 (companies list), 8.30 (company
+detail, suspend), 8.31 (platform dashboard, `App\Services\PlatformStats`) and 8.32 (support
+access) done — Phase D complete; Phase E complete: 8.33 (invoices), 8.34 (invoice PDF + list), 8.35 (paid / unpaid read-only), 8.36 (account
+closure). Phase F complete: 8.37 (demo platform, `DemoPlatformSeeder`), 8.38 (multi-company e2e), 8.39 (docs:
+README, DEPLOY.md, Admin guide in `pages/Help.tsx`, platform `Platform/Help` at `admin.{domain}/aide`).
+Roadmap §8 is finished; keep README/DEPLOY/both Aide pages in step when billing or platform rules change.
+- E2E (8.38): `E2eSeeder` adds company B (`entreprise-b`) and a platform admin; `.env.e2e` uses the
+  database cache (one-time links) and `MAIL_LOG_CHANNEL=mail` → `storage/logs/e2e-mail.log`, read by
+  `tests/e2e/multi-company.ts` `mailedLink()`; specs `signup`, `isolation`, `platform`.
+- Invoices (8.33): `App\Services\InvoiceGenerator`, run daily by `invoices:generate` (`--date=` to
+  catch up/test; suspended companies skipped); idempotent (unique company+kind+period_start). Monthly =
+  accounts open at any point in the month × price; yearly = accounts open on day 1 × price × 12, then an
+  `adjustment` per year-month that ends with more accounts than paid for (× months left). Numbers
+  `FA-YYYY-NNNNN` across the platform; `Company::invoices()` lifts the company filter.
+- Invoice PDF (8.34): `Invoice::pdf()` (`pdf.invoice`), issuer from `config('billing.issuer')`, customer
+  details snapshotted in `invoices.customer` when issued. Listed on Abonnement (Admin downloads
+  `admin/abonnement/factures/{invoice}`) and on the platform's company page.
+- Payments (8.35): the platform records them (`paid_on`, `payment_method`, reference; can be cancelled).
+  `Company::overdueInvoice()` = unpaid `billing.read_only_after_days` (15) after due → `EnforceUnpaidReadOnly`
+  (web group, last) refuses non-GET except sign-in/out, password, language, privacy notice, support
+  access; shared prop `unpaid` drives the banner. Computed per request, nothing to reset when paid.
+- Closing (8.36): `App\Services\CompanyData` finds company tables from the schema (any table with
+  `company_id`): ZIP export (CSV per table minus password/token/secret columns + `companies/{id}/` files)
+  and deletion. Admin closes on Abonnement (password) → `deletion_on` = +`billing.closure_days` (30),
+  cancellable; `companies:delete-closed` (daily) deletes all rows except `invoices`, sessions,
+  notifications, reset/invitation tokens and files, then status `closed`, slug `ferme-{id}` (404).
+  Invoice/reminder commands only take `status = active`; platform stats and list hide closed.
+- Support access (8.32): the company Admin allows it until `companies.support_access_until`
+  (Protection des données page). The platform's one-time link (`SupportAccessController::link`,
+  cache) signs in as the company's first active Admin with `SupportSession` in the session;
+  `EnforceSupportSession` makes it read-only (non-GET refused), ends it after 1 h / on withdrawal,
+  and every step goes to `PersonalDataAccess` (`support_*` actions; data viewed meanwhile is tagged
+  "Par le support : name"). A support visit doesn't touch `last_login_at` / `last_active_at`.
+- Platform dashboard numbers come from the same counts as the companies list (a test checks they
+  match): active employees = accounts not deactivated; revenue = active companies only;
+  "à risque" = active and `PlatformStats::whereInactive()` (list filter `?activity=inactive`).
+- Suspended company (`status` = suspended, `suspended_at`): `EnsureCompanyNotSuspended` (web group,
+  after HandleInertiaRequests) shows `CompanySuspended` (403) on its whole space except logout/logo;
+  `reminders:send` skips it. Usage counts: `App\Services\CompanyUsage`; `users.last_login_at` is set
+  by a `Login` listener (AppServiceProvider).
+- `companies.last_active_at`: set by `ResolveCompanyFromHost` when a signed-in user uses the
+  space, at most every 15 min (`Company::recordActivity()`). `Company::users()` lifts the company
+  filter (for platform pages, which have no current company).
+- Platform administration (8.28): `admin.{domain}` (`CompanyHost::adminHost()`), routes in
+  `routes/platform.php` (named `platform.*`, required first in web.php), `platform_admins` table,
+  `platform` guard. Protect pages with `AuthenticatePlatformAdmin`, not `auth:platform` (that
+  switches the default guard, so `$request->user()` would be a PlatformAdmin in company
+  middleware). Create one with `php artisan platform:admin`. French only. Counts, never a
+  company's personal data.
+A change of billing cycle waits for the next renewal (`next_billing_cycle`/`_on`) and is applied
+by `Subscription::applyDueChange()`.
+Prices live in `config/billing.php`.
+
+- Sign-up (`App\Services\CompanySignUp`): company + settings row + first Admin, then a one-time
+  `/bienvenue/{token}` link (cache) signs the Admin in on the new subdomain. Reserved subdomains:
+  `CompanyHost::RESERVED`.
+- `User` implements `MustVerifyEmail`, but only the sign-up Admin starts unverified: `User::booted()`
+  marks every other new account verified unless `email_verified_at` is set explicitly (to null).
+
+- `App\Support\CurrentCompany`: the company being worked on. Order: `set()`/`run()`
+  (web requests: the subdomain, `ResolveCompanyFromHost`), then the logged-in user's company. Commands and jobs must `run()` per company
+  (see `SendReminders`). With none, company-owned queries throw `NoCurrentCompany`.
+  In app code use `run()`, never `set()`: `set()` outlives the request in queue
+  workers (and across requests in a test), `run()` always puts the previous one back.
+- `App\Models\Concerns\BelongsToCompany`: global scope + fills `company_id` on create.
+  Validation: use `Model::existsInCompany()` / `Model::uniqueInCompany('col')`, never
+  plain `exists:table` / `unique:table` (they read the table directly, across companies).
+- Opt out of the filter only on purpose: `withoutGlobalScope(CompanyScope::class)`.
+  Bulk `insert()` also applies scopes: use `withoutGlobalScopes()->insert()`.
+- E-mail is unique across the platform; other identifiers (matricule, CIN, names,
+  numbers, months) are unique per company.
+- Subdomains (`App\Support\CompanyHost`): each company on `{slug}.{app.domain}`
+  (locally `{slug}.localhost:8000`), guests included; unknown slug → 404. Sign-in
+  (`App\Auth\CompanyUserProvider`) only finds the subdomain's users. The bare domain has
+  no company: only `ResolveCompanyFromHost::PLATFORM_ROUTES`; its `/login` asks for the
+  space's address. `route()`/`url()` put the current company's subdomain in links
+  (also in commands and queued e-mails).
+- Tests: relative URLs go to the acting user's (or fallback) company's subdomain; for
+  guests in isolation tests use `$this->b->url('/path')`.
+
+### Recipe for a Phase B task (one module per task)
+
+1. Migration: add `company_id` nullable (`foreignId()->constrained()`), fill with 1,
+   make it required — all in the same migration; turn app-wide unique indexes into
+   `(company_id, …)`.
+2. `use BelongsToCompany;` on the models; swap `exists:`/`unique:` rules; fix any
+   `DB::table` / raw SQL / per-request static cache (key caches by company).
+3. `tests/Feature/<Module>IsolationTest.php` with `uses(RefreshDatabase::class, TwoCompanies::class)`:
+   B gets 404 on A's pages, files, exports and PDFs (`assertNotFoundFor`); B's lists,
+   counts and Excel files show none of A's rows (`assertCannotSee`) — always next to a
+   check that A does see them, so the test cannot pass by accident.
+4. Run the module's tests, the full suite once, Pint, then `php artisan migrate` locally.
+
+## Windows quirks
+
+- Git Bash drops backslashes in some scripts (`App\Models\X` became `AppModelsX`):
+  edit PHP namespaces with the Edit tool or a PHP script, not sed/node one-liners.
+- Many files are CRLF: `sed` patterns anchored with `$` silently miss.
+- PHP 8.5 prints "deprecated" notices from vendor code in tests; they still pass.

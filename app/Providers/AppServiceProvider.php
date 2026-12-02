@@ -3,9 +3,22 @@
 namespace App\Providers;
 
 use App\Auth\CompanyUserProvider;
+use App\Models\User;
+use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
+use App\Support\LeaveRules;
+use App\Support\PayrollRates;
+use App\Support\SupportSession;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Queue\Events\JobExceptionOccurred;
+use Illuminate\Queue\Events\JobProcessed;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -17,6 +30,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // One per request or queued job, never carried over to the next.
         $this->app->scoped(CurrentCompany::class);
+        $this->app->scoped(LeaveRules::class);
+        $this->app->scoped(PayrollRates::class);
+        $this->app->scoped(CompanyHost::class);
     }
 
     /**
@@ -25,5 +41,27 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Auth::provider('company-eloquent', fn (Application $app, array $config) => new CompanyUserProvider($app['hash'], $config['model']));
+
+        // Links point to the current company's subdomain, also from commands
+        // and queued e-mails (which only know APP_URL).
+        // Routes tied to a host (admin.{domain}, 8.28) keep it.
+        URL::formatHostUsing(fn (string $root, ?Route $route = null) => $route?->getDomain() !== null
+            ? $root
+            : app(CompanyHost::class)->rootFor(app(CurrentCompany::class)->id(), $root));
+
+        // Queued jobs and notifications carry the company they were dispatched
+        // from, and run in it: a queue worker has no logged-in user.
+        Queue::createPayloadUsing(fn () => ['company_id' => app(CurrentCompany::class)->id()]);
+        Event::listen(JobProcessing::class, fn (JobProcessing $event) => app(CurrentCompany::class)->beginJob($event->job->payload()['company_id'] ?? null));
+        Event::listen([JobProcessed::class, JobExceptionOccurred::class], fn () => app(CurrentCompany::class)->endJob());
+
+        // Sign-ins to a company space, counted on the platform's company page
+        // (8.30). A plain update: no events, updated_at untouched.
+        Event::listen(Login::class, function (Login $event) {
+            // A support visit (8.32) is not the Administrateur signing in.
+            if ($event->user instanceof User && ! SupportSession::active()) {
+                User::withoutGlobalScopes()->whereKey($event->user->getAuthIdentifier())->toBase()->update(['last_login_at' => now()]);
+            }
+        });
     }
 }

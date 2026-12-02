@@ -6,6 +6,7 @@ use App\Enums\DocumentCategory;
 use App\Models\EmployeeDocument;
 use App\Models\PersonalDataAccess;
 use App\Models\User;
+use App\Support\CurrentCompany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -58,7 +59,7 @@ class EmployeeDocumentController extends Controller
             'original_name' => Str::limit($file->getClientOriginalName(), 250, ''),
             // Random file name: the original one never reaches the disk.
             'path' => $file->storeAs(
-                "employee-documents/{$user->id}",
+                app(CurrentCompany::class)->storagePath("employee-documents/{$user->id}"),
                 Str::uuid().'.'.strtolower($file->getClientOriginalExtension()),
                 EmployeeDocument::DISK,
             ),
