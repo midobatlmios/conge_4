@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\Candidate;
 use App\Models\CandidateInterview;
-use App\Models\Company;
 use App\Models\Department;
 use App\Models\JobOffer;
 use App\Models\User;
@@ -28,7 +27,7 @@ class DemoRecruitmentSeeder extends Seeder
     public function run(): void
     {
         // Seeded data belongs to company #1.
-        app(CurrentCompany::class)->set(Company::FIRST);
+        app(CurrentCompany::class)->set(DemoSeeder::$companyId);
         if (JobOffer::exists()) {
             $this->command?->warn('Des offres d’emploi existent déjà : rien n’est ajouté.');
 
@@ -71,7 +70,7 @@ class DemoRecruitmentSeeder extends Seeder
 
     private function person(string $login): ?User
     {
-        return User::where('email', "{$login}@".DemoSeeder::DOMAIN)->first();
+        return User::where('email', "{$login}@".DemoSeeder::$domain)->first();
     }
 
     private function offer(string $title, string $type, ?int $departmentId, string $location, ?User $manager, string $status, int $daysAgo, string $description, ?string $requirements): JobOffer

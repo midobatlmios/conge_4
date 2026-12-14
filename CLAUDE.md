@@ -60,6 +60,11 @@ Roadmap §8 is finished; keep README/DEPLOY/both Aide pages in step when billing
 - Platform dashboard numbers come from the same counts as the companies list (a test checks they
   match): active employees = accounts not deactivated; revenue = active companies only;
   "à risque" = active and `PlatformStats::whereInactive()` (list filter `?activity=inactive`).
+- Public demo (9.5): company with `status` = `demo` at `demo.{domain}` (`CompanyHost::DEMO`, reserved for
+  sign-up), built and rebuilt nightly by `demo:refresh` (`DemoSeeder::$companyId`/`$domain`, accounts
+  `@demo-atlas.test`). `EnforceDemoReadOnly` refuses non-GET for everyone; `DemoController` signs in at
+  `/essayer/{profile}`; a `MessageSending` listener drops mail to demo accounts. Commands that take
+  `status = active` skip it; platform counts and list leave it out.
 - Suspended company (`status` = suspended, `suspended_at`): `EnsureCompanyNotSuspended` (web group,
   after HandleInertiaRequests) shows `CompanySuspended` (403) on its whole space except logout/logo;
   `reminders:send` skips it. Usage counts: `App\Services\CompanyUsage`; `users.last_login_at` is set

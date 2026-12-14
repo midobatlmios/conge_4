@@ -15,6 +15,9 @@ class CompanyHost
      * Subdomains that never name a company: the platform's own (admin. from
      * 8.28), technical ones, and words that would mislead visitors.
      */
+    /** The public demo's subdomain (9.5): reserved, so no company can sign up with it. */
+    public const DEMO = 'demo';
+
     public const RESERVED = [
         'www', 'www2', 'admin', 'administration', 'app', 'api', 'mail', 'webmail', 'email', 'smtp', 'imap', 'pop',
         'ftp', 'ns1', 'ns2', 'static', 'assets', 'cdn', 'media', 'files', 'help', 'aide', 'support', 'status',
@@ -46,7 +49,8 @@ class CompanyHost
 
         $slug = substr($host, 0, -strlen($suffix));
 
-        return $slug === '' || str_contains($slug, '.') || in_array($slug, self::RESERVED, true) ? null : $slug;
+        // "demo" is reserved for sign-up, but it is the public demo's address (9.5).
+        return $slug === '' || str_contains($slug, '.') || (in_array($slug, self::RESERVED, true) && $slug !== self::DEMO) ? null : $slug;
     }
 
     /** The platform administration's host (8.28): admin.{domain}. */

@@ -43,6 +43,14 @@ class DemoSeeder extends Seeder
 
     public const DOMAIN = 'atlas-demo.test';
 
+    /**
+     * Where the demo goes: Atlas as company #1 for demo:reset (local), or the
+     * public demo company and its own e-mail domain for demo:refresh (9.5).
+     */
+    public static int $companyId = Company::FIRST;
+
+    public static string $domain = self::DOMAIN;
+
     private LeaveCalculator $calculator;
 
     /** @var array<string, User> */
@@ -55,8 +63,8 @@ class DemoSeeder extends Seeder
 
     public function run(): void
     {
-        // Seeded data belongs to company #1.
-        app(CurrentCompany::class)->set(Company::FIRST);
+        // Seeded data belongs to company #1 (or the public demo, 9.5).
+        app(CurrentCompany::class)->set(self::$companyId);
         fake()->seed(2026);
         mt_srand(2026);
         $this->calculator = app(LeaveCalculator::class);
@@ -128,7 +136,8 @@ class DemoSeeder extends Seeder
 
     private function company(): void
     {
-        Company::query()->whereKey(Company::FIRST)->update(['name' => 'Atlas Distribution', 'slug' => 'atlas']);
+        // The public demo keeps its own address (demo.{domain}).
+        Company::query()->whereKey(self::$companyId)->update(['name' => 'Atlas Distribution'] + (self::$companyId === Company::FIRST ? ['slug' => 'atlas'] : []));
 
         CompanySetting::create([
             'name' => 'Atlas Distribution',
@@ -136,7 +145,7 @@ class DemoSeeder extends Seeder
             'address' => '45, boulevard Abdelmoumen, 4ᵉ étage',
             'city' => 'Casablanca',
             'phone' => '05 22 00 00 00',
-            'email' => 'rh@'.self::DOMAIN,
+            'email' => 'rh@'.self::$domain,
             'ice' => '002345678000091',
             'rc' => '412345',
             'if_number' => '40123456',
@@ -145,7 +154,7 @@ class DemoSeeder extends Seeder
             'signatory_title' => 'Directrice des ressources humaines',
             'brand_color' => '#1D4E89',
             'cndp_number' => 'D-GC-000/2026 (exemple)',
-            'privacy_contact' => 'dpo@'.self::DOMAIN,
+            'privacy_contact' => 'dpo@'.self::$domain,
         ]);
     }
 
@@ -225,7 +234,7 @@ class DemoSeeder extends Seeder
             $user = new User;
             $user->forceFill([
                 'name' => $name,
-                'email' => ($login ?? Str::slug(Str::before($name, ' ').'.'.Str::afterLast($name, ' '), '.')).'@'.self::DOMAIN,
+                'email' => ($login ?? Str::slug(Str::before($name, ' ').'.'.Str::afterLast($name, ' '), '.')).'@'.self::$domain,
                 'password' => self::PASSWORD,
                 'role' => $role,
                 'email_verified_at' => now(),

@@ -45,6 +45,13 @@ class Company extends Model
     /** Closed by its Administrateur (8.36), its data deleted; the row stays for the platform's invoices. */
     public const CLOSED = 'closed';
 
+    /**
+     * The public demo (9.5) at demo.{domain}: read-only for everyone, rebuilt
+     * every night by demo:refresh. Never invoiced, reminded or counted: those
+     * only take active companies, and the platform's counts leave it out.
+     */
+    public const DEMO = 'demo';
+
     /** last_active_at is updated at most this often. */
     public const ACTIVITY_EVERY_MINUTES = 15;
 
@@ -140,6 +147,11 @@ class Company extends Model
             $this->last_active_at = now();
             static::query()->whereKey($this->id)->update(['last_active_at' => $this->last_active_at]);
         }
+    }
+
+    public function isDemo(): bool
+    {
+        return $this->status === self::DEMO;
     }
 
     public function isSuspended(): bool

@@ -1,6 +1,7 @@
 import AppLogoIcon from '@/components/app-logo-icon';
 import AppToaster from '@/components/app-toaster';
 import ConfirmDialogHost from '@/components/confirm-dialog';
+import DemoBanner from '@/components/demo-banner';
 import LanguageSwitcher from '@/components/language-switcher';
 import Notifications from '@/components/Notifications';
 import { Button } from '@/components/ui/button';
@@ -75,7 +76,7 @@ function SupportBanner() {
     return (
         <div
             role="status"
-            className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-amber-100 px-4 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100 print:hidden"
+            className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-amber-100 py-2 ps-16 pe-4 text-sm text-amber-950 lg:ps-4 dark:bg-amber-950 dark:text-amber-100 print:hidden"
         >
             <span>{t('Consultation par le support (:name), en lecture seule, jusqu’à :time.', { name: support.name, time: until })}</span>
             <button type="button" className="font-semibold underline underline-offset-2" onClick={() => router.post(route('support.exit'))}>
@@ -97,7 +98,7 @@ function ClosingBanner() {
     return (
         <div
             role="alert"
-            className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-red-100 px-4 py-2 text-sm text-red-950 dark:bg-red-950 dark:text-red-100 print:hidden"
+            className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-red-100 py-2 ps-16 pe-4 text-sm text-red-950 lg:ps-4 dark:bg-red-950 dark:text-red-100 print:hidden"
         >
             <span>{t('Ce compte est en cours de fermeture : toutes ses données seront supprimées le :date.', { date: on })}</span>
             {page.props.auth.user?.role === 'admin' && (
@@ -122,7 +123,7 @@ function UnpaidBanner() {
     return (
         <div
             role="alert"
-            className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-red-100 px-4 py-2 text-sm text-red-950 dark:bg-red-950 dark:text-red-100 print:hidden"
+            className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-red-100 py-2 ps-16 pe-4 text-sm text-red-950 lg:ps-4 dark:bg-red-950 dark:text-red-100 print:hidden"
         >
             <span>
                 {t(
@@ -433,14 +434,16 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
 
             {/* Main content */}
             <main className="flex w-full min-w-0 flex-1 flex-col">
+                <DemoBanner />
                 <SupportBanner />
                 <UnpaidBanner />
                 <ClosingBanner />
                 {/* Header */}
-                <header className="flex h-16 items-center justify-between border-b ps-16 pe-4 lg:ps-4 print:hidden">
-                    <div className="flex items-center gap-2">
+                <header className="flex h-16 items-center justify-between gap-4 border-b ps-16 pe-4 lg:ps-4 print:hidden">
+                    {/* Phones: no breadcrumb (each page shows its title), so the bar never widens the page. */}
+                    <div className="flex min-w-0 items-center gap-2">
                         {breadcrumbs && breadcrumbs.length > 0 && (
-                            <nav className="flex items-center space-x-1 overflow-x-auto text-sm">
+                            <nav className="hidden min-w-0 items-center space-x-1 overflow-x-auto text-sm sm:flex">
                                 {breadcrumbs.map((item, index) => (
                                     <div key={item.href} className="flex items-center">
                                         {index > 0 && <ChevronRight className="text-muted-foreground mx-1 h-4 w-4" />}
@@ -459,8 +462,8 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                             </nav>
                         )}
                     </div>
-                    <div className="flex items-center gap-4">
-                        <LanguageSwitcher className="hidden sm:inline-flex" />
+                    <div className="flex shrink-0 items-center gap-4">
+                        <LanguageSwitcher />
                         <Notifications />
                         <Link href="/logout" method="post" className="text-muted-foreground hover:text-foreground text-sm">
                             {t('Déconnexion')}

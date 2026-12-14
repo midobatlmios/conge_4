@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\AttendanceCorrection;
 use App\Models\AttendanceRecord;
-use App\Models\Company;
 use App\Models\CompanySetting;
 use App\Models\User;
 use App\Services\AttendanceCalculator;
@@ -28,7 +27,7 @@ class DemoAttendanceSeeder extends Seeder
     public function run(): void
     {
         // Seeded data belongs to company #1.
-        app(CurrentCompany::class)->set(Company::FIRST);
+        app(CurrentCompany::class)->set(DemoSeeder::$companyId);
         if (AttendanceRecord::exists()) {
             $this->command?->warn('Des pointages existent déjà : rien n’est ajouté.');
 
@@ -44,7 +43,7 @@ class DemoAttendanceSeeder extends Seeder
         $calculator->refresh();
         $s = $calculator->schedule();
 
-        $people = User::active()->with('department:id,name')->where('email', 'like', '%@'.DemoSeeder::DOMAIN)->get();
+        $people = User::active()->with('department:id,name')->where('email', 'like', '%@'.DemoSeeder::$domain)->get();
         $days = $calculator->days($people, $since, today());
         $nowMinutes = now()->hour * 60 + now()->minute;
         $time = fn (int $minutes) => sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60);
@@ -104,10 +103,10 @@ class DemoAttendanceSeeder extends Seeder
     /** Corrections to show: two waiting for the sales manager, one already approved. */
     private function corrections(): void
     {
-        $sara = User::where('email', 'employe@'.DemoSeeder::DOMAIN)->first();
-        $amine = User::where('email', 'amine.kettani@'.DemoSeeder::DOMAIN)->first();
-        $ghita = User::where('email', 'ghita.squalli@'.DemoSeeder::DOMAIN)->first();
-        $manager = User::where('email', 'manager@'.DemoSeeder::DOMAIN)->first();
+        $sara = User::where('email', 'employe@'.DemoSeeder::$domain)->first();
+        $amine = User::where('email', 'amine.kettani@'.DemoSeeder::$domain)->first();
+        $ghita = User::where('email', 'ghita.squalli@'.DemoSeeder::$domain)->first();
+        $manager = User::where('email', 'manager@'.DemoSeeder::$domain)->first();
 
         // Sara forgot to clock out on her latest day at work.
         if ($sara && $last = AttendanceRecord::where('user_id', $sara->id)->whereDate('date', '<', today())->orderByDesc('date')->first()) {

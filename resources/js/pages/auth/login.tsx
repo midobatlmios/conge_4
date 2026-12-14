@@ -1,8 +1,9 @@
 import { t } from '@/lib/i18n';
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
+import { DemoProfiles } from '@/components/demo-banner';
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ interface LoginProps {
 }
 
 export default function Login({ status, canResetPassword }: LoginProps) {
+    const demo = usePage<{ demo: object | null }>().props.demo !== null;
     const { data, setData, post, processing, errors, reset } = useForm<Required<LoginForm>>({
         email: '',
         password: '',
@@ -42,6 +44,14 @@ export default function Login({ status, canResetPassword }: LoginProps) {
             description={t('Entrez votre adresse e-mail et votre mot de passe ci-dessous pour vous connecter')}
         >
             <Head title={t('Connectez-vous')} />
+
+            {/* The public demo (9.5): no account needed, pick who to be. */}
+            {demo && (
+                <div className="bg-muted/40 grid gap-3 rounded-lg border p-4 text-center">
+                    <p className="text-sm font-medium">{t('Démo : entrez sans mot de passe, en tant que')}</p>
+                    <DemoProfiles className="justify-center" />
+                </div>
+            )}
 
             <form className="flex flex-col gap-6" onSubmit={submit}>
                 <div className="grid gap-6">

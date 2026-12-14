@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Company;
 use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
+use App\Support\SupportSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -27,6 +29,10 @@ class PublicSiteController extends Controller
                 'yearly' => (int) config('billing.yearly_price'),
             ],
             'domain' => CompanyHost::domain(),
+            // « Essayer la démo » (9.5): only once demo:refresh has built the demo.
+            'demoUrl' => ($demo = Company::query()->where('status', Company::DEMO)->first())
+                ? app(CompanyHost::class)->url($demo, '/essayer/'.DemoController::DEFAULT_PROFILE)
+                : null,
         ]);
     }
 
@@ -39,6 +45,31 @@ class PublicSiteController extends Controller
                 'yearly' => (int) config('billing.yearly_price'),
             ],
             'contact' => config('mail.from.address'),
+        ]);
+    }
+
+    /**
+     * « Sécurité et données » (9.1): how the companies' data is kept apart,
+     * who can see it, and how it leaves. Every figure comes from the config
+     * the app itself applies, so the page cannot drift from the rules.
+     */
+    public function security(): Response
+    {
+        return Inertia::render('Site/Security', [
+            'closureDays' => (int) config('billing.closure_days'),
+            'supportDays' => SupportAccessController::DAYS,
+            'supportMinutes' => SupportSession::MAX_MINUTES,
+            'retention' => [
+                'medical' => (int) config('conge.retention.medical_certificates_years'),
+                'personal' => (int) config('conge.retention.personal_data_years'),
+                'anonymize' => (int) config('conge.retention.anonymize_after_years'),
+                'candidates' => (int) config('conge.retention.candidates_years'),
+            ],
+            'hosting' => [
+                'provider' => config('site.hosting_provider'),
+                'region' => config('site.hosting_region'),
+                'backupDays' => config('site.backup_days'),
+            ],
         ]);
     }
 }

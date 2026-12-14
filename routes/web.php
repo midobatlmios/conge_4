@@ -17,6 +17,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DelegationController;
 use App\Http\Controllers\DemandeDocumentController;
 use App\Http\Controllers\DemandesController;
+use App\Http\Controllers\DemoController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeeDocumentController;
@@ -70,6 +71,13 @@ Route::get('/calendrier/abonnement/{token}/{feed}.ics', [CalendarFeedController:
 // Bare domain: the public site (a company's subdomain: straight to the app).
 Route::get('/', [PublicSiteController::class, 'home'])->name('home');
 Route::get('/conditions', [PublicSiteController::class, 'terms'])->name('terms');
+Route::get('/securite', [PublicSiteController::class, 'security'])->name('security');
+
+// The public demo (9.5), on its own subdomain: in as one of its people, read-only.
+Route::get('/essayer/{profile}', [DemoController::class, 'enter'])
+    ->whereIn('profile', array_keys(DemoController::PROFILES))
+    ->middleware('throttle:30,1')
+    ->name('demo.enter');
 
 // A company signs itself up (bare domain), then its Admin is signed in on its subdomain.
 Route::get('/creer-mon-espace', [SignUpController::class, 'create'])->name('signup');

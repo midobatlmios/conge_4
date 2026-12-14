@@ -43,10 +43,10 @@ export default function SiteLayout({ children }: PropsWithChildren) {
                 <nav className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5 md:px-8" aria-label={t('Navigation principale')}>
                     {wordmark}
                     <div className="ms-auto hidden items-center gap-6 md:flex">
-                        <a href="#modules" className={navLink}>
+                        <a href={`${route('home')}#modules`} className={navLink}>
                             {t('Modules')}
                         </a>
-                        <a href="#tarifs" className={navLink}>
+                        <a href={`${route('home')}#tarifs`} className={navLink}>
                             {t('Tarifs')}
                         </a>
                         <Link href={route('login')} className={navLink}>
@@ -65,12 +65,18 @@ export default function SiteLayout({ children }: PropsWithChildren) {
                 <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 md:flex-row md:items-center md:px-8">
                     {wordmark}
                     <div className="flex flex-wrap items-center gap-x-6 md:ms-auto">
-                        <a href="#modules" className={navLink}>
+                        <a href={`${route('home')}#modules`} className={navLink}>
                             {t('Modules')}
                         </a>
-                        <a href="#tarifs" className={navLink}>
+                        <a href={`${route('home')}#tarifs`} className={navLink}>
                             {t('Tarifs')}
                         </a>
+                        <Link href={route('security')} className={navLink}>
+                            {t('Sécurité et données')}
+                        </Link>
+                        <Link href={route('terms')} className={navLink}>
+                            {t('Conditions d’utilisation')}
+                        </Link>
                         <Link href={route('login')} className={navLink}>
                             {t('Se connecter')}
                         </Link>

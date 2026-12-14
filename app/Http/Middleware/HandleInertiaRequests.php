@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Controllers\DemoController;
 use App\Models\Company;
 use App\Models\CompanySetting;
 use App\Models\Holiday;
@@ -80,6 +81,14 @@ class HandleInertiaRequests extends Middleware
                 $invoice = $request->user() ? $request->attributes->get(EnforceUnpaidReadOnly::INVOICE) : null;
 
                 return $invoice ? ['number' => $invoice->number, 'amount' => $invoice->amount, 'due_on' => $invoice->due_on->toDateString()] : null;
+            },
+            // The public demo (9.5): read-only, with a way to switch profile and to sign up (guests too).
+            'demo' => function () use ($request): ?array {
+                $company = $request->attributes->get(ResolveCompanyFromHost::COMPANY);
+
+                return $company instanceof Company && $company->isDemo()
+                    ? ['company' => $company->name, 'profiles' => DemoController::PROFILES, 'signup' => rtrim((string) config('app.url'), '/').'/creer-mon-espace']
+                    : null;
             },
             // The account is being closed (8.36): everyone sees when the data goes.
             'closing' => function () use ($request): ?array {

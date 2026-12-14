@@ -25,7 +25,7 @@ use Symfony\Component\HttpFoundation\Response;
 class ResolveCompanyFromHost
 {
     /** Routes that work without a company (on the bare domain). */
-    public const PLATFORM_ROUTES = ['home', 'terms', 'signup', 'signup.check', 'signup.store', 'login', 'workspace.find', 'locale.update', 'calendar.feed', 'pwa.manifest', 'pwa.icon'];
+    public const PLATFORM_ROUTES = ['home', 'terms', 'security', 'signup', 'signup.check', 'signup.store', 'login', 'workspace.find', 'locale.update', 'calendar.feed', 'pwa.manifest', 'pwa.icon'];
 
     /** Request attribute holding the subdomain's Company (EnsureCompanyNotSuspended reads it). */
     public const COMPANY = 'company';

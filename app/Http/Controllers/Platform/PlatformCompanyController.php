@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  */
 class PlatformCompanyController extends Controller
 {
-    public const STATUSES = [Company::ACTIVE => 'Active', Company::SUSPENDED => 'Suspendue', Company::CLOSED => 'Fermée'];
+    public const STATUSES = [Company::ACTIVE => 'Active', Company::SUSPENDED => 'Suspendue', Company::CLOSED => 'Fermée', Company::DEMO => 'Démo publique'];
 
     public const CYCLES = [Company::MONTHLY => 'Mensuel', Company::YEARLY => 'Annuel'];
 
@@ -46,8 +46,8 @@ class PlatformCompanyController extends Controller
                 $query->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('slug', 'like', $like));
             })
             ->when($filters['status'], fn ($query, string $status) => $query->where('status', $status))
-            // Closed accounts (8.36) only when asked for.
-            ->when(! $filters['status'], fn ($query) => $query->where('status', '!=', Company::CLOSED))
+            // Closed accounts (8.36) and the public demo (9.5) only when asked for.
+            ->when(! $filters['status'], fn ($query) => $query->whereNotIn('status', [Company::CLOSED, Company::DEMO]))
             ->when($filters['cycle'], fn ($query, string $cycle) => $query->where('billing_cycle', $cycle))
             // Nobody used the space lately: the dashboard's "à risque" (8.31).
             ->when($filters['activity'], fn ($query) => PlatformStats::whereInactive($query))

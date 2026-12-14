@@ -1,16 +1,22 @@
 import SiteLayout, { ACCENT, primaryButton, secondaryButton } from '@/layouts/site-layout';
 import { intlLocale, useLocale, useT } from '@/lib/i18n';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
     Briefcase,
+    CalendarDays,
     Check,
     ChevronDown,
+    Download,
     FileSpreadsheet,
+    FileText,
     Globe,
+    Headset,
+    Landmark,
     Languages,
     type LucideIcon,
     Palette,
     Scale,
+    ScrollText,
     ShieldCheck,
     Smartphone,
     UserCog,
@@ -25,6 +31,8 @@ interface Props {
     prices: { monthly: number; yearly: number };
     /** The platform's domain, for the example address (votre-entreprise.domain). */
     domain: string;
+    /** « Essayer la démo » (9.5): the public demo, signed in as RH; null until demo:refresh has run. */
+    demoUrl: string | null;
 }
 
 /**
@@ -39,6 +47,10 @@ const SHOTS = {
     indicators: { src: '/images/site/indicateurs.jpg', width: 1770, height: 1110 },
     recruitment: { src: '/images/site/recrutement.jpg', width: 1770, height: 1110 },
     phone: { src: '/images/site/mobile.jpg', width: 780, height: 1688 },
+    // The demo employee (employe@atlas-demo.test) at 390 x 844 (x2), for « Côté employé » (9.4).
+    leaveRequest: { src: '/images/site/employe-demande.jpg', width: 780, height: 1688 },
+    clockIn: { src: '/images/site/employe-pointage.jpg', width: 780, height: 1688 },
+    payslips: { src: '/images/site/employe-bulletins.jpg', width: 780, height: 1688 },
 };
 
 type Shot = (typeof SHOTS)[keyof typeof SHOTS];
@@ -69,13 +81,13 @@ function BrowserFrame({ shot, address, alt, eager = false }: { shot: Shot; addre
 }
 
 /** The employee's screen on a phone: clocking in and the leave balance. */
-function PhoneFrame({ alt, className = '' }: { alt: string; className?: string }) {
+function PhoneFrame({ alt, shot = SHOTS.phone, className = '' }: { alt: string; shot?: Shot; className?: string }) {
     return (
         <div className={`w-40 rounded-[1.75rem] border-4 border-neutral-900 bg-neutral-900 shadow-2xl shadow-black/25 sm:w-48 ${className}`}>
             <img
-                src={SHOTS.phone.src}
-                width={SHOTS.phone.width}
-                height={SHOTS.phone.height}
+                src={shot.src}
+                width={shot.width}
+                height={shot.height}
                 alt={alt}
                 loading="lazy"
                 decoding="async"
@@ -273,6 +285,75 @@ function Pricing({ prices }: { prices: Props['prices'] }) {
     );
 }
 
+/** Excel or the app (9.3): each line of the app's column is a working feature; no competitor named. */
+const COMPARISON: { topic: string; excel: string; app: string }[] = [
+    {
+        topic: 'Soldes de congé',
+        excel: 'Recalculés à la main, avec le risque d’une formule cassée.',
+        app: 'Calculés pour chacun : 1,5 jour par mois, ancienneté, jours fériés exclus.',
+    },
+    { topic: 'CNSS', excel: 'Le fichier de déclaration est préparé à part.', app: 'Le fichier e-BDS du mois est tiré des bulletins de paie.' },
+    {
+        topic: 'Validations',
+        excel: 'Par e-mail ou sur papier ; il faut relancer.',
+        app: 'Le manager donne son avis, les RH décident ; chacun est prévenu.',
+    },
+    {
+        topic: 'Historique',
+        excel: 'Dispersé entre les versions du fichier.',
+        app: 'Chaque demande garde ses étapes : qui, quand, pourquoi.',
+    },
+    {
+        topic: 'Téléphone',
+        excel: 'Peu pratique sur un petit écran.',
+        app: 'L’employé demande ses congés et pointe depuis son téléphone.',
+    },
+    {
+        topic: 'Droits d’accès',
+        excel: 'Qui ouvre le fichier voit souvent tout.',
+        app: 'Chacun voit ce que son rôle permet, et les consultations sont notées.',
+    },
+    { topic: 'Prix', excel: 'Déjà installé sur vos postes.', app: ':monthly DH par employé et par mois.' },
+];
+
+/** Named tools (9.2): each one matches a working feature of the app. */
+const TOOLS: { icon: LucideIcon; name: string; text: string }[] = [
+    { icon: Landmark, name: 'e-BDS · Damancom', text: 'Le fichier de déclaration CNSS du mois, au format e-BDS, à déposer sur Damancom.' },
+    {
+        icon: FileSpreadsheet,
+        name: 'Excel',
+        text: 'Vos employés importés depuis un modèle Excel ; pointages, récapitulatif de paie et indicateurs exportés en Excel.',
+    },
+    { icon: FileText, name: 'PDF', text: 'Bulletins de paie et attestations de travail ou de salaire, à votre en-tête.' },
+    {
+        icon: CalendarDays,
+        name: 'Outlook · Google Agenda',
+        text: 'Chacun voit ses congés dans son agenda, et le manager ceux de son équipe, par un lien d’abonnement (iCal).',
+    },
+];
+
+/** Côté employé (9.4): three things an employee does from the phone, each with its real screen. */
+const EMPLOYEE_SCREENS: { shot: 'leaveRequest' | 'clockIn' | 'payslips'; title: string; text: string; alt: string }[] = [
+    {
+        shot: 'leaveRequest',
+        title: 'Demander un congé',
+        text: 'Les dates choisies, le nombre de jours se calcule seul, hors week-ends et jours fériés.',
+        alt: 'Formulaire de demande de congé sur téléphone : congé annuel de 5 jours en janvier',
+    },
+    {
+        shot: 'clockIn',
+        title: 'Pointer',
+        text: 'L’arrivée et le départ en un geste, avec les heures et les retards du mois.',
+        alt: 'Page « Mes pointages » sur téléphone : bouton « Pointer le départ » et heures du mois',
+    },
+    {
+        shot: 'payslips',
+        title: 'Retrouver ses bulletins',
+        text: 'Chaque bulletin validé par les RH, en PDF, à tout moment.',
+        alt: 'Page « Mes bulletins de paie » sur téléphone : trois mois, chacun en PDF',
+    },
+];
+
 const ROLES: { icon: LucideIcon; title: string; text: string }[] = [
     { icon: UserRound, title: 'Employé', text: 'Demande ses congés, pointe, suit son solde et retrouve ses bulletins de paie.' },
     { icon: Users, title: 'Manager', text: 'Donne son avis sur les demandes de son équipe, voit qui est absent et mène les entretiens annuels.' },
@@ -308,8 +389,9 @@ const FAQ: { q: string; a: string }[] = [
     },
 ];
 
-export default function Home({ prices, domain }: Props) {
+export default function Home({ prices, domain, demoUrl }: Props) {
     const t = useT();
+    const { name } = usePage<{ name: string }>().props;
     const sectionHead = 'max-w-2xl text-3xl font-semibold tracking-tight text-balance md:text-4xl';
     const address = (path: string) => `atlas.${domain}${path}`;
 
@@ -348,10 +430,19 @@ export default function Home({ prices, domain }: Props) {
                             <Link href={route('signup')} className={primaryButton}>
                                 {t('Créer mon espace')}
                             </Link>
-                            <a href="#tarifs" className={secondaryButton}>
-                                {t('Calculer mon tarif')}
-                            </a>
+                            {demoUrl ? (
+                                <a href={demoUrl} className={secondaryButton}>
+                                    {t('Essayer la démo')}
+                                </a>
+                            ) : (
+                                <a href="#tarifs" className={secondaryButton}>
+                                    {t('Calculer mon tarif')}
+                                </a>
+                            )}
                         </div>
+                        {demoUrl && (
+                            <p className="text-muted-foreground -mt-2 text-sm">{t('Sans inscription : une entreprise fictive, en lecture seule.')}</p>
+                        )}
                         <p className="text-muted-foreground text-sm">
                             {t(':monthly DH par employé et par mois, :yearly DH en payant l’année.', {
                                 monthly: prices.monthly,
@@ -478,6 +569,84 @@ export default function Home({ prices, domain }: Props) {
                 }
             />
 
+            {/* Named tools (9.2): each name is a working feature, nothing more. */}
+            <section id="outils" className="scroll-mt-16 border-t">
+                <div className="mx-auto max-w-6xl px-5 py-20 md:px-8 md:py-28">
+                    <h2 className={sectionHead}>{t('Avec les outils que vous utilisez déjà')}</h2>
+                    <p className="text-muted-foreground mt-4 max-w-2xl text-lg">
+                        {t('Vos fichiers entrent et sortent dans les formats que la CNSS, votre comptable et vos employés attendent.')}
+                    </p>
+                    <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        {TOOLS.map(({ icon: Icon, name, text }) => (
+                            <li key={name} className="bg-card rounded-xl border p-5">
+                                <Icon className="mb-4 size-6" style={{ color: ACCENT }} aria-hidden />
+                                <h3 className="font-semibold">{t(name)}</h3>
+                                <p className="text-muted-foreground mt-1.5 text-sm">{t(text)}</p>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            </section>
+
+            {/* Excel or the app (9.3): short and honest, including where Excel wins. */}
+            <section id="comparaison" className="scroll-mt-16 border-t">
+                <div className="mx-auto max-w-6xl px-5 py-20 md:px-8 md:py-28">
+                    <h2 className={sectionHead}>{t('Excel ou :app', { app: t(name) })}</h2>
+                    <p className="text-muted-foreground mt-4 max-w-2xl text-lg">
+                        {t(
+                            'Excel reste très bien pour les chiffres. Pour suivre les congés, les validations et la paie de toute une équipe, voici la différence.',
+                        )}
+                    </p>
+                    <div className="bg-card mt-12 hidden overflow-hidden rounded-xl border md:block">
+                        <table className="w-full">
+                            <caption className="sr-only">{t('Excel ou :app', { app: t(name) })}</caption>
+                            <thead>
+                                <tr className="bg-muted/40">
+                                    <th scope="col" className="w-1/5 p-4 text-start">
+                                        <span className="sr-only">{t('Sujet')}</span>
+                                    </th>
+                                    <th scope="col" className="text-muted-foreground p-4 text-start font-semibold">
+                                        {t('Un fichier Excel')}
+                                    </th>
+                                    <th scope="col" className="p-4 text-start font-semibold" style={{ color: ACCENT }}>
+                                        {t(name)}
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {COMPARISON.map(({ topic, excel, app }) => (
+                                    <tr key={topic} className="border-t">
+                                        <th scope="row" className="p-4 text-start align-top font-semibold">
+                                            {t(topic)}
+                                        </th>
+                                        <td className="text-muted-foreground p-4 align-top">{t(excel)}</td>
+                                        <td className="p-4 align-top">{t(app, { monthly: prices.monthly })}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                    {/* Phones: one card per topic, so the app's column is never cut off. */}
+                    <ul className="mt-10 grid gap-3 md:hidden">
+                        {COMPARISON.map(({ topic, excel, app }) => (
+                            <li key={topic} className="bg-card rounded-xl border p-4">
+                                <h3 className="font-semibold">{t(topic)}</h3>
+                                <p className="text-muted-foreground mt-3 text-sm">
+                                    <span className="block text-xs font-medium tracking-wide uppercase">{t('Un fichier Excel')}</span>
+                                    {t(excel)}
+                                </p>
+                                <p className="mt-3 text-sm">
+                                    <span className="block text-xs font-medium tracking-wide uppercase" style={{ color: ACCENT }}>
+                                        {t(name)}
+                                    </span>
+                                    {t(app, { monthly: prices.monthly })}
+                                </p>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            </section>
+
             <section className="bg-muted/40 border-y">
                 <div className="mx-auto max-w-6xl px-5 py-20 md:px-8 md:py-28">
                     <h2 className={sectionHead}>{t('Chacun voit ce qui le concerne')}</h2>
@@ -496,6 +665,28 @@ export default function Home({ prices, domain }: Props) {
                                 </span>
                                 <h3 className="font-semibold">{t(title)}</h3>
                                 <p className="text-muted-foreground mt-1.5 text-sm">{t(text)}</p>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            </section>
+
+            {/* Côté employé (9.4): the page speaks to the employees too, with their own screens. */}
+            <section id="employes" className="scroll-mt-16 overflow-hidden">
+                <div className="mx-auto max-w-6xl px-5 py-20 md:px-8 md:py-28">
+                    <p className="text-sm font-semibold" style={{ color: ACCENT }}>
+                        {t('Côté employé')}
+                    </p>
+                    <h2 className={`${sectionHead} mt-3`}>{t('Vos employés n’ont besoin que de leur téléphone')}</h2>
+                    <p className="text-muted-foreground mt-4 max-w-2xl text-lg">
+                        {t('Rien à télécharger : leur espace s’ouvre dans le navigateur et s’installe sur l’écran d’accueil comme une application.')}
+                    </p>
+                    <ul className="mt-14 grid gap-12 sm:grid-cols-3 sm:gap-8">
+                        {EMPLOYEE_SCREENS.map(({ shot, title, text, alt }) => (
+                            <li key={title} className="flex flex-col items-center text-center">
+                                <PhoneFrame shot={SHOTS[shot]} alt={t(alt)} className="!w-52 sm:!w-full sm:max-w-56" />
+                                <h3 className="mt-8 text-lg font-semibold">{t(title)}</h3>
+                                <p className="text-muted-foreground mt-1.5 max-w-72 text-sm">{t(text)}</p>
                             </li>
                         ))}
                     </ul>
@@ -554,7 +745,46 @@ export default function Home({ prices, domain }: Props) {
                 </div>
             </section>
 
-            <section id="questions" className="scroll-mt-16">
+            {/* Security and data (9.1): the short version; the details on /securite. */}
+            <section id="securite" className="scroll-mt-16">
+                <div className="mx-auto grid max-w-6xl gap-12 px-5 py-20 md:px-8 md:py-28 lg:grid-cols-[0.8fr_1.2fr]">
+                    <div>
+                        <h2 className={sectionHead}>{t('Sécurité et données')}</h2>
+                        <p className="text-muted-foreground mt-4 text-lg">
+                            {t('Les données de vos employés restent dans votre espace, et vous savez qui les consulte.')}
+                        </p>
+                        <Link href={route('security')} className={`${secondaryButton} mt-8`}>
+                            {t('Tout sur la sécurité')}
+                        </Link>
+                    </div>
+                    <ul className="grid gap-6 sm:grid-cols-2">
+                        {[
+                            { icon: ShieldCheck, title: 'Loi 09-08', text: 'Notice de confidentialité et durées de conservation appliquées.' },
+                            { icon: ScrollText, title: 'Registre des accès', text: 'Chaque consultation de données personnelles est notée.' },
+                            {
+                                icon: Headset,
+                                title: 'Support sur autorisation',
+                                text: 'Notre support n’entre que si l’administrateur l’autorise, en lecture seule et pour un temps limité.',
+                            },
+                            {
+                                icon: Download,
+                                title: 'Export et suppression',
+                                text: 'Toutes vos données en un fichier ZIP ; supprimées 30 jours après la fermeture de l’espace.',
+                            },
+                        ].map(({ icon: Icon, title, text }) => (
+                            <li key={title} className="flex items-start gap-3">
+                                <Icon className="mt-0.5 size-5 shrink-0" style={{ color: ACCENT }} aria-hidden />
+                                <span>
+                                    <span className="block font-semibold">{t(title)}</span>
+                                    <span className="text-muted-foreground block text-sm">{t(text)}</span>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            </section>
+
+            <section id="questions" className="scroll-mt-16 border-t">
                 <div className="mx-auto grid max-w-6xl gap-12 px-5 py-20 md:px-8 md:py-28 lg:grid-cols-[0.8fr_1.2fr]">
                     <h2 className={sectionHead}>{t('Questions fréquentes')}</h2>
                     <div className="divide-y border-y">

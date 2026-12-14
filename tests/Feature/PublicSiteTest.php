@@ -38,3 +38,83 @@ test('"Créer mon espace" belongs to the bare domain', function () {
     $this->get(platformUrl('/creer-mon-espace'))->assertOk()->assertInertia(fn ($page) => $page->component('Site/Signup'));
     $this->get($this->a->url('/creer-mon-espace'))->assertRedirect(platformUrl('/creer-mon-espace'));
 });
+
+/* 9.1: « Sécurité et données », one click from the home page and the footer. */
+
+test('the security page shows the rules the app really applies', function () {
+    config(['billing.closure_days' => 30, 'conge.retention.medical_certificates_years' => 2]);
+
+    $this->get(platformUrl('/securite'))->assertOk()->assertInertia(fn ($page) => $page
+        ->component('Site/Security')
+        ->where('closureDays', 30)
+        ->where('supportDays', App\Http\Controllers\SupportAccessController::DAYS)
+        ->where('supportMinutes', App\Support\SupportSession::MAX_MINUTES)
+        ->where('retention.medical', 2)
+        // No company here: its name and colors never show.
+        ->where('brand.name', null));
+});
+
+test('hosting and backups show only once they are filled in', function () {
+    config(['site.hosting_provider' => null, 'site.hosting_region' => null, 'site.backup_days' => null]);
+
+    $this->get(platformUrl('/securite'))->assertInertia(fn ($page) => $page
+        ->where('hosting', ['provider' => null, 'region' => null, 'backupDays' => null]));
+
+    config(['site.hosting_provider' => 'Laravel Cloud', 'site.hosting_region' => 'Union européenne', 'site.backup_days' => 7]);
+
+    $this->get(platformUrl('/securite'))->assertInertia(fn ($page) => $page
+        ->where('hosting', ['provider' => 'Laravel Cloud', 'region' => 'Union européenne', 'backupDays' => 7]));
+});
+
+test('the home page and the footer link to the security page', function () {
+    $home = file_get_contents(resource_path('js/pages/Site/Home.tsx'));
+    $layout = file_get_contents(resource_path('js/layouts/site-layout.tsx'));
+
+    expect($home)->toContain("route('security')")
+        ->and($layout)->toContain("route('security')");
+});
+
+/* 9.2: the named tools on the home page each match a working feature. */
+
+test('every tool named on the home page is a feature of the app', function () {
+    $home = file_get_contents(resource_path('js/pages/Site/Home.tsx'));
+
+    foreach (['e-BDS · Damancom', 'Excel', 'PDF', 'Outlook · Google Agenda'] as $tool) {
+        expect($home)->toContain("name: '{$tool}'");
+    }
+
+    // e-BDS, Excel import and exports, PDF payslips and attestations, iCal feed.
+    foreach ([
+        'admin.payroll-runs.cnss', 'admin.import.template', 'admin.attendance.export', 'admin.payroll.export',
+        'admin.indicators.export', 'payslips.pdf', 'attestations.pdf', 'calendar.feed',
+    ] as $route) {
+        expect(Illuminate\Support\Facades\Route::has($route))->toBeTrue("Route {$route} is gone: update the tools row.");
+    }
+});
+
+/* 9.3: "Excel ou Gestion des Congés": the six topics of the roadmap, and no competitor named. */
+
+test('the Excel comparison covers its topics and names no competitor', function () {
+    $home = file_get_contents(resource_path('js/pages/Site/Home.tsx'));
+
+    foreach (['Soldes de congé', 'CNSS', 'Validations', 'Historique', 'Téléphone', 'Droits d’accès'] as $topic) {
+        expect($home)->toContain("topic: '{$topic}'");
+    }
+
+    expect($home)->not->toMatch('/\b(factorial|payfit|sage|odoo|bamboohr|lucca)\b/i');
+});
+
+/* 9.4: « Côté employé »: a leave request, clocking in and payslips, as real phone screenshots. */
+
+test('the employee strip shows its three phone screenshots', function () {
+    $home = file_get_contents(resource_path('js/pages/Site/Home.tsx'));
+
+    foreach (['employe-demande.jpg', 'employe-pointage.jpg', 'employe-bulletins.jpg'] as $file) {
+        expect($home)->toContain("/images/site/{$file}")
+            ->and(public_path("images/site/{$file}"))->toBeFile();
+    }
+
+    expect($home)->toContain("shot: 'leaveRequest'")
+        ->toContain("shot: 'clockIn'")
+        ->toContain("shot: 'payslips'");
+});

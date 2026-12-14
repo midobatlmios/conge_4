@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Auth\CompanyUserProvider;
+use App\Models\Company;
 use App\Models\User;
 use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
@@ -11,11 +12,13 @@ use App\Support\PayrollRates;
 use App\Support\SupportSession;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\URL;
@@ -62,6 +65,15 @@ class AppServiceProvider extends ServiceProvider
             if ($event->user instanceof User && ! SupportSession::active()) {
                 User::withoutGlobalScopes()->whereKey($event->user->getAuthIdentifier())->toBase()->update(['last_login_at' => now()]);
             }
+        });
+
+        // The public demo (9.5): its accounts are fictitious, no e-mail ever
+        // leaves for them (reminders, notices, links). Returning false cancels it.
+        Event::listen(MessageSending::class, function (MessageSending $event) {
+            $to = array_map(fn ($address) => strtolower($address->getAddress()), [...$event->message->getTo(), ...$event->message->getCc(), ...$event->message->getBcc()]);
+
+            return $to === [] || DB::table('users')->join('companies', 'companies.id', '=', 'users.company_id')
+                ->whereIn('users.email', $to)->where('companies.status', Company::DEMO)->count() < count($to);
         });
     }
 }

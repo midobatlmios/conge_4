@@ -37,8 +37,9 @@ class PlatformStats
     public function all(): array
     {
         /** @var Collection<int, Company> $companies */
-        // Closed accounts (8.36) are gone: only the companies list shows them, on request.
-        $companies = Company::query()->where('status', '!=', Company::CLOSED)
+        // Closed accounts (8.36) are gone, the public demo (9.5) is not a customer:
+        // only the companies list shows them, on request.
+        $companies = Company::query()->whereNotIn('status', [Company::CLOSED, Company::DEMO])
             ->withCount(['users as active_employees_count' => fn ($query) => $query->whereNull('deactivated_at')])
             ->get();
 
@@ -87,7 +88,7 @@ class PlatformStats
     private function signups(int $months = 12): array
     {
         $first = CarbonImmutable::now()->startOfMonth()->subMonths($months - 1);
-        $dates = Company::query()->where('created_at', '>=', $first)->pluck('created_at');
+        $dates = Company::query()->where('status', '!=', Company::DEMO)->where('created_at', '>=', $first)->pluck('created_at');
 
         return collect(range(0, $months - 1))->map(function (int $i) use ($first, $dates) {
             $month = $first->addMonths($i);

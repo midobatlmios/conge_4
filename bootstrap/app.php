@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnforceDemoReadOnly;
 use App\Http\Middleware\EnforceSupportSession;
 use App\Http\Middleware\EnforceUnpaidReadOnly;
 use App\Http\Middleware\EnsureCompanyNotSuspended;
@@ -46,6 +47,8 @@ return Application::configure(basePath: dirname(__DIR__))
             EnforceSupportSession::class,
             // An invoice unpaid too long: the space is read-only until it is paid (8.35).
             EnforceUnpaidReadOnly::class,
+            // The public demo (9.5): read-only for everyone.
+            EnforceDemoReadOnly::class,
         ]);
 
         // Signed in to the platform administration (admin.{domain}, 8.28): its

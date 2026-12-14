@@ -53,5 +53,6 @@
     "Votre arrivée est déjà pointée aujourd'hui.": "Your arrival is already clocked today.",
     "Votre espace est créé. Confirmez votre adresse e-mail pour commencer.": "Your space is ready. Confirm your e-mail address to get started.",
     "Votre formule reste inchangée.": "Your plan stays the same.",
-    "Changement de formule enregistré : il prendra effet au prochain renouvellement.": "Plan change saved: it takes effect at the next renewal."
+    "Changement de formule enregistré : il prendra effet au prochain renouvellement.": "Plan change saved: it takes effect at the next renewal.",
+    "Démo en lecture seule : rien n’est enregistré. Créez votre espace pour utiliser l’application avec vos données.": "Read-only demo: nothing is saved. Create your space to use the app with your own data."
 }

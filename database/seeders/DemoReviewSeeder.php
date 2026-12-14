@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Company;
 use App\Models\Objective;
 use App\Models\Review;
 use App\Models\ReviewCampaign;
@@ -36,7 +35,7 @@ class DemoReviewSeeder extends Seeder
     public function run(): void
     {
         // Seeded data belongs to company #1.
-        app(CurrentCompany::class)->set(Company::FIRST);
+        app(CurrentCompany::class)->set(DemoSeeder::$companyId);
         if (ReviewCampaign::exists()) {
             $this->command?->warn('Des campagnes d’entretiens existent déjà : rien n’est ajouté.');
 
@@ -44,9 +43,9 @@ class DemoReviewSeeder extends Seeder
         }
 
         mt_srand(2027);
-        $hr = User::where('email', 'rh@'.DemoSeeder::DOMAIN)->first();
+        $hr = User::where('email', 'rh@'.DemoSeeder::$domain)->first();
         $year = now()->year;
-        $people = User::active()->with('department:id,name')->where('email', 'like', '%@'.DemoSeeder::DOMAIN)->orderBy('id')->get();
+        $people = User::active()->with('department:id,name')->where('email', 'like', '%@'.DemoSeeder::$domain)->orderBy('id')->get();
 
         // Last year: closed, objectives set for this year.
         $previous = ReviewCampaign::create(['year' => $year - 1, 'due_on' => "{$year}-01-31", 'status' => 'closed', 'created_by' => $hr?->id]);
@@ -61,7 +60,7 @@ class DemoReviewSeeder extends Seeder
         foreach ($people as $i => $person) {
             $status = $steps[$i % count($steps)];
             // The demo employee and their manager: one waiting for each of them.
-            if ($person->email === 'employe@'.DemoSeeder::DOMAIN) {
+            if ($person->email === 'employe@'.DemoSeeder::$domain) {
                 $status = 'self';
             }
             $review = $this->review($current, $person, $status, $hr);

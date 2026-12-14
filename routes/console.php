@@ -36,3 +36,10 @@ Schedule::command('companies:delete-closed')
     ->timezone(config('conge.reminders.timezone'))
     ->withoutOverlapping()
     ->onOneServer();
+
+// The public demo (9.5): rebuilt every night, so its data stays dated around today.
+Schedule::command('demo:refresh')
+    ->dailyAt('02:30')
+    ->timezone(config('conge.reminders.timezone'))
+    ->withoutOverlapping()
+    ->onOneServer();

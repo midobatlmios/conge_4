@@ -37,6 +37,7 @@ there, since names and prices change.
   | `reminders:send` | weekdays 08:00 | Morning reminders to managers and HR |
   | `invoices:generate` | every day 05:00 | Invoices due that day (monthly on the 1st, yearly on their anniversary, complements); never twice |
   | `companies:delete-closed` | every day 03:00 | Deletes the data of accounts closed 30 days ago |
+  | `demo:refresh` | every day 02:30 | Rebuilds the public demo company (`demo.{domain}`), nothing else |
 
   A missed day is caught up the next: `invoices:generate --date=YYYY-MM-DD`
   also replays a given day by hand.
@@ -159,7 +160,16 @@ and tell its users their new address (the old one asks for it and sends them on)
 php artisan tinker --execute="echo App\Models\Company::find(1)->slug;"
 ```
 
-## A public demo (portfolio)
+## The public demo (« Essayer la démo », 9.5)
+
+Run `php artisan demo:refresh` once after deploying: it creates the demo
+company *Atlas Distribution* at `demo.{domain}` (status `demo`), and the home
+page then shows « Essayer la démo ». The scheduler rebuilds it every night.
+It touches no other company, so it is safe in production. The demo is
+read-only for everyone, its accounts (`@demo-atlas.test`) never receive
+e-mail, and it is never invoiced, reminded or counted on the platform.
+
+## A demo platform (portfolio)
 
 Create a second environment (Sandbox plan) with `APP_ENV=demo`, its own database
 and bucket, and add a scheduled reset. Use a separate environment because
