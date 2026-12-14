@@ -115,7 +115,7 @@ These are for local development only. Never seed them in production.
 | Manager | manager@atlas-demo.test |
 | Employee | employe@atlas-demo.test |
 
-Atlas is on `http://atlas.localhost:8000`. Around it, the demo platform (`DemoPlatformSeeder`) adds four smaller companies with a year of invoices and payments, so the platform administration has realistic numbers:
+Atlas is on `http://atlas.localhost:8000`. Around it, the demo platform (`DemoPlatformSeeder`) adds nine more companies (about 300 people in all) with a year of invoices and payments, so the platform administration has realistic numbers:
 
 | Company | Space | Situation |
 |---------|-------|-----------|
@@ -123,6 +123,11 @@ Atlas is on `http://atlas.localhost:8000`. Around it, the demo platform (`DemoPl
 | Clinique Al Andalous | `clinique-andalous` | 18 people, monthly, two months unpaid: read-only space |
 | Boulangeries Zitoun | `boulangeries-zitoun` | 10 people, nobody signed in for 40 days ("à risque") |
 | Studio Nour | `studio-nour` | 3 people, signed up this month, welcome checklist open |
+| Sahara Logistique | `sahara-logistique` | 80 people, monthly, a customer for a year, managers per department |
+| Hôtel Mogador | `hotel-mogador` | 42 people, yearly, a complement for 4 joiners |
+| École Les Orangers | `ecole-orangers` | 33 people, yearly, its year renews next month |
+| Textile Souss | `textile-souss` | 61 people, suspended by the platform: its space shows "Espace suspendu" |
+| Oasis Pharma | `oasis-pharma` | 24 people, monthly, a customer for 3 months |
 
 Their Administrateur is `admin@{space}.test` (password `password`). The platform administration is on `http://admin.localhost:8000`: `admin@plateforme-demo.test` / `demo-plateforme`.
 

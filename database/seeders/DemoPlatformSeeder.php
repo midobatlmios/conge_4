@@ -20,7 +20,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
 /**
- * The demo platform (8.37), after DemoSeeder built Atlas Distribution: four
+ * The demo platform (8.37), after DemoSeeder built Atlas Distribution: nine
  * more fictional companies of different sizes, cycles and situations, a year
  * of their invoices (made by the real InvoiceGenerator, day by day) and
  * payments, and a platform administrator, so the platform's dashboard, list
@@ -31,6 +31,13 @@ use Illuminate\Support\Str;
  * - Clinique Al Andalous: 18 people, monthly, late payer: read-only space.
  * - Boulangeries Zitoun: 10 people, monthly, nobody signed in for 40 days ("à risque").
  * - Studio Nour: 3 people, signed up this month (no invoice yet), welcome checklist still open.
+ * - Sahara Logistique: 80 people, monthly, a year a customer, 3 left.
+ * - Hôtel Mogador: 42 people, yearly, a complement for 4 joiners.
+ * - École Les Orangers: 33 people, yearly, its year renews next month.
+ * - Textile Souss: 61 people, monthly, suspended by the platform 12 days ago.
+ * - Oasis Pharma: 24 people, monthly, a customer for 3 months.
+ *
+ * From 20 people, each department has a manager (Chef de service).
  *
  * Dates are relative to today. Every company account uses the password
  * "password"; the platform administrator signs in on admin.{domain}.
@@ -63,10 +70,19 @@ class DemoPlatformSeeder extends Seeder
             $this->company('Clinique Al Andalous', 'clinique-andalous', 'Tanger', Company::MONTHLY, $today->subMonthsNoOverflow(7)->subDays(4), 15, [2 => 2, 5 => 1], ['Soins', 'Accueil', 'Administration'], leaving: 1),
             $this->company('Boulangeries Zitoun', 'boulangeries-zitoun', 'Fès', Company::MONTHLY, $today->subMonthsNoOverflow(10)->subDays(20), 10, [], ['Production', 'Vente'], idleDays: 40),
             $this->company('Studio Nour', 'studio-nour', 'Marrakech', Company::MONTHLY, $today->subDays(min(6, $today->day - 1)), 3, [], ['Création'], newcomer: true),
+            // Larger companies, with managers in each department.
+            $this->company('Sahara Logistique', 'sahara-logistique', 'Casablanca', Company::MONTHLY, $today->subMonthsNoOverflow(12)->subDays(9), 70, [4 => 5, 9 => 5], ['Entrepôt', 'Transport', 'Commercial', 'Administration'], leaving: 3),
+            $this->company('Hôtel Mogador', 'hotel-mogador', 'Essaouira', Company::YEARLY, $today->subMonthsNoOverflow(5)->subDays(8), 38, [2 => 4], ['Réception', 'Restauration', 'Entretien', 'Administration']),
+            $this->company('École Les Orangers', 'ecole-orangers', 'Meknès', Company::YEARLY, $today->subMonthsNoOverflow(11)->subDays(2), 30, [6 => 3], ['Enseignement', 'Vie scolaire', 'Administration']),
+            $this->company('Textile Souss', 'textile-souss', 'Agadir', Company::MONTHLY, $today->subMonthsNoOverflow(9)->subDays(15), 55, [3 => 6], ['Production', 'Qualité', 'Logistique', 'Administration'], leaving: 4),
+            $this->company('Oasis Pharma', 'oasis-pharma', 'Oujda', Company::MONTHLY, $today->subMonthsNoOverflow(3)->subDays(5), 22, [1 => 2], ['Dépôt', 'Livraison', 'Administration']),
         ];
 
         $this->invoices($companies, $today);
         $this->payments($today, late: $companies[2]);
+
+        // One suspended by the platform 12 days ago (8.30): its space shows "Espace suspendu".
+        $companies[8]->forceFill(['status' => Company::SUSPENDED, 'suspended_at' => now()->subDays(12)])->save();
     }
 
     /** DemoSeeder's company, made a customer since $signedUp with a busy space. */
@@ -163,6 +179,19 @@ class DemoPlatformSeeder extends Seeder
                         : (mt_rand(1, 100) <= ($i < 2 ? 100 : 60) ? now()->subDays(mt_rand(0, $newcomer ? 5 : 25))->subMinutes(mt_rand(0, 600)) : null),
                 ])->save();
                 $people[] = $user;
+            }
+
+            // From 20 people: in each department, the first employee manages the others.
+            if ($staff >= 20) {
+                $managers = [];
+                foreach (array_slice($people, 2) as $user) {
+                    if (! isset($managers[$user->department_id])) {
+                        $managers[$user->department_id] = $user;
+                        $user->forceFill(['job_title' => 'Chef de service'])->save();
+                    } else {
+                        $user->forceFill(['manager_id' => $managers[$user->department_id]->id])->save();
+                    }
+                }
             }
 
             // Some left in the last weeks (their account is closed, still billed the month they left).

@@ -12,7 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 
-/* 8.37: the demo platform — five companies, their invoices and a platform administrator. */
+/* 8.37: the demo platform — ten companies, their invoices and a platform administrator. */
 
 uses(RefreshDatabase::class);
 
@@ -23,10 +23,10 @@ beforeEach(function () {
     $this->companies = Company::query()->orderBy('id')->get()->keyBy('slug');
 });
 
-test('five companies of different sizes and cycles, and a platform administrator', function () {
-    expect($this->companies->keys()->all())->toBe(['atlas', 'riad-conseil', 'clinique-andalous', 'boulangeries-zitoun', 'studio-nour'])
+test('ten companies of different sizes and cycles, and a platform administrator', function () {
+    expect($this->companies->keys()->all())->toBe(['atlas', 'riad-conseil', 'clinique-andalous', 'boulangeries-zitoun', 'studio-nour', 'sahara-logistique', 'hotel-mogador', 'ecole-orangers', 'textile-souss', 'oasis-pharma'])
         ->and($this->companies->map(fn (Company $company) => $company->users()->count())->all())
-        ->toBe(['atlas' => 27, 'riad-conseil' => 7, 'clinique-andalous' => 18, 'boulangeries-zitoun' => 10, 'studio-nour' => 3])
+        ->toBe(['atlas' => 27, 'riad-conseil' => 7, 'clinique-andalous' => 18, 'boulangeries-zitoun' => 10, 'studio-nour' => 3, 'sahara-logistique' => 80, 'hotel-mogador' => 42, 'ecole-orangers' => 33, 'textile-souss' => 61, 'oasis-pharma' => 24])
         ->and($this->companies['riad-conseil']->billing_cycle)->toBe(Company::YEARLY);
 
     $admin = PlatformAdmin::where('email', DemoPlatformSeeder::ADMIN_EMAIL)->sole();
@@ -48,12 +48,13 @@ test('a year of invoices, numbered in order, mostly paid', function () {
         ->and($riad->where('kind', Invoice::ADJUSTMENT)->sum('employees'))->toBe(2);
 });
 
-test('one late payer in read-only, one inactive company, one still setting up', function () {
+test('one late payer in read-only, one inactive company, one suspended, one still setting up', function () {
     $overdue = $this->companies->map(fn (Company $company) => $company->overdueInvoice() !== null)->filter()->keys()->all();
     expect($overdue)->toBe(['clinique-andalous']);
 
     $stats = app(PlatformStats::class)->all();
-    expect($stats['companies']['active'])->toBe(5)
+    expect($stats['companies']['active'])->toBe(9)
+        ->and($stats['companies']['suspended'])->toBe(1)
         ->and(collect($stats['at_risk']['companies'])->pluck('name')->all())->toBe(['Boulangeries Zitoun'])
         ->and($stats['revenue']['total'])->toBeGreaterThan(0);
 

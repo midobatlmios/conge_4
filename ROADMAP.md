@@ -303,3 +303,44 @@ Aide pages, README and the page in step when a fact changes.
 
 **Not planned:** an "AI" section (no named task it would do), a launch offer
 or free trial (decision: no trial).
+
+## 10. HR analytics: from figures to insights
+
+The « Indicateurs RH » page (6.8, 6.18; `App\Services\HrIndicators`) already
+gives absence rate, headcount, turnover, seniority, payroll cost and expiring
+days as tables and an Excel / PDF report. This section adds charts, absence
+patterns, simple forecasts and alerts, using plain statistics in PHP: no new
+runtime, nothing extra to deploy on Laravel Cloud.
+
+**Rules for every task below:**
+- Numbers come from services in `App\Services\Analytics\` (or `HrIndicators`)
+  that use the models, so the company filter applies; never raw SQL across
+  companies. Each new page or export gets an isolation test (`TwoCompanies`):
+  B sees none of A's figures, next to a check that A does.
+- Admin and RH only, unless a task says managers see their own team.
+- Groups smaller than 5 people are not shown on their own (merged into
+  « Autres ») so nobody's salary or sickness can be worked out.
+- Individual scores are a prompt for a conversation, never a sanction: the
+  page says so, and viewing them goes to `PersonalDataAccess`.
+- Forecasts show a range and say "pas assez d'historique" when there are
+  fewer than 2 years of data; they are tested on fixed data.
+- Every string in FR/AR/EN; numbers on screen = numbers in the Excel / PDF
+  report; Aide page (Administrateur / RH guide) and README kept in step.
+
+| # | Task | Done when | Size |
+|---|------|-----------|------|
+| 10.1 | Charts on « Indicateurs RH »: add Recharts (loaded only on that page), monthly headcount with hires / departures, absenteeism rate, payroll cost; tables stay below the charts; readable in dark mode, RTL and on phone | Charts match the existing tables; bundle size of other pages unchanged | S |
+| 10.2 | Absence patterns: Bradford factor per employee over the last 52 weeks (stops² × days, sick and unjustified absences), share of short absences next to a weekend or holiday, list sorted by score with the stops behind it | RH sees why a score is high; each view logged; edge cases (stop over a weekend, over the year end) tested | M |
+| 10.3 | Team coverage: per department and day, share of people away (approved + pending); heatmap over the next 3 months; a coverage threshold in the company's leave rules (default 30 %); warning on the approval screen when accepting a request would cross it | Manager sees the warning before deciding; threshold per company | M |
+| 10.4 | Balance forecast: per employee, days that will be lost or carried over on 31 December at the current pace; list on « Indicateurs RH »; in October the manager gets one reminder listing the team members concerned | Forecast tested on mid-year hires and part-year contracts | S |
+| 10.5 | Absence forecast: expected sick and planned leave days for the next 3 months per department, from the same months of past years (seasonal average, low–high range), next to what actually happened once the month is over | Past forecasts can be checked against reality on the page | M |
+| 10.6 | Recruitment funnel and pay spread: conversion and median time between the 6 stages per offer; payroll cost year on year per department; salary median and quartiles per job title (groups < 5 hidden) | Funnel matches the recruitment board's counts | M |
+| 10.7 | Excel / PDF report: add the new figures (coverage, forecasts, funnel, pay spread) to the year-end report | Same numbers as the page | S |
+
+**Later, as a separate portfolio project (not in the app):** an anonymised
+export of the demo platform (IDs only, no names, CIN or contact details) and a
+Python notebook repo (pandas, scikit-learn) analysing it: cleaning, the
+analyses above, an attrition model, and an honest note that the demo data is
+generated, so the model shows the method, not real findings. A Python service
+(FastAPI, nightly scores stored in a table) only if a real company with real
+history asks for it, and after the data-protection pages cover it.

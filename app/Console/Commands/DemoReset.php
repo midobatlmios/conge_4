@@ -15,14 +15,14 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Wipes the database and its uploaded files, then loads the demo company
- * (DemoSeeder) and the demo platform around it (DemoPlatformSeeder: four more
+ * (DemoSeeder) and the demo platform around it (DemoPlatformSeeder: nine more
  * companies, invoices, a platform administrator). Never runs in production.
  */
 class DemoReset extends Command
 {
     protected $signature = 'demo:reset {--force : Do not ask for confirmation}';
 
-    protected $description = 'Erase all data and load the demo companies (Atlas Distribution and four others) and platform';
+    protected $description = 'Erase all data and load the demo companies (Atlas Distribution and nine others) and platform';
 
     public function handle(): int
     {
