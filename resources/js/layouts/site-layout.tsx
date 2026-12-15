@@ -17,6 +17,13 @@ export const secondaryButton =
 const navLink =
     'relative inline-flex min-h-11 items-center text-sm text-muted-foreground transition-colors hover:text-foreground after:absolute after:inset-x-0 after:bottom-2.5 after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition-transform hover:after:scale-x-100 rtl:after:origin-right';
 
+/** Guide pages (PublicSiteController::GUIDES), linked from the footer. */
+const GUIDES = [
+    { slug: 'calcul-conges-payes-maroc', title: 'Calcul des congés payés au Maroc' },
+    { slug: 'declaration-cnss-e-bds', title: 'Déclaration CNSS e-BDS' },
+    { slug: 'jours-feries-maroc', title: 'Jours fériés au Maroc' },
+];
+
 /** Contact (9.9), shared by HandleInertiaRequests from config/site.php: null until set. */
 export type SiteContact = { whatsapp: string | null; phone: string | null };
 
@@ -129,6 +136,18 @@ export default function SiteLayout({ children }: PropsWithChildren) {
                         <LanguageSwitcher />
                     </div>
                 </div>
+                {/* Guides (9.10), in French: read by search engines and by HR people looking for the rules. */}
+                <nav aria-label={t('Guides')} className="mx-auto max-w-6xl px-5 pb-6 md:px-8">
+                    <ul className="flex flex-wrap gap-x-6 gap-y-1">
+                        {GUIDES.map(({ slug, title }) => (
+                            <li key={slug}>
+                                <Link href={route('guides.show', slug)} className={navLink} lang="fr">
+                                    {title}
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </nav>
                 <p className="text-muted-foreground mx-auto max-w-6xl px-5 pb-8 text-xs md:px-8">© {new Date().getFullYear()}</p>
             </footer>
         </div>

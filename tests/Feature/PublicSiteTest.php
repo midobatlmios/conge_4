@@ -139,3 +139,41 @@ test('every sector tab shows a feature that exists', function () {
             ->and(public_path("images/site/{$file}"))->toBeFile();
     }
 });
+
+/* 9.10: guides for search engines, linked from the footer, with the figures the app applies. */
+
+test('each guide opens on the bare domain with the rules the app applies', function () {
+    foreach (App\Http\Controllers\PublicSiteController::GUIDES as $slug => $title) {
+        $this->get(platformUrl("/guides/{$slug}"))->assertOk()->assertInertia(fn ($page) => $page
+            ->component('Site/Guide')
+            ->where('title', $title)
+            ->where('leave.perYear', (int) config('conge.max_days_per_year'))
+            ->where('cnss.ceiling', config('payroll.cnss_ceiling'))
+            ->where('holidays', collect(App\Models\Holiday::NATIONAL)->map(fn ($name, $date) => ['date' => $date, 'name' => $name])->values()->all()));
+    }
+
+    $this->get(platformUrl('/guides/inconnu'))->assertNotFound();
+});
+
+test('the footer links to every guide, and the sitemap lists them', function () {
+    $layout = file_get_contents(resource_path('js/layouts/site-layout.tsx'));
+    $sitemap = $this->get(platformUrl('/sitemap.xml'))->assertOk()->assertHeader('Content-Type', 'application/xml')->getContent();
+
+    foreach (App\Http\Controllers\PublicSiteController::GUIDES as $slug => $title) {
+        expect($layout)->toContain("slug: '{$slug}', title: '{$title}'")
+            ->and($sitemap)->toContain(route('guides.show', $slug));
+    }
+    expect($sitemap)->toContain(route('contact'))->toContain(route('security'));
+});
+
+test('the worked example of the leave guide is what the app computes', function () {
+    $this->travelTo('2026-06-30 10:00:00');
+    $employee = app(App\Support\CurrentCompany::class)->run($this->a->company, fn () => App\Models\User::factory()->create(['hire_date' => '2020-03-01']));
+
+    // Guide.tsx: hired 1 March 2020, 18 + 1.5 = 19.5 days for 2026, 9.5 earned by 30 June.
+    app(App\Support\CurrentCompany::class)->run($this->a->company, function () use ($employee) {
+        $calculator = app(App\Services\LeaveCalculator::class);
+        expect($calculator->annualEntitlement($employee, 2026))->toEqual(19.5)
+            ->and($calculator->earnedDays($employee, 2026, '2026-06-30'))->toEqual(9.5);
+    });
+});

@@ -74,6 +74,8 @@ Route::get('/conditions', [PublicSiteController::class, 'terms'])->name('terms')
 Route::get('/securite', [PublicSiteController::class, 'security'])->name('security');
 Route::get('/contact', [PublicSiteController::class, 'contact'])->name('contact');
 Route::post('/contact', [PublicSiteController::class, 'sendContact'])->middleware('throttle:5,10')->name('contact.send');
+Route::get('/guides/{slug}', [PublicSiteController::class, 'guide'])->whereIn('slug', array_keys(PublicSiteController::GUIDES))->name('guides.show');
+Route::get('/sitemap.xml', [PublicSiteController::class, 'sitemap'])->name('sitemap');
 
 // The public demo (9.5), on its own subdomain: in as one of its people, read-only.
 Route::get('/essayer/{profile}', [DemoController::class, 'enter'])

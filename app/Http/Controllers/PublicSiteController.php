@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Company;
+use App\Models\Holiday;
 use App\Notifications\ContactRequest;
 use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
@@ -48,6 +49,65 @@ class PublicSiteController extends Controller
             ],
             'contact' => config('mail.from.address'),
         ]);
+    }
+
+    /** Guides for search engines (9.10): slug => page title (French only). */
+    public const GUIDES = [
+        'calcul-conges-payes-maroc' => 'Calcul des congés payés au Maroc',
+        'declaration-cnss-e-bds' => 'Déclaration CNSS e-BDS',
+        'jours-feries-maroc' => 'Jours fériés au Maroc',
+    ];
+
+    /**
+     * A guide (9.10). Every figure comes from the rules the app applies
+     * (config/conge.php, config/payroll.php, Holiday::NATIONAL), so a guide
+     * cannot say one thing while the app does another.
+     */
+    public function guide(string $slug): Response
+    {
+        $payroll = config('payroll');
+
+        return Inertia::render('Site/Guide', [
+            'slug' => $slug,
+            'title' => self::GUIDES[$slug],
+            'guides' => collect(self::GUIDES)->map(fn ($title, $key) => ['slug' => $key, 'title' => $title])->values(),
+            'leave' => [
+                'perYear' => (int) config('conge.max_days_per_year'),
+                'perMonth' => config('conge.max_days_per_year') / 12,
+                'seniorityDays' => (float) config('conge.seniority_bonus_days'),
+                'seniorityYears' => (int) config('conge.seniority_years'),
+                'maxDays' => (int) config('conge.max_days_with_seniority'),
+                'eligibilityMonths' => (int) config('conge.eligibility_months'),
+                'typeLimits' => config('conge.type_limits'),
+                'cnssMinDays' => (int) config('conge.cnss_min_days'),
+                'cnssFilingDays' => (int) config('conge.cnss_filing_days'),
+            ],
+            'cnss' => [
+                'employeeRate' => $payroll['cnss_employee_rate'],
+                'ceiling' => $payroll['cnss_ceiling'],
+                'amoEmployeeRate' => $payroll['amo_employee_rate'],
+                'employer' => array_values(array_map(fn (array $line) => [
+                    'label' => $line['label'], 'rate' => $line['rate'], 'capped' => $line['capped'],
+                ], $payroll['employer'])),
+            ],
+            'holidays' => collect(Holiday::NATIONAL)->map(fn ($name, $monthDay) => ['date' => $monthDay, 'name' => $name])->values(),
+        ]);
+    }
+
+    /** sitemap.xml of the public site, for search engines. */
+    public function sitemap(): \Illuminate\Http\Response
+    {
+        $urls = [route('home'), route('security'), route('contact'), route('signup'), route('terms')];
+        foreach (array_keys(self::GUIDES) as $slug) {
+            $urls[] = route('guides.show', $slug);
+        }
+
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
+        foreach ($urls as $url) {
+            $xml .= '  <url><loc>'.e($url).'</loc></url>'."\n";
+        }
+
+        return response($xml.'</urlset>'."\n", 200, ['Content-Type' => 'application/xml']);
     }
 
     /** Contact (9.9): WhatsApp and phone when set, and a form that e-mails the platform. */

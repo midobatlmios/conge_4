@@ -14,15 +14,21 @@ function holidaysAdmin(): User
 }
 
 test('the fixed Moroccan holidays are installed by the migration', function () {
-    expect(Holiday::keys())->toContain('01-01', '05-01', '07-30', '11-18')
-        ->and(Holiday::count())->toBe(10);
+    expect(Holiday::keys())->toContain('01-01', '05-01', '07-30', '10-31', '11-18')
+        ->and(Holiday::count())->toBe(count(Holiday::NATIONAL));
+});
+
+test('31 October, Fête de l\'Unité, is a public holiday since 2026', function () {
+    // Tuesday 31 October 2028: not a working day, so not taken from a leave balance.
+    expect(app(LeaveCalculator::class)->isWorkingDay('2028-10-31'))->toBeFalse()
+        ->and(app(LeaveCalculator::class)->workingDays('2028-10-30', '2028-11-03'))->toBe(4);
 });
 
 test('an admin sees the holidays page', function () {
     $this->actingAs(holidaysAdmin())
         ->get('/admin/holidays')
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Admin/Holidays')->has('holidays', 10));
+        ->assertInertia(fn (Assert $page) => $page->component('Admin/Holidays')->has('holidays', count(Holiday::NATIONAL)));
 });
 
 test('employees cannot manage holidays', function () {
@@ -33,7 +39,7 @@ test('employees cannot manage holidays', function () {
         ->post('/admin/holidays', ['name' => 'X', 'date' => '2026-03-20', 'recurring' => false])
         ->assertForbidden();
 
-    expect(Holiday::count())->toBe(10);
+    expect(Holiday::count())->toBe(count(Holiday::NATIONAL));
 });
 
 test('a holiday added by HR is no longer counted as a leave day', function () {

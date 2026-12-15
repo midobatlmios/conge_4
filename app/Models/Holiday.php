@@ -34,6 +34,8 @@ class Holiday extends Model
         '08-14' => 'Allégeance Oued Eddahab',
         '08-20' => 'Révolution du Roi et du Peuple',
         '08-21' => 'Fête de la Jeunesse',
+        // Since 2026 (decrees of January 2026, after the royal announcement of 4 November 2025).
+        '10-31' => "Fête de l'Unité",
         '11-06' => 'Marche Verte',
         '11-18' => "Fête de l'Indépendance",
     ];
