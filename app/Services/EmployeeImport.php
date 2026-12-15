@@ -13,6 +13,7 @@ use App\Models\EmployeeProfile;
 use App\Models\PersonalDataAccess;
 use App\Models\Scopes\CompanyScope;
 use App\Models\User;
+use App\Support\LeaveRules;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -66,6 +67,9 @@ class EmployeeImport
         'contract_start' => ['Début du contrat', false, "Par défaut : date d'embauche"],
         'contract_end' => ['Fin du contrat', false, 'Obligatoire sauf pour un CDI'],
         'gross_salary' => ['Salaire brut mensuel', false, 'En DH'],
+        // Opening balance (9.6), for a company that starts during the year.
+        'opening_carried_days' => ['Report année précédente (jours)', false, "Jours de l'an dernier encore dus le jour du passage. Comme tout report, ils expirent le 31 mars."],
+        'opening_taken_days' => ['Congés déjà pris cette année (jours)', false, "Jours de congé annuel pris depuis le 1er janvier, avant l'application (pas ceux saisis dans l'application). Demi-journées : 2,5"],
     ];
 
     /** Columns read as dates; and identifiers that must stay text (long numbers). */
@@ -79,6 +83,8 @@ class EmployeeImport
     ];
 
     private const CONTRACT = ['contract_type', 'contract_category', 'contract_start', 'contract_end', 'gross_salary'];
+
+    private const OPENING = ['opening_carried_days', 'opening_taken_days'];
 
     public const MAX_ROWS = 500;
 
@@ -131,14 +137,14 @@ class EmployeeImport
             'Sara Bennani', 'sara.bennani@entreprise.ma', '01/09/2021', 'EMP-012', 'Commercial', 'Commerciale', 'mehdi.lahlou@entreprise.ma',
             'Femme', '14/05/1992', 'Rabat', 'AB123456', '123456789', 'Marié(e)', '1', '12 rue des Orangers', 'Casablanca',
             '06 12 34 56 78', 'sara@gmail.com', 'CIH Bank', '230780123456789012345623', 'Karim Bennani', 'Conjoint', '06 98 76 54 32',
-            'CDI', 'Employé', '01/09/2021', '', '12500',
+            'CDI', 'Employé', '01/09/2021', '', '12500', '4', '7,5',
         ]], null, 'A2', true);
         $example->getStyle("A1:{$last}1")->getFont()->setBold(true);
 
         $help = $spreadsheet->createSheet()->setTitle("Mode d'emploi");
         $help->fromArray([['Colonne', 'Obligatoire', 'Contenu']], null, 'A1');
         $help->fromArray(array_map(fn (array $c) => [$c[0], $c[1] ? 'oui' : '', $c[2]], array_values(self::COLUMNS)), null, 'A2');
-        $help->setCellValue('E1', 'Une ligne par employé, dans la feuille « Employés ». Un employé déjà présent (même e-mail ou même matricule) est mis à jour : les cellules remplies remplacent, les cellules vides ne changent rien. Les comptes créés reçoivent une invitation pour choisir leur mot de passe.');
+        $help->setCellValue('E1', 'Une ligne par employé, dans la feuille « Employés ». Un employé déjà présent (même e-mail ou même matricule) est mis à jour : les cellules remplies remplacent, les cellules vides ne changent rien. Les comptes créés reçoivent une invitation pour choisir leur mot de passe. Vous démarrez en cours d\'année ? Remplissez les deux dernières colonnes : l\'application ajoute les jours acquis depuis le 1er janvier (1,5 par mois, plus l\'ancienneté) et donne le bon solde à chacun.');
         $help->getStyle('A1:C1')->getFont()->setBold(true);
         foreach (['A' => 28, 'B' => 12, 'C' => 60] as $column => $width) {
             $help->getColumnDimension($column)->setWidth($width);
@@ -283,6 +289,10 @@ class EmployeeImport
                 $contract = null;
             }
 
+            [$opening, $openingErrors, $openingWarnings] = $this->opening($v, $existing, $hireDate ?: $existing?->hire_date?->toDateString());
+            $errors = [...$errors, ...$openingErrors];
+            $warnings = [...$warnings, ...$openingWarnings];
+
             $checked[] = [
                 'line' => $row['line'],
                 'name' => trim((string) ($v['name'] ?? '')),
@@ -301,6 +311,7 @@ class EmployeeImport
                 'manager_name' => $managerName,
                 'profile' => $profile,
                 'contract' => $contract,
+                'opening' => $opening,
                 'errors' => $errors,
                 'warnings' => $warnings,
             ];
@@ -349,6 +360,9 @@ class EmployeeImport
                 if (! $user->exists) {
                     // No usable password until the invitation is used.
                     $record += ['password' => Str::random(40), 'role' => Role::User, 'email_verified_at' => now()];
+                }
+                if ($row['opening']) {
+                    $record += ['opening_year' => $row['opening']['year'], 'opening_carried_days' => $row['opening']['carried'], 'opening_taken_days' => $row['opening']['taken']];
                 }
                 if ($row['department']) {
                     $record['department_id'] = $departments[Str::lower($row['department'])];
@@ -591,6 +605,69 @@ class EmployeeImport
             'end_date' => $end ?: null,
             'gross_salary' => $salary,
         ], []];
+    }
+
+    /**
+     * The opening balance of an employee (if either column is filled), its errors and warnings.
+     * It is given once, for the year of the switch: later years follow from the leave in the app.
+     *
+     * @return array{0: ?array{year: int, carried: float, taken: float}, 1: list<string>, 2: list<string>}
+     */
+    private function opening(array $v, ?User $existing, ?string $hireDate): array
+    {
+        if (collect(self::OPENING)->every(fn ($key) => blank($v[$key] ?? null))) {
+            return [null, [], []];
+        }
+
+        $year = now()->year;
+        $max = (float) LeaveRules::get('max_days_with_seniority');
+        $errors = [];
+        $days = [];
+        foreach (self::OPENING as $key) {
+            $value = $v[$key] ?? null;
+            if (blank($value)) {
+                // An empty cell keeps what this year's import already gave.
+                $days[$key] = $existing?->opening_year === $year ? (float) $existing->{$key} : 0.0;
+
+                continue;
+            }
+            $number = str_replace([' ', ','], ['', '.'], (string) $value);
+            if (! is_numeric($number) || $number < 0 || fmod((float) $number * 2, 1.0) != 0.0) {
+                $errors[] = self::COLUMNS[$key][0].' : un nombre de jours positif, par demi-journée (ex. 7,5).';
+            }
+            $days[$key] = is_numeric($number) ? (float) $number : 0.0;
+        }
+
+        [$carried, $taken] = [$days['opening_carried_days'], $days['opening_taken_days']];
+        if ($existing && ($existing->created_at?->year < $year || ($existing->opening_year && $existing->opening_year !== $year))) {
+            $errors[] = "Solde d'ouverture : {$existing->name} utilise l'application depuis une année précédente, son solde y est déjà calculé.";
+        }
+        if ($carried > $max) {
+            $errors[] = "Report année précédente : au plus {$this->days($max)} jours.";
+        }
+        if ($carried > 0 && $hireDate && $hireDate >= "{$year}-01-01") {
+            $errors[] = "Report année précédente : embauché(e) cette année, il n'y a rien à reporter.";
+        }
+        if ($taken > $max + $carried) {
+            $errors[] = 'Congés déjà pris : plus que les droits d\'une année et le report réunis.';
+        }
+        if ($errors !== []) {
+            return [null, $errors, []];
+        }
+
+        $warnings = [];
+        // Days earned by today, as the app counts them (from the hire date, with seniority).
+        $earned = app(LeaveCalculator::class)->earnedDays(new User(['hire_date' => $hireDate]), $year, now());
+        if ($taken > $earned + $carried) {
+            $warnings[] = 'Solde d\'ouverture négatif : '.$this->days($taken - $earned - $carried).' jour(s) pris en avance sur les jours acquis.';
+        }
+
+        return [['year' => $year, 'carried' => $carried, 'taken' => $taken], [], $warnings];
+    }
+
+    private function days(float $days): string
+    {
+        return str_replace('.', ',', (string) ($days == floor($days) ? (int) $days : $days));
     }
 
     /** A date as Y-m-d; null when empty; false when unreadable. */

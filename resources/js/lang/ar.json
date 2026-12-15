@@ -1314,7 +1314,6 @@
     "Prêt en trois étapes": "جاهز في ثلاث خطوات",
     "Créez votre espace": "أنشئوا فضاءكم",
     "Choisissez l’adresse de votre entreprise et votre mot de passe administrateur.": "اختاروا عنوان شركتكم وكلمة مرور المدير.",
-    "Un fichier Excel suffit : noms, matricules, départements, dates d’embauche.": "يكفي ملف Excel: الأسماء، أرقام التسجيل، الأقسام، تواريخ التوظيف.",
     "Invitez votre équipe": "ادعوا فريقكم",
     "Chacun reçoit son lien par e-mail et peut demander son premier congé le jour même.": "يتلقى كل واحد رابطه عبر البريد الإلكتروني ويمكنه طلب أول عطلة في اليوم نفسه.",
     "Questions fréquentes": "أسئلة شائعة",
@@ -1416,5 +1415,12 @@
     "Sans inscription : une entreprise fictive, en lecture seule.": "دون تسجيل: شركة وهمية، للاطلاع فقط.",
     "Démo de :company, entreprise fictive : rien n’est enregistré.": "عرض توضيحي لشركة :company، وهي شركة وهمية: لا يُحفظ أي شيء.",
     "Voir en tant que :": "العرض بصفة:",
-    "Démo : entrez sans mot de passe, en tant que": "عرض توضيحي: ادخل دون كلمة مرور، بصفة"
+    "Démo : entrez sans mot de passe, en tant que": "عرض توضيحي: ادخل دون كلمة مرور، بصفة",
+    "Un fichier Excel suffit : noms, matricules, départements, dates d’embauche et, en cours d’année, les soldes de congé du moment.": "يكفي ملف Excel: الأسماء، أرقام التسجيل، الأقسام، تواريخ التوظيف، وفي منتصف السنة أرصدة الإجازات الحالية.",
+    "Nous démarrons en cours d’année : que deviennent les soldes de congé ?": "نبدأ في منتصف السنة: ماذا يحدث لأرصدة الإجازات؟",
+    "Dans le fichier d’import, indiquez pour chacun les jours reportés de l’an dernier et les congés déjà pris depuis le 1er janvier. L’application ajoute les jours acquis depuis le début de l’année (1,5 par mois, plus l’ancienneté) : une entreprise qui démarre en juin retrouve le solde de chaque employé dès le premier jour.": "في ملف الاستيراد، أدخلوا لكل موظف الأيام المرحّلة من السنة الماضية والإجازات المأخوذة منذ 1 يناير. يضيف التطبيق الأيام المكتسبة منذ بداية السنة (1.5 يوم في الشهر، بالإضافة إلى الأقدمية): الشركة التي تبدأ في يونيو تجد رصيد كل موظف صحيحًا من اليوم الأول.",
+    "Solde d’ouverture": "الرصيد الافتتاحي",
+    "Report : :days j": "مرحّل: :days يوم",
+    "Déjà pris : :days j": "مأخوذ مسبقًا: :days يوم",
+    " (dont :days avant l’application)": " (منها :days قبل التطبيق)"
 }

@@ -180,6 +180,7 @@ const GUIDES: Guide[] = [
                     '« Entreprise » : raison sociale, adresse, ICE, RC, CNSS, signataire, logo et couleur (imprimés sur les attestations et bulletins).',
                     '« Sites » (si plusieurs implantations), « Départements », puis « Jours fériés » : ajoutez les fêtes religieuses de l’année.',
                     '« Gérer les employés » → « Importer depuis Excel » avec le modèle fourni, puis envoyez les invitations.',
+                    'Vous démarrez en cours d’année ? Remplissez aussi dans le fichier « Report année précédente » et « Congés déjà pris cette année » : l’application y ajoute les jours acquis depuis le 1er janvier. Ces deux colonnes ne servent que l’année du passage.',
                     'Dans chaque fiche : contrat (type, salaire, période d’essai), données personnelles (CIN, CNSS, RIB…).',
                     '« Pointage » → Horaires : choisissez la date de début du pointage.',
                     '« Protection des données » : suivez la liste CNDP (déclaration, notice, conservation).',

@@ -81,6 +81,10 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
         // Former employee whose identity was erased at the end of the retention period.
         'anonymized_at' => 'datetime',
         'hire_date' => 'date:Y-m-d',
+        // Opening balance (9.6): days carried in and already taken before the app, for opening_year only.
+        'opening_year' => 'integer',
+        'opening_carried_days' => 'float',
+        'opening_taken_days' => 'float',
     ];
 
     /** E-mails (password reset…) in the recipient's language, not the sender's. */

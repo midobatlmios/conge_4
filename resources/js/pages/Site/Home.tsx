@@ -368,6 +368,10 @@ const FAQ: { q: string; a: string }[] = [
         a: 'Créer l’espace prend quelques minutes. Importez ensuite vos employés depuis un fichier Excel : chacun reçoit une invitation par e-mail pour choisir son mot de passe.',
     },
     {
+        q: 'Nous démarrons en cours d’année : que deviennent les soldes de congé ?',
+        a: 'Dans le fichier d’import, indiquez pour chacun les jours reportés de l’an dernier et les congés déjà pris depuis le 1er janvier. L’application ajoute les jours acquis depuis le début de l’année (1,5 par mois, plus l’ancienneté) : une entreprise qui démarre en juin retrouve le solde de chaque employé dès le premier jour.',
+    },
+    {
         q: 'Les soldes de congé suivent-ils le Code du travail ?',
         a: 'Oui : 1,5 jour par mois de travail, plus les jours d’ancienneté ; les week-ends et les jours fériés ne sont pas décomptés. Les congés exceptionnels (mariage, naissance, décès) et la maladie sont comptés à part.',
     },
@@ -719,7 +723,10 @@ export default function Home({ prices, domain, demoUrl }: Props) {
                     <ol className="mt-12 grid gap-8 md:grid-cols-3">
                         {[
                             { title: 'Créez votre espace', text: 'Choisissez l’adresse de votre entreprise et votre mot de passe administrateur.' },
-                            { title: 'Importez vos employés', text: 'Un fichier Excel suffit : noms, matricules, départements, dates d’embauche.' },
+                            {
+                                title: 'Importez vos employés',
+                                text: 'Un fichier Excel suffit : noms, matricules, départements, dates d’embauche et, en cours d’année, les soldes de congé du moment.',
+                            },
                             {
                                 title: 'Invitez votre équipe',
                                 text: 'Chacun reçoit son lien par e-mail et peut demander son premier congé le jour même.',

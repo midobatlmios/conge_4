@@ -88,6 +88,8 @@ export default function Dashboard({ auth, demandes = [], attendance, setup }: Da
                             <p className="text-muted-foreground mt-2 text-xs">
                                 {t('Acquis à ce jour :')} {formatDays(rules.balance.earnedDays)} {t('sur')} {formatDays(rules.balance.annualDays)}{' '}
                                 {t('en')} {new Date().getFullYear()} {t('· pris ou prévus :')} {formatDays(rules.balance.usedDays)}
+                                {rules.balance.openingTakenDays > 0 &&
+                                    t(' (dont :days avant l’application)', { days: formatDays(rules.balance.openingTakenDays) })}
                                 {rules.balance.annualDays > rules.maxDaysPerYear &&
                                     t(" · dont :days d'ancienneté", { days: formatDays(rules.balance.annualDays - rules.maxDaysPerYear) })}
                             </p>

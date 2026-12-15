@@ -1314,7 +1314,6 @@
     "Prêt en trois étapes": "Ready in three steps",
     "Créez votre espace": "Create your space",
     "Choisissez l’adresse de votre entreprise et votre mot de passe administrateur.": "Choose your company’s address and your administrator password.",
-    "Un fichier Excel suffit : noms, matricules, départements, dates d’embauche.": "One Excel file is enough: names, employee numbers, departments, hire dates.",
     "Invitez votre équipe": "Invite your team",
     "Chacun reçoit son lien par e-mail et peut demander son premier congé le jour même.": "Everyone gets their link by e-mail and can request their first leave the same day.",
     "Questions fréquentes": "Frequently asked questions",
@@ -1416,5 +1415,12 @@
     "Sans inscription : une entreprise fictive, en lecture seule.": "No sign-up: a fictitious company, read-only.",
     "Démo de :company, entreprise fictive : rien n’est enregistré.": "Demo of :company, a fictitious company: nothing is saved.",
     "Voir en tant que :": "View as:",
-    "Démo : entrez sans mot de passe, en tant que": "Demo: come in without a password, as"
+    "Démo : entrez sans mot de passe, en tant que": "Demo: come in without a password, as",
+    "Un fichier Excel suffit : noms, matricules, départements, dates d’embauche et, en cours d’année, les soldes de congé du moment.": "One Excel file is enough: names, employee numbers, departments, hire dates and, mid-year, the current leave balances.",
+    "Nous démarrons en cours d’année : que deviennent les soldes de congé ?": "We are starting mid-year: what happens to leave balances?",
+    "Dans le fichier d’import, indiquez pour chacun les jours reportés de l’an dernier et les congés déjà pris depuis le 1er janvier. L’application ajoute les jours acquis depuis le début de l’année (1,5 par mois, plus l’ancienneté) : une entreprise qui démarre en juin retrouve le solde de chaque employé dès le premier jour.": "In the import file, give each person the days carried over from last year and the leave already taken since 1 January. The app adds the days earned since the start of the year (1.5 per month, plus seniority): a company starting in June gets every employee’s balance right from day one.",
+    "Solde d’ouverture": "Opening balance",
+    "Report : :days j": "Carried over: :days d",
+    "Déjà pris : :days j": "Already taken: :days d",
+    " (dont :days avant l’application)": " (of which :days before the app)"
 }

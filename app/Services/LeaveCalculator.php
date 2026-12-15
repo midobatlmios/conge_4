@@ -251,7 +251,11 @@ class LeaveCalculator
 
         $date = Carbon::parse($date)->startOfDay();
 
-        return (float) Demande::query()
+        if ($date->lt(Carbon::create($year, 1, 1))) {
+            return 0.0;
+        }
+
+        return $this->openingTaken($userId, $year) + (float) Demande::query()
             ->where('user_id', $userId)
             ->whereIn('etat', LeaveStatus::booked())
             ->whereIn('type_conge', $this->allowanceTypeValues())
@@ -297,6 +301,11 @@ class LeaveCalculator
         // Count the holidays of this employee's site.
         if (! $this->scoped) {
             return $this->forUser($user)->carriedOver(...func_get_args());
+        }
+
+        // A company that switched during the year gave the days left from the year before.
+        if ($user->opening_year === $year) {
+            return (float) $user->opening_carried_days;
         }
 
         $previous = $year - 1;
@@ -371,6 +380,8 @@ class LeaveCalculator
             'carryUsedDays' => $carryUsed,
             'carryLeftDays' => now()->lte($expiry) ? $carried - $carryUsed : 0.0,
             'carryExpires' => $expiry->toDateString(),
+            // Part of usedDays taken before the company used the app.
+            'openingTakenDays' => $user->opening_year === $year ? (float) $user->opening_taken_days : 0.0,
             'hireDate' => $user->hire_date?->toDateString(),
             'eligibleFrom' => $this->eligibleFrom($user)?->toDateString(),
         ];
@@ -423,8 +434,8 @@ class LeaveCalculator
                 // Carried days only cover leave days up to their expiry date.
                 $available = $this->earnedDays($user, $year, $request['start']) + min($carried, $cumulativeBeforeExpiry);
 
-                // Requests before this one were already checked when accepted.
-                if ($request['start']->gte($newStart) && $cumulative > $available) {
+                // Requests before this one were already checked when accepted; days taken before the app are a given.
+                if (! ($request['opening'] ?? false) && $request['start']->gte($newStart) && $cumulative > $available) {
                     return $year;
                 }
             }
@@ -435,13 +446,20 @@ class LeaveCalculator
 
     /**
      * A user's accepted requests that use allowance days in a year, with their
-     * start in that year and the days they use there.
+     * start in that year and the days they use there. Days taken before the
+     * company used the app come first, dated 1 January: like any early leave,
+     * they use the carried-in days first.
      *
-     * @return Collection<int, array{start: Carbon, days: float, beforeExpiry: float}>
+     * @return Collection<int, array{start: Carbon, days: float, beforeExpiry: float, opening?: bool}>
      */
     private function acceptedInYear(int $userId, int $year, ?int $excludeDemandeId = null): Collection
     {
-        return Demande::query()
+        $taken = $this->openingTaken($userId, $year);
+        $opening = $taken > 0
+            ? [['start' => Carbon::create($year, 1, 1), 'days' => $taken, 'beforeExpiry' => $taken, 'opening' => true]]
+            : [];
+
+        return collect($opening)->concat(Demande::query()
             ->where('user_id', $userId)
             // A leave whose cancellation is pending keeps its days until an admin approves.
             ->whereIn('etat', LeaveStatus::booked())
@@ -458,9 +476,15 @@ class LeaveCalculator
                 'beforeExpiry' => $this->daysBeforeExpiry(
                     $demande->type_conge, $demande->date_debut, $demande->date_fin, $year, $demande->start_half, $demande->end_half
                 ),
-            ])
+            ]))
             ->values()
             ->toBase();
+    }
+
+    /** Days of a year's allowance taken before the company used the app (opening balance, 9.6). */
+    private function openingTaken(int $userId, int $year): float
+    {
+        return (float) User::query()->whereKey($userId)->where('opening_year', $year)->value('opening_taken_days');
     }
 
     /** Allowance days a leave uses in a year up to the carry-over expiry date. */

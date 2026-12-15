@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import { t } from '@/lib/i18n';
+import { formatDays } from '@/lib/leave';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Mail, Upload } from 'lucide-react';
@@ -18,6 +19,7 @@ type CheckedRow = {
     action: 'create' | 'update';
     department: string | null;
     manager_name: string | null;
+    opening: { year: number; carried: number; taken: number } | null;
     errors: string[];
     warnings: string[];
 };
@@ -209,6 +211,7 @@ export default function Import({ token, check, columns, imported }: ImportProps)
                                             <TableHead>{t('Action')}</TableHead>
                                             <TableHead>{t('Département')}</TableHead>
                                             <TableHead>{t('Responsable')}</TableHead>
+                                            <TableHead>{t('Solde d’ouverture')}</TableHead>
                                             <TableHead>{t('Erreurs / remarques')}</TableHead>
                                         </TableRow>
                                     </TableHeader>
@@ -225,6 +228,16 @@ export default function Import({ token, check, columns, imported }: ImportProps)
                                                 </TableCell>
                                                 <TableCell>{row.department ?? '—'}</TableCell>
                                                 <TableCell>{row.manager_name ?? '—'}</TableCell>
+                                                <TableCell className="text-xs">
+                                                    {row.opening ? (
+                                                        <>
+                                                            <div>{t('Report : :days j', { days: formatDays(row.opening.carried) })}</div>
+                                                            <div>{t('Déjà pris : :days j', { days: formatDays(row.opening.taken) })}</div>
+                                                        </>
+                                                    ) : (
+                                                        '—'
+                                                    )}
+                                                </TableCell>
                                                 <TableCell className="text-xs">
                                                     {row.errors.map((error) => (
                                                         <p key={error} className="text-red-700 dark:text-red-400">

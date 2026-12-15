@@ -44,6 +44,7 @@ export interface LeaveBalance {
     carryUsedDays: number; // of those, used by leave days up to carryExpires
     carryLeftDays: number; // of those, still unused (0 once expired)
     carryExpires: string; // YYYY-MM-DD, last day carried days can be used
+    openingTakenDays: number; // part of usedDays taken before the company used the app (9.6)
     hireDate: string | null; // YYYY-MM-DD
     eligibleFrom: string | null; // YYYY-MM-DD, 6 months after hiring
 }

@@ -68,7 +68,7 @@ test('the template has every column, an example and instructions', function () {
     $workbook = IOFactory::load($response->getFile()->getPathname());
     expect($workbook->getSheetNames())->toBe(['Employés', 'Exemple', "Mode d'emploi"])
         ->and($workbook->getSheet(0)->getCell('A1')->getValue())->toBe('Nom complet *')
-        ->and($workbook->getSheet(0)->getHighestDataColumn())->toBe('AB');
+        ->and($workbook->getSheet(0)->getHighestDataColumn())->toBe('AD');
 });
 
 test('a clean file is checked, then imported with record, personal data, contract and managers', function () {
