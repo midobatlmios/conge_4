@@ -59,6 +59,8 @@ class HandleInertiaRequests extends Middleware
             ],
             // The company's name, accent color and logo (or initials), on every page incl. sign-in.
             'brand' => fn (): array => CompanySetting::current()->brand(),
+            // Public site contact (9.9): each one hidden until set in config/site.php.
+            'siteContact' => ['whatsapp' => config('site.whatsapp'), 'phone' => config('site.phone')],
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
                 'user' => $request->user() ? [

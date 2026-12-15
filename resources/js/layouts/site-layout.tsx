@@ -1,6 +1,7 @@
 import LanguageSwitcher from '@/components/language-switcher';
 import { applyLocale, useLocale, useT } from '@/lib/i18n';
 import { Link, usePage } from '@inertiajs/react';
+import { MessageCircle, Phone } from 'lucide-react';
 import { type PropsWithChildren } from 'react';
 
 /** The platform's accent (the product's red), used only on the public site. */
@@ -16,11 +17,18 @@ export const secondaryButton =
 const navLink =
     'relative inline-flex min-h-11 items-center text-sm text-muted-foreground transition-colors hover:text-foreground after:absolute after:inset-x-0 after:bottom-2.5 after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition-transform hover:after:scale-x-100 rtl:after:origin-right';
 
+/** Contact (9.9), shared by HandleInertiaRequests from config/site.php: null until set. */
+export type SiteContact = { whatsapp: string | null; phone: string | null };
+
+/** A wa.me link that opens a chat with the platform, with a first message ready. */
+export const whatsappLink = (number: string, text: string) => `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+
 /** The bare domain's pages: product name, sections, sign-in and "Créer mon espace". */
 export default function SiteLayout({ children }: PropsWithChildren) {
     const t = useT();
     applyLocale(useLocale());
-    const { name } = usePage<{ name: string }>().props;
+    const { name, siteContact } = usePage<{ name: string; siteContact: SiteContact }>().props;
+    const greeting = t('Bonjour, j’ai une question sur Gestion des Congés.');
 
     const wordmark = (
         <Link href={route('home')} className="inline-flex min-h-11 items-center gap-2.5 font-semibold">
@@ -49,11 +57,29 @@ export default function SiteLayout({ children }: PropsWithChildren) {
                         <a href={`${route('home')}#tarifs`} className={navLink}>
                             {t('Tarifs')}
                         </a>
+                        <Link href={route('contact')} className={navLink}>
+                            {t('Contact')}
+                        </Link>
                         <Link href={route('login')} className={navLink}>
                             {t('Se connecter')}
                         </Link>
                     </div>
-                    <Link href={route('signup')} className={`${primaryButton} ms-auto whitespace-nowrap max-sm:px-3 max-sm:text-xs md:ms-0`}>
+                    {siteContact.whatsapp && (
+                        <a
+                            href={whatsappLink(siteContact.whatsapp, greeting)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={t('Nous écrire sur WhatsApp')}
+                            title={t('Nous écrire sur WhatsApp')}
+                            className="text-muted-foreground hover:text-foreground ms-auto grid size-11 shrink-0 place-items-center rounded-md transition-colors md:ms-0"
+                        >
+                            <MessageCircle className="size-5" aria-hidden />
+                        </a>
+                    )}
+                    <Link
+                        href={route('signup')}
+                        className={`${primaryButton} ${siteContact.whatsapp ? '' : 'ms-auto'} whitespace-nowrap max-sm:px-3 max-sm:text-xs md:ms-0`}
+                    >
                         {t('Créer mon espace')}
                     </Link>
                 </nav>
@@ -77,6 +103,26 @@ export default function SiteLayout({ children }: PropsWithChildren) {
                         <Link href={route('terms')} className={navLink}>
                             {t('Conditions d’utilisation')}
                         </Link>
+                        <Link href={route('contact')} className={navLink}>
+                            {t('Contact')}
+                        </Link>
+                        {siteContact.phone && (
+                            <a href={`tel:${siteContact.phone.replace(/[^\d+]/g, '')}`} className={`${navLink} gap-1.5`}>
+                                <Phone className="size-4" aria-hidden />
+                                <span dir="ltr">{siteContact.phone}</span>
+                            </a>
+                        )}
+                        {siteContact.whatsapp && (
+                            <a
+                                href={whatsappLink(siteContact.whatsapp, greeting)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`${navLink} gap-1.5`}
+                            >
+                                <MessageCircle className="size-4" aria-hidden />
+                                {t('WhatsApp')}
+                            </a>
+                        )}
                         <Link href={route('login')} className={navLink}>
                             {t('Se connecter')}
                         </Link>

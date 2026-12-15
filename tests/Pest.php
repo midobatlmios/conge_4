@@ -45,3 +45,20 @@ function something()
 {
     // ..
 }
+
+/**
+ * A pending annual leave request (2-3 March 2026, a Monday and Tuesday).
+ * Shared here because several test files use it (DemandesTest, RolesTest):
+ * a helper defined in one test file is missing when another runs alone or in parallel.
+ */
+function createDemandeForTest(App\Models\User $user, array $attributes = []): App\Models\Demande
+{
+    return App\Models\Demande::create(array_merge([
+        'user_id' => $user->id,
+        'date_demande' => '2026-02-01',
+        'date_debut' => '2026-03-02', // Monday
+        'date_fin' => '2026-03-03',
+        'type_conge' => 'annuel',
+        'etat' => 'en attente',
+    ], $attributes));
+}

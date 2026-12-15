@@ -65,5 +65,7 @@
     "Votre espace est créé. Confirmez votre adresse e-mail pour commencer.": "تم إنشاء فضائكم. أكّدوا بريدكم الإلكتروني للبدء.",
     "Votre formule reste inchangée.": "صيغة اشتراككم تبقى دون تغيير.",
     "Changement de formule enregistré : il prendra effet au prochain renouvellement.": "تم تسجيل تغيير الصيغة: سيسري عند التجديد القادم.",
-    "Démo en lecture seule : rien n’est enregistré. Créez votre espace pour utiliser l’application avec vos données.": "عرض توضيحي للاطلاع فقط: لا يُحفظ أي شيء. أنشئ فضاءك لاستعمال التطبيق ببياناتك."
+    "Démo en lecture seule : rien n’est enregistré. Créez votre espace pour utiliser l’application avec vos données.": "عرض توضيحي للاطلاع فقط: لا يُحفظ أي شيء. أنشئ فضاءك لاستعمال التطبيق ببياناتك.",
+    "Message envoyé : nous vous répondons très vite.": "تم إرسال الرسالة: سنرد عليكم قريبًا جدًا.",
+    "Le message n’a pas pu partir. Réessayez dans un moment ou écrivez-nous directement.": "تعذّر إرسال الرسالة. أعيدوا المحاولة بعد قليل أو راسلونا مباشرة."
 }

@@ -12,18 +12,6 @@ uses(RefreshDatabase::class);
 // Monday 2 February 2026, so March 2026 dates are in the future.
 beforeEach(fn () => $this->travelTo('2026-02-02 10:00:00'));
 
-function createDemandeForTest(User $user, array $attributes = []): Demande
-{
-    return Demande::create(array_merge([
-        'user_id' => $user->id,
-        'date_demande' => '2026-02-01',
-        'date_debut' => '2026-03-02', // Monday
-        'date_fin' => '2026-03-03',
-        'type_conge' => 'annuel',
-        'etat' => 'en attente',
-    ], $attributes));
-}
-
 function leavePayload(array $overrides = []): array
 {
     return array_merge([

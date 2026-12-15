@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Company;
+use App\Notifications\ContactRequest;
 use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
 use App\Support\SupportSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -46,6 +48,50 @@ class PublicSiteController extends Controller
             ],
             'contact' => config('mail.from.address'),
         ]);
+    }
+
+    /** Contact (9.9): WhatsApp and phone when set, and a form that e-mails the platform. */
+    public function contact(): Response
+    {
+        return Inertia::render('Site/Contact');
+    }
+
+    public function sendContact(Request $request): RedirectResponse
+    {
+        // Robots fill every field: a filled hidden field ends here, as if it worked.
+        if (filled($request->input('website'))) {
+            return back()->with('success', 'Message envoyé : nous vous répondons très vite.');
+        }
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'company' => ['nullable', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:150'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'employees' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'message' => ['required', 'string', 'max:3000'],
+        ], [], [
+            'name' => 'nom', 'company' => 'entreprise', 'email' => 'e-mail', 'phone' => 'téléphone',
+            'employees' => 'nombre d’employés', 'message' => 'message',
+        ]);
+
+        try {
+            Notification::route('mail', self::contactEmail())->notify(new ContactRequest([
+                'company' => null, 'phone' => null, 'employees' => null, ...$data,
+            ]));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->withInput()->with('error', 'Le message n’a pas pu partir. Réessayez dans un moment ou écrivez-nous directement.');
+        }
+
+        return back()->with('success', 'Message envoyé : nous vous répondons très vite.');
+    }
+
+    /** Where contact-form messages go: SITE_CONTACT_EMAIL, else the platform's sender address. */
+    public static function contactEmail(): string
+    {
+        return config('site.contact_email') ?: config('mail.from.address');
     }
 
     /**

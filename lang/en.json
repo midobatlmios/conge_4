@@ -54,5 +54,7 @@
     "Votre espace est créé. Confirmez votre adresse e-mail pour commencer.": "Your space is ready. Confirm your e-mail address to get started.",
     "Votre formule reste inchangée.": "Your plan stays the same.",
     "Changement de formule enregistré : il prendra effet au prochain renouvellement.": "Plan change saved: it takes effect at the next renewal.",
-    "Démo en lecture seule : rien n’est enregistré. Créez votre espace pour utiliser l’application avec vos données.": "Read-only demo: nothing is saved. Create your space to use the app with your own data."
+    "Démo en lecture seule : rien n’est enregistré. Créez votre espace pour utiliser l’application avec vos données.": "Read-only demo: nothing is saved. Create your space to use the app with your own data.",
+    "Message envoyé : nous vous répondons très vite.": "Message sent: we will answer you very soon.",
+    "Le message n’a pas pu partir. Réessayez dans un moment ou écrivez-nous directement.": "The message could not be sent. Try again in a moment or write to us directly."
 }
