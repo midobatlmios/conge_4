@@ -118,3 +118,24 @@ test('the employee strip shows its three phone screenshots', function () {
         ->toContain("shot: 'clockIn'")
         ->toContain("shot: 'payslips'");
 });
+
+/* 9.7: « Pour votre secteur »: four sectors, each tab tied to a feature that exists and its real screen. */
+
+test('every sector tab shows a feature that exists', function () {
+    $home = file_get_contents(resource_path('js/pages/Site/Home.tsx'));
+
+    foreach (['Distribution', 'Clinique', 'Boulangerie', 'Conseil'] as $sector) {
+        expect($home)->toContain("sector: '{$sector}'");
+    }
+
+    preg_match_all("/route: '([a-z.\-]+)'/", $home, $routes);
+    expect($routes[1])->toHaveCount(4);
+    foreach ($routes[1] as $route) {
+        expect(Illuminate\Support\Facades\Route::has($route))->toBeTrue("Route {$route} is gone: update the sector tabs.");
+    }
+
+    foreach (['pointage.jpg', 'calendrier.jpg', 'employe-pointage.jpg', 'evaluations.jpg'] as $file) {
+        expect($home)->toContain("/images/site/{$file}")
+            ->and(public_path("images/site/{$file}"))->toBeFile();
+    }
+});

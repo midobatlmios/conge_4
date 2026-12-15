@@ -6,6 +6,7 @@ import {
     CalendarDays,
     Check,
     ChevronDown,
+    Croissant,
     Download,
     FileSpreadsheet,
     FileText,
@@ -19,12 +20,14 @@ import {
     ScrollText,
     ShieldCheck,
     Smartphone,
+    Stethoscope,
+    Truck,
     UserCog,
     UserRound,
     Users,
     Wallet,
 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
 
 interface Props {
     /** DH per active employee per month (config/billing.php). */
@@ -45,6 +48,7 @@ const SHOTS = {
     calendar: { src: '/images/site/calendrier.jpg', width: 1770, height: 1110 },
     attendance: { src: '/images/site/pointage.jpg', width: 1770, height: 1110 },
     indicators: { src: '/images/site/indicateurs.jpg', width: 1770, height: 1110 },
+    reviews: { src: '/images/site/evaluations.jpg', width: 1770, height: 1110 },
     recruitment: { src: '/images/site/recrutement.jpg', width: 1770, height: 1110 },
     phone: { src: '/images/site/mobile.jpg', width: 780, height: 1688 },
     // The demo employee (employe@atlas-demo.test) at 390 x 844 (x2), for « Côté employé » (9.4).
@@ -332,6 +336,163 @@ const TOOLS: { icon: LucideIcon; name: string; text: string }[] = [
     },
 ];
 
+/**
+ * « Pour votre secteur » (9.7): one real need per sector, met by a feature that
+ * exists (`route`, checked by PublicSiteTest), shown on its real screen.
+ */
+const SECTORS: {
+    id: string;
+    sector: string;
+    icon: LucideIcon;
+    need: string;
+    text: string;
+    points: string[];
+    route: string;
+    shot: 'attendance' | 'calendar' | 'clockIn' | 'reviews';
+    path: string;
+    alt: string;
+}[] = [
+    {
+        id: 'distribution',
+        sector: 'Distribution',
+        icon: Truck,
+        need: 'Savoir dès le matin qui manque au dépôt',
+        text: 'Chauffeurs, magasiniers et préparateurs pointent depuis leur téléphone. La page Pointage montre qui est arrivé, qui est en retard et qui n’a pas encore pointé, département par département.',
+        points: ['Plusieurs dépôts : chaque site a ses propres jours fériés.', 'Récapitulatif du mois exporté en Excel pour la paie.'],
+        route: 'admin.attendance.index',
+        shot: 'attendance',
+        path: '/admin/attendance',
+        alt: 'Pointage du jour : présents, retards et employés pas encore pointés',
+    },
+    {
+        id: 'clinique',
+        sector: 'Clinique',
+        icon: Stethoscope,
+        need: 'Ne jamais laisser un service sans personnel',
+        text: 'Avant d’accepter un congé, les RH voient sur le calendrier qui est déjà absent dans le service ces jours-là.',
+        points: [
+            'Calendrier filtré par service, demandes en attente comprises.',
+            'Arrêts maladie déclarés avec leur certificat, et le rappel du dossier CNSS à déposer.',
+        ],
+        route: 'calendar',
+        shot: 'calendar',
+        path: '/calendrier',
+        alt: 'Calendrier des absences du mois : congés acceptés et en attente, par employé',
+    },
+    {
+        id: 'boulangerie',
+        sector: 'Boulangerie',
+        icon: Croissant,
+        need: 'Des équipes qui commencent avant l’aube',
+        text: 'Vous réglez vos horaires une fois, même pour un début à 4 h. Chacun pointe sur son téléphone, sans badgeuse à installer.',
+        points: [
+            'Heures au-delà de l’horaire à +25 %, ou +50 % entre 21 h et 6 h.',
+            'Le dimanche et les jours fériés, toutes les heures à +50 % (+100 % la nuit), reprises dans la paie.',
+        ],
+        route: 'attendance.clock-in',
+        shot: 'clockIn',
+        path: '/pointage',
+        alt: 'Page « Mes pointages » sur téléphone : bouton « Pointer le départ » et heures du mois',
+    },
+    {
+        id: 'conseil',
+        sector: 'Conseil',
+        icon: Briefcase,
+        need: 'Faire progresser vos consultants, objectifs à l’appui',
+        text: 'Chaque année : auto-évaluation, avis du responsable, commentaire de l’employé, puis clôture par les RH, avec les objectifs de l’année suivante.',
+        points: [
+            'Objectifs pondérés, notés sur quatre niveaux.',
+            'Une recommandation d’augmentation ou de promotion devient une évolution de carrière en un clic.',
+        ],
+        route: 'admin.reviews.index',
+        shot: 'reviews',
+        path: '/admin/reviews',
+        alt: 'Campagne d’entretiens annuels : étapes et recommandations des responsables',
+    },
+];
+
+/** Sector tabs (9.7): a WAI-ARIA tablist, arrow keys move between sectors. */
+function SectorTabs({ address }: { address: (path: string) => string }) {
+    const t = useT();
+    const [active, setActive] = useState(0);
+    const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+    const sector = SECTORS[active];
+
+    const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+        const rtl = document.documentElement.dir === 'rtl';
+        const step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, Home: -active, End: SECTORS.length - 1 - active }[event.key];
+        if (step === undefined) {
+            return;
+        }
+        event.preventDefault();
+        const next = (active + step + SECTORS.length) % SECTORS.length;
+        setActive(next);
+        tabs.current[next]?.focus();
+    };
+
+    return (
+        <>
+            <div role="tablist" aria-label={t('Secteurs')} onKeyDown={onKeyDown} className="mt-10 flex flex-wrap gap-2">
+                {SECTORS.map(({ id, sector: name, icon: Icon }, i) => (
+                    <button
+                        key={id}
+                        ref={(el) => {
+                            tabs.current[i] = el;
+                        }}
+                        type="button"
+                        role="tab"
+                        id={`secteur-${id}`}
+                        aria-selected={i === active}
+                        aria-controls="secteur-panneau"
+                        tabIndex={i === active ? 0 : -1}
+                        onClick={() => setActive(i)}
+                        className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none ${
+                            i === active ? 'text-white' : 'bg-card hover:bg-muted'
+                        }`}
+                        style={i === active ? { backgroundColor: ACCENT, borderColor: ACCENT } : undefined}
+                    >
+                        <Icon className="size-4" aria-hidden />
+                        {t(name)}
+                    </button>
+                ))}
+            </div>
+            <div
+                role="tabpanel"
+                id="secteur-panneau"
+                aria-labelledby={`secteur-${sector.id}`}
+                tabIndex={0}
+                className="mt-10 grid items-center gap-10 rounded-2xl focus-visible:ring-2 focus-visible:outline-none lg:grid-cols-[0.85fr_1.15fr] lg:gap-16"
+            >
+                <div>
+                    <h3 className="text-2xl font-semibold tracking-tight text-balance">{t(sector.need)}</h3>
+                    <p className="text-muted-foreground mt-4 text-lg text-pretty">{t(sector.text)}</p>
+                    <ul className="mt-6 grid gap-3">
+                        {sector.points.map((point) => (
+                            <li key={point} className="flex items-start gap-3">
+                                <span
+                                    className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full"
+                                    style={{ backgroundColor: `${ACCENT}14`, color: ACCENT }}
+                                    aria-hidden
+                                >
+                                    <Check className="size-3.5" strokeWidth={3} />
+                                </span>
+                                <span>{t(point)}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+                <div className={sector.shot === 'clockIn' ? 'flex justify-center' : ''}>
+                    {sector.shot === 'clockIn' ? (
+                        <PhoneFrame shot={SHOTS.clockIn} alt={t(sector.alt)} className="!w-52 sm:!w-60" />
+                    ) : (
+                        <BrowserFrame shot={SHOTS[sector.shot]} address={address(sector.path)} alt={t(sector.alt)} />
+                    )}
+                </div>
+            </div>
+        </>
+    );
+}
+
 /** Côté employé (9.4): three things an employee does from the phone, each with its real screen. */
 const EMPLOYEE_SCREENS: { shot: 'leaveRequest' | 'clockIn' | 'payslips'; title: string; text: string; alt: string }[] = [
     {
@@ -572,6 +733,17 @@ export default function Home({ prices, domain, demoUrl }: Props) {
                     />
                 }
             />
+
+            {/* Pour votre secteur (9.7): one real need per sector, with the screen that meets it. */}
+            <section id="secteurs" className="bg-muted/40 scroll-mt-16 border-y">
+                <div className="mx-auto max-w-6xl px-5 py-20 md:px-8 md:py-28">
+                    <h2 className={sectionHead}>{t('Pour votre secteur')}</h2>
+                    <p className="text-muted-foreground mt-4 max-w-2xl text-lg">
+                        {t('Chaque métier a sa contrainte. Voici comment l’application y répond, sur ses vrais écrans.')}
+                    </p>
+                    <SectorTabs address={address} />
+                </div>
+            </section>
 
             {/* Named tools (9.2): each name is a working feature, nothing more. */}
             <section id="outils" className="scroll-mt-16 border-t">
