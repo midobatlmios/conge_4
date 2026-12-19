@@ -1,13 +1,22 @@
-import MonthlyBars from '@/components/indicators/MonthlyBars';
+import { type ChartPoint } from '@/components/indicators/charts';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
-import { intlLocale, t } from '@/lib/i18n';
+import { intlLocale, t, useLocale } from '@/lib/i18n';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { Download, FileText } from 'lucide-react';
-import { ReactNode } from 'react';
+import { lazy, ReactNode, Suspense } from 'react';
+
+// Recharts is only downloaded on this page, in its own chunk.
+const LineSeriesChart = lazy(() => import('@/components/indicators/charts').then((m) => ({ default: m.LineSeriesChart })));
+const BarSeriesChart = lazy(() => import('@/components/indicators/charts').then((m) => ({ default: m.BarSeriesChart })));
+
+/** Keeps the room of a chart while Recharts loads, so the page does not jump. */
+function ChartSlot({ height, children }: { height: number; children: ReactNode }) {
+    return <Suspense fallback={<div className="bg-muted/40 animate-pulse rounded-md" style={{ height }} />}>{children}</Suspense>;
+}
 
 type Month = {
     month: number;
@@ -90,6 +99,8 @@ const dh = (value: number) => `${number(value, 0)} DH`;
 /** Large amounts on the chart axis: "1,2 M", "850 k". */
 const compactDh = (value: number) =>
     value >= 1_000_000 ? `${number(value / 1_000_000)} M` : value >= 1_000 ? `${number(value / 1_000, 0)} k` : number(value, 0);
+/** Short month name in the page's language ("janv.", "Jan", "يناير"). */
+const monthLabel = (month: number) => new Date(2000, month - 1, 1).toLocaleDateString(intlLocale(), { month: 'short' });
 const frDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(intlLocale());
 const selectClass = 'border-input bg-background h-9 rounded-md border px-3 text-sm';
 
@@ -139,6 +150,41 @@ export default function Indicators({
     const exportUrl = `/admin/indicators/export?${query}`;
     const pdfUrl = `/admin/indicators/export-pdf?${query}`;
     const isCurrentYear = until.slice(0, 4) === String(new Date().getFullYear()) && year === new Date().getFullYear();
+    const rtl = useLocale() === 'ar';
+
+    // Chart points come from the same monthly rows as the table below, so both always match.
+    const headcountPoints: ChartPoint[] = months.map((m) => ({
+        label: monthLabel(m.month),
+        headcount: m.headcount,
+        details: [t(':p0 employé:p1', { p0: m.headcount, p1: m.headcount > 1 ? 's' : '' })],
+    }));
+    const movementPoints: ChartPoint[] = months.map((m) => ({
+        label: monthLabel(m.month),
+        hires: m.hires,
+        departures: m.departures,
+        details: [
+            t(':p0 embauche:p1, :p2 départ:p3', {
+                p0: m.hires,
+                p1: m.hires > 1 ? 's' : '',
+                p2: m.departures,
+                p3: m.departures > 1 ? 's' : '',
+            }),
+        ],
+    }));
+    const absenteeismPoints: ChartPoint[] = months.map((m) => ({
+        label: monthLabel(m.month),
+        absenteeism: m.absenteeism,
+        details: [
+            percent(m.absenteeism),
+            t(':p0 de maladie (:p1 arrêt:p2)', { p0: days(m.sick_days), p1: m.sick_stops, p2: m.sick_stops > 1 ? 's' : '' }),
+            t(':p0 sans solde', { p0: days(m.unpaid_days) }),
+        ],
+    }));
+    const payrollPoints: ChartPoint[] = months.map((m) => ({
+        label: monthLabel(m.month),
+        payroll: m.payroll,
+        details: [dh(m.payroll), salaryCount(m)],
+    }));
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -212,7 +258,7 @@ export default function Indicators({
                     <Stat
                         label={t('Effectif')}
                         value={summary.headcount_end}
-                        hint={`${summary.headcount_start} au 1er janvier · moyenne ${number(summary.average_headcount)}`}
+                        hint={t(':p0 au 1er janvier · moyenne :p1', { p0: summary.headcount_start, p1: number(summary.average_headcount) })}
                     />
                     <Stat
                         label={t('Taux de rotation')}
@@ -236,7 +282,7 @@ export default function Indicators({
                     />
                     <Stat
                         label={t('Ancienneté moyenne')}
-                        value={summary.average_seniority === null ? '—' : `${number(summary.average_seniority)} ans`}
+                        value={summary.average_seniority === null ? '—' : t(':p0 ans', { p0: number(summary.average_seniority) })}
                         hint={t(':p0 de congés planifiés pris', { p0: days(summary.planned_days) })}
                     />
                 </div>
@@ -245,26 +291,36 @@ export default function Indicators({
                     <Card>
                         <CardHeader>
                             <CardTitle>{t('Effectif en fin de mois')}</CardTitle>
-                            <CardDescription>{t('Employés en poste le dernier jour du mois ; embauches et départs au survol.')}</CardDescription>
+                            <CardDescription>
+                                {t('Employés en poste le dernier jour du mois, avec les embauches et les départs du mois.')}
+                            </CardDescription>
                         </CardHeader>
-                        <CardContent>
-                            <MonthlyBars
-                                title={t('Effectif en fin de mois')}
-                                format={(v) => number(v, 0)}
-                                bars={months.map((m) => ({
-                                    label: m.label,
-                                    value: m.headcount,
-                                    details: [
-                                        `${m.headcount} employé${m.headcount > 1 ? 's' : ''}`,
-                                        t(':p0 embauche:p1, :p2 départ:p3', {
-                                            p0: m.hires,
-                                            p1: m.hires > 1 ? 's' : '',
-                                            p2: m.departures,
-                                            p3: m.departures > 1 ? 's' : '',
-                                        }),
-                                    ],
-                                }))}
-                            />
+                        <CardContent className="space-y-4">
+                            <ChartSlot height={180}>
+                                <LineSeriesChart
+                                    data={headcountPoints}
+                                    dataKey="headcount"
+                                    title={t('Effectif en fin de mois')}
+                                    format={(v) => number(v, 0)}
+                                    rtl={rtl}
+                                    height={180}
+                                    syncId="headcount"
+                                />
+                            </ChartSlot>
+                            <ChartSlot height={150}>
+                                <BarSeriesChart
+                                    data={movementPoints}
+                                    series={[
+                                        { key: 'hires', name: t('Embauches'), slot: 1 },
+                                        { key: 'departures', name: t('Départs'), slot: 2 },
+                                    ]}
+                                    title={t('Embauches et départs par mois')}
+                                    format={(v) => number(v, 0)}
+                                    rtl={rtl}
+                                    height={120}
+                                    syncId="headcount"
+                                />
+                            </ChartSlot>
                         </CardContent>
                     </Card>
                     <Card>
@@ -273,23 +329,16 @@ export default function Indicators({
                             <CardDescription>{t('Jours de maladie et sans solde ÷ jours ouvrés théoriques.')}</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <MonthlyBars
-                                title={t("Taux d'absentéisme par mois")}
-                                format={(v) => `${number(v)} %`}
-                                bars={months.map((m) => ({
-                                    label: m.label,
-                                    value: m.absenteeism,
-                                    details: [
-                                        percent(m.absenteeism),
-                                        t(':p0 de maladie (:p1 arrêt:p2)', {
-                                            p0: days(m.sick_days),
-                                            p1: m.sick_stops,
-                                            p2: m.sick_stops > 1 ? 's' : '',
-                                        }),
-                                        t(':p0 sans solde', { p0: days(m.unpaid_days) }),
-                                    ],
-                                }))}
-                            />
+                            <ChartSlot height={330}>
+                                <LineSeriesChart
+                                    data={absenteeismPoints}
+                                    dataKey="absenteeism"
+                                    title={t("Taux d'absentéisme par mois")}
+                                    format={(v) => `${number(v)} %`}
+                                    rtl={rtl}
+                                    height={330}
+                                />
+                            </ChartSlot>
                         </CardContent>
                     </Card>
                 </div>
@@ -327,15 +376,16 @@ export default function Indicators({
                                 {t('en poste sans salaire renseigné sur leur contrat : la masse salariale est sous-estimée.')}
                             </p>
                         )}
-                        <MonthlyBars
-                            title={t('Masse salariale brute par mois')}
-                            format={compactDh}
-                            bars={months.map((m) => ({
-                                label: m.label,
-                                value: m.payroll,
-                                details: [dh(m.payroll), salaryCount(m)],
-                            }))}
-                        />
+                        <ChartSlot height={220}>
+                            <BarSeriesChart
+                                data={payrollPoints}
+                                series={[{ key: 'payroll', name: t('Masse salariale'), slot: 1 }]}
+                                title={t('Masse salariale brute par mois')}
+                                format={compactDh}
+                                rtl={rtl}
+                                height={220}
+                            />
+                        </ChartSlot>
                     </CardContent>
                 </Card>
 
@@ -452,7 +502,7 @@ export default function Indicators({
                             <TableBody>
                                 {months.map((m) => (
                                     <TableRow key={m.month}>
-                                        <TableCell>{m.label}</TableCell>
+                                        <TableCell>{monthLabel(m.month)}</TableCell>
                                         <TableCell className="text-end tabular-nums">{m.headcount}</TableCell>
                                         <TableCell className="text-end tabular-nums">{m.hires}</TableCell>
                                         <TableCell className="text-end tabular-nums">{m.departures}</TableCell>

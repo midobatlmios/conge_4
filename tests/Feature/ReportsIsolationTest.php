@@ -96,3 +96,17 @@ test('each company\'s local holidays count for its own people, company after com
     expect($current->run($this->a->company, fn () => $days($this->a->employee)))->toBe(5)
         ->and($current->run($this->b->company, fn () => $days($this->b->employee)))->toBe(4);
 });
+
+test('the monthly series behind the HR indicator charts count only the company\'s own people', function () {
+    app(CurrentCompany::class)->run($this->a->company, fn () => User::factory()->forCompany($this->a->company)->count(4)->create(['hire_date' => '2026-03-10']));
+    $months = fn (User $hr) => collect($this->actingAs($hr)->get('/admin/indicators?year=2026')->assertOk()->inertiaPage()['props']['months']);
+
+    $a = $months($this->a->hr);
+    $b = $months($this->b->hr);
+
+    expect($a[2]['hires'])->toBe(4)                 // March: A's four hires
+        ->and($a[5]['headcount'])->toBe(7)          // June: A's 3 accounts + 4
+        ->and($b[2]['hires'])->toBe(0)
+        ->and($b[5]['headcount'])->toBe(3)
+        ->and($b->sum('hires'))->toBe($a->sum('hires') - 4);
+});
