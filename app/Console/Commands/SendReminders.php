@@ -43,6 +43,7 @@ class SendReminders extends Command
             ['Responsables (demandes à valider)', $done['managers']],
             ['Résumé RH', $done['hr']],
             ['Notice de protection des données', $done['notice']],
+            ['Prévision des soldes (octobre)', $done['forecast']],
         ]);
 
         return self::SUCCESS;

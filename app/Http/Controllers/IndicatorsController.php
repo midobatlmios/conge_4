@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CompanySetting;
 use App\Models\Department;
 use App\Models\User;
+use App\Services\Analytics\BalanceForecast;
 use App\Services\HrIndicators;
 use App\Services\HrIndicatorsReport;
 use Illuminate\Http\Request;
@@ -21,9 +22,10 @@ class IndicatorsController extends Controller
 {
     public function __construct(private readonly HrIndicators $indicators) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request, BalanceForecast $forecast): Response
     {
         [$year, $department] = $this->filters($request);
+        $siteId = $request->integer('site') ?: null;
 
         return Inertia::render('Admin/Indicators', [
             ...$this->indicators->compute($year, $department?->id, $request->integer('site') ?: null),
@@ -32,6 +34,14 @@ class IndicatorsController extends Controller
             'departmentOptions' => Department::orderBy('name')->get(['id', 'name']),
             'siteId' => $request->integer('site') ?: null,
             'siteOptions' => \App\Models\Site::orderBy('name')->get(['id', 'name']),
+            // Year-end forecast (10.4): only for the current year, with the same filters.
+            'forecast' => $year === now()->year ? $forecast->concerned(
+                User::active()->with(['department:id,name', 'contracts'])
+                    ->when($department, fn ($query) => $query->where('department_id', $department->id))
+                    ->when($siteId, fn ($query) => $query->where('site_id', $siteId))
+                    ->orderBy('name')->get(),
+            ) : null,
+            'forecastMinDays' => BalanceForecast::CONCERNED_DAYS,
         ]);
     }
 

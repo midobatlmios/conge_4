@@ -5,9 +5,11 @@ namespace App\Services;
 use App\Enums\Role;
 use App\Models\Demande;
 use App\Models\User;
+use App\Notifications\BalanceForecastReminder;
 use App\Notifications\HrDailySummary;
 use App\Notifications\ManagerPendingReminder;
 use App\Notifications\PrivacyNoticeReminder;
+use App\Services\Analytics\BalanceForecast;
 use App\Support\CurrentCompany;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Carbon;
@@ -26,15 +28,16 @@ class Reminders
         private readonly HrTodo $todo,
         private readonly LeaveCalculator $calculator,
         private readonly DataRetention $retention,
+        private readonly BalanceForecast $forecast,
     ) {}
 
     /**
      * @param  bool  $send  false: only report what would be sent
-     * @return array{managers: int, hr: int, notice: int, skipped: ?string}
+     * @return array{managers: int, hr: int, notice: int, forecast: int, skipped: ?string}
      */
     public function run(bool $send = true): array
     {
-        $done = ['managers' => 0, 'hr' => 0, 'notice' => 0, 'skipped' => null];
+        $done = ['managers' => 0, 'hr' => 0, 'notice' => 0, 'forecast' => 0, 'skipped' => null];
 
         if (! $this->calculator->isWorkingDay(today())) {
             return [...$done, 'skipped' => 'Jour non ouvré : aucun rappel.'];
@@ -65,6 +68,11 @@ class Reminders
             if ($mine !== [] && $this->due($hr, 'hr_summary', 1)) {
                 $done['hr'] += $this->deliver($send, $hr, 'hr_summary', new HrDailySummary($mine));
             }
+        }
+
+        // October (10.4): once a year, each manager hears which team members will have days left at year end.
+        if (today()->month === 10) {
+            $done['forecast'] = $this->balanceForecasts($send);
         }
 
         // Employees who have not accepted the notice after a few days, once a week.
@@ -124,6 +132,24 @@ class Reminders
             'title' => 'Données à supprimer (durées de conservation)',
             'items' => ["{$count} élément(s) à traiter dans « Protection des données »"],
         ]];
+    }
+
+    /** @return int managers reminded (or who would be) */
+    private function balanceForecasts(bool $send): int
+    {
+        $sent = 0;
+        $rows = collect($this->forecast->concerned())->groupBy('manager_id');
+        $managers = User::active()->whereKey($rows->keys()->filter()->all())->get();
+
+        foreach ($managers as $manager) {
+            $alreadySent = DB::table('reminder_logs')->where('user_id', $manager->id)->where('type', 'balance_forecast')
+                ->whereYear('sent_on', today()->year)->exists();
+            if (! $alreadySent) {
+                $sent += $this->deliver($send, $manager, 'balance_forecast', new BalanceForecastReminder($rows[$manager->id]->values()->all(), today()->year));
+            }
+        }
+
+        return $sent;
     }
 
     /** Not sent today, and the last one is at least $everyWorkingDays working days old. */

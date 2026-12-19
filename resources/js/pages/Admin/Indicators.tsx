@@ -64,6 +64,21 @@ type DepartmentRow = {
     absenteeism: number | null;
     payroll: number;
 };
+type ForecastRow = {
+    id: number;
+    name: string;
+    department: string | null;
+    earned: number;
+    carried: number;
+    taken: number;
+    planned: number;
+    pace: number;
+    forecast_used: number;
+    left: number;
+    lost: number;
+    horizon: string;
+    contract_ends: boolean;
+};
 type BalanceRow = { id: number; name: string; department: string | null; remaining: number; carry_left: number };
 
 interface IndicatorsProps {
@@ -85,6 +100,9 @@ interface IndicatorsProps {
     departmentOptions: { id: number; name: string }[];
     siteId: number | null;
     siteOptions: { id: number; name: string }[];
+    /** Year-end forecast (current year only): employees with days left or lost at their pace. */
+    forecast: ForecastRow[] | null;
+    forecastMinDays: number;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -123,6 +141,80 @@ function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: 
     );
 }
 
+/** Who will still have days at year end (or contract end) at their current pace (10.4). */
+function ForecastCard({ rows, minDays }: { rows: ForecastRow[]; minDays: number }) {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>{t('Prévision au 31 décembre')}</CardTitle>
+                <CardDescription>
+                    {t(
+                        'Au rythme de congés pris depuis le début de l’année (ou les congés déjà acceptés, s’ils sont plus nombreux) : jours qui resteront et seront reportés sur l’année suivante, ou restants à la fin d’un contrat. Employés avec au moins :p0 jours restants ou des jours reportés perdus. En octobre, chaque responsable reçoit cette liste pour son équipe.',
+                        { p0: minDays },
+                    )}
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="overflow-x-auto">
+                {rows.length === 0 ? (
+                    <p className="text-muted-foreground text-sm">{t('Personne ne devrait avoir de jours en trop à la fin de l’année.')}</p>
+                ) : (
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>{t('Employé')}</TableHead>
+                                <TableHead>{t('Département')}</TableHead>
+                                <TableHead className="text-end">{t('Acquis')}</TableHead>
+                                <TableHead className="text-end">{t('Pris')}</TableHead>
+                                <TableHead className="text-end">{t('Rythme')}</TableHead>
+                                <TableHead className="text-end">{t('Restants prévus')}</TableHead>
+                                <TableHead className="text-end">{t('Perdus')}</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {rows.map((row) => (
+                                <TableRow key={row.id}>
+                                    <TableCell>
+                                        <Link href={`/admin/users/${row.id}`} className="hover:underline">
+                                            {row.name}
+                                        </Link>
+                                    </TableCell>
+                                    <TableCell className="text-muted-foreground">{row.department ?? '—'}</TableCell>
+                                    <TableCell className="text-end tabular-nums">
+                                        {days(row.earned)}
+                                        {row.carried > 0 && (
+                                            <span className="text-muted-foreground block text-xs">
+                                                {t('+ :p0 reportés', { p0: days(row.carried) })}
+                                            </span>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-end tabular-nums">
+                                        {days(row.taken)}
+                                        {row.planned > 0 && (
+                                            <span className="text-muted-foreground block text-xs">
+                                                {t('+ :p0 prévus', { p0: days(row.planned) })}
+                                            </span>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-end tabular-nums">{t(':p0 / mois', { p0: days(row.pace) })}</TableCell>
+                                    <TableCell className="text-end font-semibold tabular-nums">
+                                        {days(row.left)}
+                                        <span className="text-muted-foreground block text-xs font-normal">
+                                            {row.contract_ends
+                                                ? t('fin de contrat le :p0', { p0: frDate(row.horizon) })
+                                                : t('reportés sur l’année suivante')}
+                                        </span>
+                                    </TableCell>
+                                    <TableCell className="text-end tabular-nums">{row.lost > 0 ? days(row.lost) : '—'}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                )}
+            </CardContent>
+        </Card>
+    );
+}
+
 /** Headcount, turnover, absenteeism and unused leave for a year, with the Excel year-end report. */
 export default function Indicators({
     year,
@@ -136,6 +228,8 @@ export default function Indicators({
     departmentOptions,
     siteId,
     siteOptions,
+    forecast,
+    forecastMinDays,
 }: IndicatorsProps) {
     const filter = (params: { year?: number; department?: number | null; site?: number | null }) => {
         const site = params.site === undefined ? siteId : params.site;
@@ -477,6 +571,8 @@ export default function Indicators({
                         </CardContent>
                     </Card>
                 </div>
+
+                {forecast && <ForecastCard rows={forecast} minDays={forecastMinDays} />}
 
                 {/* Table view of both charts. */}
                 <Card>
