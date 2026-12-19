@@ -200,5 +200,35 @@
     </table>
 
     <div class="footer">{{ $name }} · Bilan RH {{ $d['year'] }} · {{ $scope }} · Document interne et confidentiel, édité le {{ now()->format('d/m/Y à H:i') }}</div>
+    @foreach ($sections ?? [] as $section)
+        @php
+            // Number columns are right-aligned, heading and empty cells included.
+            $numeric = array_map(fn ($i) => collect($section['rows'])->contains(fn ($row) => is_int($row[$i] ?? null) || is_float($row[$i] ?? null)), array_keys($section['headings']));
+        @endphp
+        <div class="page-break"></div>
+        <h2>{{ $section['title'] }}</h2>
+        <p class="note" style="margin: 0 0 6px;">{{ $section['note'] }}</p>
+        <table class="data">
+            <thead>
+                <tr>
+                    @foreach ($section['headings'] as $i => $heading)
+                        <th @class(['r' => $numeric[$i]])>{{ $heading }}</th>
+                    @endforeach
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($section['rows'] as $row)
+                    <tr @class(['total' => $section['total'] && $loop->last])>
+                        @foreach ($row as $i => $value)
+                            <td @class(['r' => $numeric[$i]])>{{ $value === null ? '—' : (is_int($value) || is_float($value) ? $num($value, floor($value) == $value ? 0 : 1) : $value) }}</td>
+                        @endforeach
+                    </tr>
+                @endforeach
+                @if ($section['rows'] === [])
+                    <tr><td colspan="{{ count($section['headings']) }}">Aucune donnée.</td></tr>
+                @endif
+            </tbody>
+        </table>
+    @endforeach
 </body>
 </html>

@@ -110,3 +110,20 @@ test('the monthly series behind the HR indicator charts count only the company\'
         ->and($b[5]['headcount'])->toBe(3)
         ->and($b->sum('hires'))->toBe($a->sum('hires') - 4);
 });
+
+test('the §10 sheets of company B\'s year-end report show none of company A\'s offers or people', function () {
+    app(CurrentCompany::class)->run($this->a->company, function () {
+        $offer = App\Models\JobOffer::create(['title' => 'Offre Atlas', 'contract_type' => 'cdi', 'description' => 'x', 'status' => 'published', 'published_at' => now()]);
+        $offer->candidates()->create(['name' => 'Candidat Atlas', 'email' => 'atlas@example.test', 'stage' => 'interview']);
+        User::factory()->create(['name' => 'Karim Atlas', 'hire_date' => now()->startOfYear()->addMonths(5)]);
+    });
+    $sheets = function (User $hr) {
+        $book = PhpOffice\PhpSpreadsheet\IOFactory::load($this->actingAs($hr)->get('/admin/indicators/export')->assertOk()->getFile()->getPathname());
+
+        return collect(['Recrutement', 'Prévision des soldes'])
+            ->map(fn (string $name) => json_encode($book->getSheetByName($name)->toArray(), JSON_UNESCAPED_UNICODE))->implode(' ');
+    };
+
+    expect($sheets($this->a->hr))->toContain('Offre Atlas')->toContain('Karim Atlas');
+    expect($sheets($this->b->hr))->not->toContain('Offre Atlas')->not->toContain('Karim Atlas');
+});

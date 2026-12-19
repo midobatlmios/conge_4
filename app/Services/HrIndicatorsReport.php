@@ -11,15 +11,17 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /**
  * The year-end HR report (bilan social simplifié) as an Excel workbook: a
- * summary sheet, then one sheet per indicator, from HrIndicators::compute().
+ * summary sheet, then one sheet per indicator, from HrIndicators::compute(),
+ * then the §10 sections (YearEndTables, 10.7).
  */
 class HrIndicatorsReport
 {
     /**
      * @param  array<string, mixed>  $data  HrIndicators::compute()
+     * @param  list<array<string, mixed>>  $sections  YearEndTables::tables()
      * @return string Path of a temporary .xlsx file
      */
-    public function toXlsx(array $data, ?string $departmentName, string $companyName): string
+    public function toXlsx(array $data, ?string $departmentName, string $companyName, array $sections = []): string
     {
         $spreadsheet = new Spreadsheet;
         $scope = $departmentName ? "Département {$departmentName}" : 'Tous les départements';
@@ -70,6 +72,16 @@ class HrIndicatorsReport
             $row['name'], $row['department'] ?? '', $row['remaining'], $row['carry_left'],
         ], $b['all']));
 
+        foreach ($sections as $section) {
+            $sheet = $spreadsheet->createSheet()->setTitle($section['sheet']);
+            $this->title($sheet, $section['title'], $section['note']);
+            $this->table($sheet, 4, $section['headings'], $section['rows']);
+            if ($section['total']) {
+                $last = 4 + count($section['rows']);
+                $sheet->getStyle("A{$last}:".chr(ord('A') + count($section['headings']) - 1).$last)->getFont()->setBold(true);
+            }
+        }
+
         $spreadsheet->setActiveSheetIndex(0);
         $path = tempnam(sys_get_temp_dir(), 'bilan');
         (new Xlsx($spreadsheet))->save($path);
@@ -81,8 +93,9 @@ class HrIndicatorsReport
      * The same report as a printable PDF (landscape A4), with the company letterhead.
      *
      * @param  array<string, mixed>  $data  HrIndicators::compute()
+     * @param  list<array<string, mixed>>  $sections  YearEndTables::tables()
      */
-    public function toPdf(array $data, ?string $departmentName): \Barryvdh\DomPDF\PDF
+    public function toPdf(array $data, ?string $departmentName, array $sections = []): \Barryvdh\DomPDF\PDF
     {
         $company = CompanySetting::current();
 
@@ -91,6 +104,7 @@ class HrIndicatorsReport
             'department' => $departmentName,
             'company' => $company,
             'logo' => $company->logoDataUri(),
+            'sections' => $sections,
         ])
             ->setPaper('a4', 'landscape')
             // Embed only the characters used, as for attestations.

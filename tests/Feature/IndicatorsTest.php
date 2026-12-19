@@ -109,7 +109,7 @@ test('Admin, RH and Paie see the page and download the Excel report; employees d
     expect($response->headers->get('content-disposition'))->toContain('bilan-rh-2025.xlsx');
 
     $workbook = IOFactory::load($response->getFile()->getPathname());
-    expect($workbook->getSheetNames())->toBe(['Synthèse', 'Mensuel', 'Départements', 'Soldes de congés']);
+    expect($workbook->getSheetNames())->toBe(['Synthèse', 'Mensuel', 'Départements', 'Soldes de congés', 'Masse salariale N-1']);
 
     $this->actingAs(staffMember())->get('/admin/indicators')->assertForbidden();
 });

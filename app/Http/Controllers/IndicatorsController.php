@@ -6,6 +6,8 @@ use App\Models\CompanySetting;
 use App\Models\Department;
 use App\Models\User;
 use App\Services\Analytics\BalanceForecast;
+use App\Services\Analytics\YearEndExtras;
+use App\Services\Analytics\YearEndTables;
 use App\Services\HrIndicators;
 use App\Services\HrIndicatorsReport;
 use Illuminate\Http\Request;
@@ -22,7 +24,7 @@ class IndicatorsController extends Controller
 {
     public function __construct(private readonly HrIndicators $indicators) {}
 
-    public function index(Request $request, BalanceForecast $forecast): Response
+    public function index(Request $request, YearEndExtras $extras): Response
     {
         [$year, $department] = $this->filters($request);
         $siteId = $request->integer('site') ?: null;
@@ -35,34 +37,34 @@ class IndicatorsController extends Controller
             'siteId' => $request->integer('site') ?: null,
             'siteOptions' => \App\Models\Site::orderBy('name')->get(['id', 'name']),
             // Year-end forecast (10.4): only for the current year, with the same filters.
-            'forecast' => $year === now()->year ? $forecast->concerned(
-                User::active()->with(['department:id,name', 'contracts'])
-                    ->when($department, fn ($query) => $query->where('department_id', $department->id))
-                    ->when($siteId, fn ($query) => $query->where('site_id', $siteId))
-                    ->orderBy('name')->get(),
-            ) : null,
+            'forecast' => $year === now()->year ? $extras->balanceForecast($department?->id, $siteId) : null,
             'forecastMinDays' => BalanceForecast::CONCERNED_DAYS,
         ]);
     }
 
-    public function export(Request $request, HrIndicatorsReport $report): BinaryFileResponse
+    public function export(Request $request, HrIndicatorsReport $report, YearEndExtras $extras, YearEndTables $tables): BinaryFileResponse
     {
         [$year, $department] = $this->filters($request);
-        $data = $this->indicators->compute($year, $department?->id, $request->integer('site') ?: null);
+        $siteId = $request->integer('site') ?: null;
+        $data = $this->indicators->compute($year, $department?->id, $siteId);
+        // The §10 figures (10.7), from the same services as their pages.
+        $sections = $tables->tables($extras->compute($year, $department?->id, $siteId, $request->user()));
 
         return response()
             ->download(
-                $report->toXlsx($data, $department?->name, CompanySetting::current()->name ?? config('app.name')),
+                $report->toXlsx($data, $department?->name, CompanySetting::current()->name ?? config('app.name'), $sections),
                 HrIndicatorsReport::fileName($year, $department?->name),
             )
             ->deleteFileAfterSend();
     }
 
-    public function exportPdf(Request $request, HrIndicatorsReport $report): HttpResponse
+    public function exportPdf(Request $request, HrIndicatorsReport $report, YearEndExtras $extras, YearEndTables $tables): HttpResponse
     {
         [$year, $department] = $this->filters($request);
+        $siteId = $request->integer('site') ?: null;
+        $sections = $tables->tables($extras->compute($year, $department?->id, $siteId, $request->user()));
 
-        return $report->toPdf($this->indicators->compute($year, $department?->id, $request->integer('site') ?: null), $department?->name)
+        return $report->toPdf($this->indicators->compute($year, $department?->id, $siteId), $department?->name, $sections)
             ->download(HrIndicatorsReport::fileName($year, $department?->name, 'pdf'));
     }
 
