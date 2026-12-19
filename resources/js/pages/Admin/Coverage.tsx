@@ -12,8 +12,23 @@ import { FormEvent } from 'react';
 type Cell = { total: number; accepted: number; pending: number; share: number | null };
 type Group = { name: string; other: boolean; size: number; cells: Cell[]; peak: number | null; days_over: number };
 
+type ForecastValue = {
+    years: number;
+    expected: number | null;
+    low: number | null;
+    high: number | null;
+    actual: number | null;
+    booked: number | null;
+};
+type ForecastMonth = { people: number; sick: ForecastValue; planned: ForecastValue };
+type Forecast = {
+    months: { month: string; past: boolean; current: boolean }[];
+    min_years: number;
+    groups: { name: string; total: boolean; months: ForecastMonth[] }[];
+};
 interface CoverageProps {
     coverage: { from: string; to: string; threshold: number; days: string[]; groups: Group[] };
+    forecast: Forecast;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -84,8 +99,108 @@ function ThresholdForm({ threshold }: { threshold: number }) {
     );
 }
 
+/** Where what happened falls against the forecast range: said in words, not only by colour. */
+function verdict(value: ForecastValue): { label: string; className: string } | null {
+    if (value.actual === null || value.low === null || value.high === null) return null;
+    if (value.actual > value.high) return { label: t('▲ au-dessus'), className: 'text-orange-700 dark:text-orange-400' };
+    if (value.actual < value.low) return { label: t('▼ en dessous'), className: 'text-muted-foreground' };
+    return { label: t('✓ dans la fourchette'), className: 'text-muted-foreground' };
+}
+
+function ForecastTable({ forecast, kind, title }: { forecast: Forecast; kind: 'sick' | 'planned'; title: string }) {
+    const monthLabel = (month: string) => parse(`${month}-01`).toLocaleDateString(intlLocale(), { month: 'short', year: 'numeric' });
+
+    return (
+        <div className="overflow-x-auto">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>{title}</TableHead>
+                        {forecast.months.map((m) => (
+                            <TableHead key={m.month} className={`text-end ${m.current ? 'border-s' : ''}`}>
+                                <span className="capitalize">{monthLabel(m.month)}</span>
+                                <span className="text-muted-foreground block text-[11px] font-normal">
+                                    {m.past ? t('terminé') : m.current ? t('en cours') : t('à venir')}
+                                </span>
+                            </TableHead>
+                        ))}
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {forecast.groups.map((group) => (
+                        <TableRow key={group.name} className={group.total ? 'bg-muted/40 font-medium' : ''}>
+                            <TableCell className="font-medium">{t(group.name)}</TableCell>
+                            {group.months.map((cell, i) => {
+                                const value = cell[kind];
+                                const result = verdict(value);
+                                return (
+                                    <TableCell
+                                        key={forecast.months[i].month}
+                                        className={`text-end align-top tabular-nums ${forecast.months[i].current ? 'border-s' : ''}`}
+                                    >
+                                        {value.expected === null ? (
+                                            <span className="text-muted-foreground text-xs whitespace-normal">{t('pas assez d’historique')}</span>
+                                        ) : (
+                                            <>
+                                                <span className="font-semibold">{t(':p0 j', { p0: number(value.expected) })}</span>
+                                                <span className="text-muted-foreground block text-xs">
+                                                    {t(':p0 à :p1', { p0: number(value.low ?? 0), p1: number(value.high ?? 0) })}
+                                                </span>
+                                            </>
+                                        )}
+                                        {value.actual !== null && (
+                                            <span className="block text-xs">
+                                                {t('réel : :p0 j', { p0: number(value.actual) })}
+                                                {result && <span className={`block ${result.className}`}>{result.label}</span>}
+                                            </span>
+                                        )}
+                                        {value.booked !== null && value.booked > 0 && (
+                                            <span className="text-muted-foreground block text-xs">
+                                                {t('déjà accepté : :p0 j', { p0: number(value.booked) })}
+                                            </span>
+                                        )}
+                                    </TableCell>
+                                );
+                            })}
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+        </div>
+    );
+}
+
+/** Seasonal forecast of sick and planned leave per department, and how the last months' forecasts did (10.5). */
+function ForecastSection({ forecast }: { forecast: Forecast }) {
+    const checked = forecast.groups.flatMap((group) => group.months.flatMap((cell) => [cell.sick, cell.planned])).filter((v) => verdict(v) !== null);
+    const inRange = checked.filter((v) => v.actual !== null && v.low !== null && v.high !== null && v.actual >= v.low && v.actual <= v.high).length;
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>{t('Prévision des absences')}</CardTitle>
+                <CardDescription>
+                    {t(
+                        'Jours ouvrés d’arrêt maladie et de congés planifiés (annuel, récupération, événements familiaux) attendus, d’après les mêmes mois des années passées (jusqu’à 5 ans) ramenés à l’effectif du mois : moyenne, et fourchette de l’année la plus calme à la plus chargée. Moins de :p0 ans d’historique : pas de prévision. Les mois terminés montrent la prévision faite avec les années d’avant, à côté du réel.',
+                        { p0: forecast.min_years },
+                    )}
+                </CardDescription>
+                {checked.length > 0 && (
+                    <p className="text-sm">
+                        {t('Sur les 3 derniers mois, :p0 prévisions sur :p1 étaient dans la fourchette.', { p0: inRange, p1: checked.length })}
+                    </p>
+                )}
+            </CardHeader>
+            <CardContent className="space-y-6">
+                <ForecastTable forecast={forecast} kind="sick" title={t('Arrêts maladie')} />
+                <ForecastTable forecast={forecast} kind="planned" title={t('Congés planifiés')} />
+            </CardContent>
+        </Card>
+    );
+}
+
 /** Share of each department away per working day over the next 3 months, and the company's threshold. */
-export default function Coverage({ coverage }: CoverageProps) {
+export default function Coverage({ coverage, forecast }: CoverageProps) {
     const { threshold, groups, days } = coverage;
 
     // One table per month: indexes of its days in `days`.
@@ -237,6 +352,8 @@ export default function Coverage({ coverage }: CoverageProps) {
                         </Table>
                     </CardContent>
                 </Card>
+
+                <ForecastSection forecast={forecast} />
             </div>
         </AppLayout>
     );

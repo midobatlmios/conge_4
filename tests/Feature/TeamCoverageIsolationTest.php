@@ -45,3 +45,16 @@ test('the threshold belongs to one company', function () {
     expect($threshold($this->a->company))->toBe(50)
         ->and($threshold($this->b->company))->toBe(30);
 });
+
+test('company B\'s absence forecast counts none of company A\'s people or leave', function () {
+    $june = fn ($hr) => collect($this->actingAs($hr)->get('/admin/couverture')->assertOk()->inertiaPage()['props']['forecast']['groups'])
+        ->firstWhere('total', true)['months'][3];
+
+    $a = $june($this->a->hr);
+    $b = $june($this->b->hr);
+
+    expect($a['planned']['booked'])->toEqual(2)        // A's two accepted days in June
+        ->and($a['people'])->toBe(8)                    // A's 3 accounts + 5
+        ->and($b['planned']['booked'])->toEqual(0)
+        ->and($b['people'])->toBe(3);
+});

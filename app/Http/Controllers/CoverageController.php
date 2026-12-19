@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Analytics\AbsenceForecast;
 use App\Services\Analytics\TeamCoverage;
 use App\Support\CurrentCompany;
 use App\Support\LeaveRules;
@@ -17,9 +18,13 @@ use Inertia\Response;
  */
 class CoverageController extends Controller
 {
-    public function index(TeamCoverage $coverage): Response
+    public function index(TeamCoverage $coverage, AbsenceForecast $forecast): Response
     {
-        return Inertia::render('Admin/Coverage', ['coverage' => $coverage->heatmap()]);
+        return Inertia::render('Admin/Coverage', [
+            'coverage' => $coverage->heatmap(),
+            // Seasonal forecast of sick and planned leave per department (10.5).
+            'forecast' => $forecast->compute(),
+        ]);
     }
 
     public function updateThreshold(Request $request, CurrentCompany $current, LeaveRules $rules): RedirectResponse

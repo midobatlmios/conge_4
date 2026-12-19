@@ -74,7 +74,8 @@ class DemoSeeder extends Seeder
             $this->profile($person);
             $this->contracts($person);
             $this->folder($person);
-            $this->leaveHistory($person);
+            // Three years, so the absence forecast (10.5) has the same months of past years to go on.
+            $this->leaveHistory($person, 36);
         }
 
         $this->showcaseCases();

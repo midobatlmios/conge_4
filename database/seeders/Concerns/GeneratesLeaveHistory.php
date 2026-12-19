@@ -27,14 +27,14 @@ trait GeneratesLeaveHistory
     private User $hr;
 
     /**
-     * About a year of leave per person, never overlapping and within the
-     * rules: annual leave only once earned, exceptional leave with its
-     * certificate, past leave decided, upcoming leave still waiting.
+     * $months of leave per person (a year by default), never overlapping and
+     * within the rules: annual leave only once earned, exceptional leave with
+     * its certificate, past leave decided, upcoming leave still waiting.
      */
-    private function leaveHistory(User $person): void
+    private function leaveHistory(User $person, int $months = 12): void
     {
         $hire = Carbon::parse($person->hire_date);
-        $cursor = now()->subMonths(12)->max($hire->copy()->addWeeks(2))->startOfDay();
+        $cursor = now()->subMonths($months)->max($hire->copy()->addWeeks(2))->startOfDay();
         $end = $person->isActive() ? now()->addWeeks(6) : Carbon::parse($person->deactivated_at)->subDay();
         $annualByYear = [];
 
