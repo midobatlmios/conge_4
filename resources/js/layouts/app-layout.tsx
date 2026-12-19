@@ -17,6 +17,7 @@ import {
     Building2,
     CalendarDays,
     CalendarRange,
+    CalendarX,
     ChartColumn,
     ChevronDown,
     ChevronRight,
@@ -321,6 +322,13 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                             <ChartColumn className="h-4 w-4" /> {t('Indicateurs RH')}
                                         </NavLink>
                                     </li>
+                                    {can.manage_hr && (
+                                        <li>
+                                            <NavLink href="/admin/absences-repetees" onNavigate={() => setSidebarOpen(false)}>
+                                                <CalendarX className="h-4 w-4" /> {t('Absences répétées')}
+                                            </NavLink>
+                                        </li>
+                                    )}
                                     <li>
                                         <NavLink href="/admin/reviews" onNavigate={() => setSidebarOpen(false)}>
                                             <MessagesSquare className="h-4 w-4" /> {t('Campagnes d’entretiens')}

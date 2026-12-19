@@ -37,6 +37,9 @@ class PersonalDataAccess extends Model
         'payslip_pdf' => 'Téléchargement d\'un bulletin de paie',
         'attestation_pdf' => 'Téléchargement d\'une attestation',
         'export' => 'Export des données',
+        // Absence patterns (10.2): the list of scores, then one employee's stops.
+        'absence_patterns' => 'Consultation des absences répétées',
+        'absence_pattern_detail' => 'Consultation des arrêts d\'un employé (absences répétées)',
         'retention' => 'Application de la durée de conservation',
         // Leaving the platform (8.36).
         'company_export' => 'Export complet des données de l\'entreprise',

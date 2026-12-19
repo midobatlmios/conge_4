@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AbsencePatternsController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AppManifestController;
 use App\Http\Controllers\AttendanceController;
@@ -256,6 +257,9 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin/abonnement'
 Route::middleware(['auth', 'verified', 'role:admin,rh'])->prefix('admin')->name('admin.')->group(function () {
     // The new company's welcome checklist on the dashboard: hide it for everyone.
     Route::post('/premiers-pas/masquer', [DashboardController::class, 'dismissSetup'])->name('setup.dismiss');
+
+    // Absence patterns (10.2): Bradford factor per employee, each view logged.
+    Route::get('/absences-repetees', [AbsencePatternsController::class, 'index'])->name('absence-patterns.index');
 
     Route::post('/users', [AdminController::class, 'store'])->name('users.store');
     Route::put('/users/{user}', [AdminController::class, 'update'])->name('users.update');
