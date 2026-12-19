@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Notifications\DemandeStatusChanged;
 use App\Notifications\LeaveRequestAwaitingDecision;
 use App\Notifications\SickLeaveDeclared;
+use App\Services\Analytics\TeamCoverage;
 use App\Services\LeaveCalculator;
 use App\Support\LeaveRules;
 use Illuminate\Http\JsonResponse;
@@ -45,6 +46,14 @@ class DemandesController extends Controller
         foreach ($demandes as $demande) {
             $remaining[$demande->user_id] ??= $this->calculator->remainingDays($demande->user_id, $year);
             $demande->user->remaining_days = $remaining[$demande->user_id];
+        }
+
+        // HR deciding: warn when accepting a waiting request would go above the coverage threshold (10.3).
+        if ($canViewAll) {
+            $warnings = app(TeamCoverage::class)->warnings($demandes);
+            foreach ($demandes as $demande) {
+                $demande->setAttribute('coverage_warning', $warnings[$demande->id] ?? null);
+            }
         }
 
         return Inertia::render('Demandes', [

@@ -14,6 +14,7 @@ use App\Http\Controllers\CareerChangeController;
 use App\Http\Controllers\CareersController;
 use App\Http\Controllers\CompanyClosureController;
 use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\CoverageController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DelegationController;
 use App\Http\Controllers\DemandeDocumentController;
@@ -260,6 +261,10 @@ Route::middleware(['auth', 'verified', 'role:admin,rh'])->prefix('admin')->name(
 
     // Absence patterns (10.2): Bradford factor per employee, each view logged.
     Route::get('/absences-repetees', [AbsencePatternsController::class, 'index'])->name('absence-patterns.index');
+
+    // Team coverage (10.3): heatmap over 3 months and the company's threshold.
+    Route::get('/couverture', [CoverageController::class, 'index'])->name('coverage.index');
+    Route::put('/couverture/seuil', [CoverageController::class, 'updateThreshold'])->name('coverage.threshold');
 
     Route::post('/users', [AdminController::class, 'store'])->name('users.store');
     Route::put('/users/{user}', [AdminController::class, 'update'])->name('users.update');

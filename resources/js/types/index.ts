@@ -1,3 +1,4 @@
+import { type CoverageWarning } from '@/lib/coverage';
 import type { LeaveStatus, TypeConge } from '@/lib/leave';
 import type { Permissions } from '@/lib/roles';
 import type { LucideIcon } from 'lucide-react';
@@ -74,6 +75,8 @@ export interface Demande {
     calendar_days: number;
     cnss_filed_on: string | null;
     documents?: DemandeDocument[]; // supporting documents (certificates)
+    /** HR list only: accepting this waiting request would put the department above the coverage threshold. */
+    coverage_warning?: CoverageWarning | null;
 }
 
 export interface DemandeDocument {

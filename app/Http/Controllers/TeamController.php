@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\LeaveStatus;
 use App\Models\Demande;
 use App\Models\User;
+use App\Services\Analytics\TeamCoverage;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -18,7 +19,7 @@ use Inertia\Response;
  */
 class TeamController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, TeamCoverage $coverage): Response
     {
         $manager = $request->user();
         $delegators = $manager->delegatingManagerIds();
@@ -39,8 +40,12 @@ class TeamController extends Controller
             ->orderBy('date_debut')
             ->first();
 
+        // Departments that would go above the coverage threshold if a request were approved (10.3).
+        $warnings = $coverage->warnings($requests);
+
         return Inertia::render('Team', [
             'requests' => $requests->map(fn (Demande $demande) => [
+                'coverage_warning' => $warnings[$demande->id] ?? null,
                 'id' => $demande->id,
                 'name' => $demande->user?->name,
                 'job_title' => $demande->user?->job_title,

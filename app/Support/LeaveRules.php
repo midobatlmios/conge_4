@@ -20,6 +20,7 @@ class LeaveRules
         'max_days_per_year', 'seniority_bonus_days', 'seniority_years', 'max_days_with_seniority',
         'carry_over_expiry', 'eligibility_months', 'counted_types', 'fixed_deductions',
         'half_day_types', 'document_types', 'sick_leave_backdate_days', 'type_limits', 'working_days',
+        'coverage_threshold',
     ];
 
     /** @var array<int, array<string, mixed>> Changed rules by company. */

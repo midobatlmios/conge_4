@@ -52,6 +52,10 @@ return [
     // (art. 271), so it can be declared up to this many days after it started; HR can
     // enter older ones. From cnss_min_days calendar days, the CNSS pays daily
     // allowances and the dossier must be filed within cnss_filing_days.
+    // Team coverage (roadmap 10.3): share of a department away on a day (approved and
+    // pending leave) above which approving more leave shows a warning. Per company.
+    'coverage_threshold' => 30,
+
     'sick_leave_backdate_days' => 2,
     'cnss_min_days' => 4,
     'cnss_filing_days' => 30,

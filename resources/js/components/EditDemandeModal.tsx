@@ -4,10 +4,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { coverageWarningText } from '@/lib/coverage';
 import { t } from '@/lib/i18n';
 import { TypeConge, endAfterWorkingDays, formatDays, leaveDays, useLeaveRules } from '@/lib/leave';
 import { Demande } from '@/types';
 import { useForm } from '@inertiajs/react';
+import { TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 interface EditDemandeModalProps {
@@ -271,6 +273,16 @@ const EditDemandeModal: React.FC<EditDemandeModalProps> = ({ isOpen, onClose, de
                                     <option value="refusée">{t('Refusée')}</option>
                                 </select>
                                 {errors.etat && <p className="text-xs text-red-700 dark:text-red-400">{errors.etat}</p>}
+                                {/* Team coverage (10.3): only true for the dates the request was made with. */}
+                                {data.etat === 'acceptée' &&
+                                    demande?.coverage_warning &&
+                                    data.date_debut === demande.date_debut &&
+                                    data.date_fin === demande.date_fin && (
+                                        <p role="status" className="flex items-start gap-1 text-xs text-orange-700 dark:text-orange-400">
+                                            <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                            {coverageWarningText(demande.coverage_warning)}
+                                        </p>
+                                    )}
                             </div>
                         ) : (
                             <div className="space-y-1">

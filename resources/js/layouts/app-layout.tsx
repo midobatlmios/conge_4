@@ -29,6 +29,7 @@ import {
     FileSpreadsheet,
     FileText,
     Gauge,
+    Grid3x3,
     Landmark,
     LayoutDashboard,
     Menu,
@@ -326,6 +327,13 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                         <li>
                                             <NavLink href="/admin/absences-repetees" onNavigate={() => setSidebarOpen(false)}>
                                                 <CalendarX className="h-4 w-4" /> {t('Absences répétées')}
+                                            </NavLink>
+                                        </li>
+                                    )}
+                                    {can.manage_hr && (
+                                        <li>
+                                            <NavLink href="/admin/couverture" onNavigate={() => setSidebarOpen(false)}>
+                                                <Grid3x3 className="h-4 w-4" /> {t('Couverture des équipes')}
                                             </NavLink>
                                         </li>
                                     )}

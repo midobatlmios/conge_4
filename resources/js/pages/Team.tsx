@@ -6,11 +6,12 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
+import { CoverageWarning, coverageWarningText } from '@/lib/coverage';
 import { intlLocale, t } from '@/lib/i18n';
 import { LeaveStatus, STATUS_COLORS, STATUS_LABELS, TYPE_CONGE_LABELS, TypeConge, formatDays, halfDayNote, parseISODate } from '@/lib/leave';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
-import { Check, CheckCheck, UserCheck, X } from 'lucide-react';
+import { Check, CheckCheck, TriangleAlert, UserCheck, X } from 'lucide-react';
 
 interface TeamRequest {
     id: number;
@@ -30,6 +31,8 @@ interface TeamRequest {
     needs_document: boolean;
     /** Name of the manager whose team was delegated to this user, if so. */
     delegated_by: string | null;
+    /** Set when approving would put the department above the coverage threshold. */
+    coverage_warning: CoverageWarning | null;
 }
 
 interface TeamProps {
@@ -54,7 +57,13 @@ const period = (r: TeamRequest) => `${longDate(r.start)}${halfDayNote(r.start_ha
 const approve = async (r: TeamRequest) => {
     const ok = await confirmAction({
         title: t('Valider la demande de :name ?', { name: r.name }),
-        description: `${period(r)}\n${t('Elle sera transmise aux RH pour la décision finale.')}`,
+        description: [
+            period(r),
+            r.coverage_warning ? `⚠ ${coverageWarningText(r.coverage_warning)}` : null,
+            t('Elle sera transmise aux RH pour la décision finale.'),
+        ]
+            .filter(Boolean)
+            .join('\n'),
         confirmLabel: t('Valider'),
     });
     if (ok) router.put(`/demandes/${r.id}/manager-approve`, {}, { preserveScroll: true, onError: toastErrors });
@@ -95,6 +104,12 @@ function RequestRow({ request }: { request: TeamRequest }) {
                         className={`text-xs ${request.documents > 0 ? 'text-green-700 dark:text-green-400' : 'text-orange-700 dark:text-orange-400'}`}
                     >
                         {request.documents > 0 ? t('Justificatif joint (consultable par les RH)') : t('Justificatif pas encore joint')}
+                    </div>
+                )}
+                {request.can_decide && request.coverage_warning && (
+                    <div role="status" className="flex items-start gap-1 text-xs text-orange-700 dark:text-orange-400">
+                        <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        {coverageWarningText(request.coverage_warning)}
                     </div>
                 )}
                 {request.manager_comment && (

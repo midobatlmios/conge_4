@@ -209,6 +209,7 @@ const GUIDES: Guide[] = [
                 steps: [
                     'Dès l’annonce officielle : ajoutez les fêtes religieuses dans « Jours fériés » (sans cocher « chaque année »).',
                     '« Campagnes d’entretiens » : ouvrez la campagne, suivez l’avancement, clôturez les entretiens signés, traitez les recommandations (« Appliquer » ouvre l’évolution de carrière pré-remplie).',
+                    '« Couverture des équipes » (Administrateur, RH) : part de chaque département absente par jour sur les 3 prochains mois (congés acceptés et demandes en attente). Réglez le seuil d’alerte (30 % par défaut) : au-delà, le responsable et les RH voient un avertissement avant de valider une demande.',
                     '« Absences répétées » (Administrateur, RH) : score de Bradford de chaque employé sur 52 semaines (arrêts² × jours) et arrêts courts collés à un week-end ou un jour férié. Une invitation à en parler, jamais une sanction ; chaque consultation est enregistrée dans le journal des accès.',
                     '« Indicateurs RH » : graphiques mois par mois (effectif avec embauches et départs, absentéisme, masse salariale) au-dessus des tableaux, mêmes chiffres que le bilan de l’année en Excel ou PDF.',
                     'Les jours non pris sont reportés au 1er janvier et expirent le 31 mars.',
