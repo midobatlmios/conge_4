@@ -37,6 +37,7 @@ use App\Http\Controllers\PayrollRunController;
 use App\Http\Controllers\PrivacyController;
 use App\Http\Controllers\PublicSiteController;
 use App\Http\Controllers\RecruitmentController;
+use App\Http\Controllers\RecruitmentPayController;
 use App\Http\Controllers\ReviewCampaignController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SiteController;
@@ -265,6 +266,7 @@ Route::middleware(['auth', 'verified', 'role:admin,rh'])->prefix('admin')->name(
     // Team coverage (10.3): heatmap over 3 months and the company's threshold.
     Route::get('/couverture', [CoverageController::class, 'index'])->name('coverage.index');
     Route::put('/couverture/seuil', [CoverageController::class, 'updateThreshold'])->name('coverage.threshold');
+    Route::get('/recrutement-remuneration', [RecruitmentPayController::class, 'index'])->name('recruitment-pay.index');
 
     Route::post('/users', [AdminController::class, 'store'])->name('users.store');
     Route::put('/users/{user}', [AdminController::class, 'update'])->name('users.update');

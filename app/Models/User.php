@@ -153,8 +153,7 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
      */
     public function salaryOn(\Carbon\CarbonInterface $day): ?float
     {
-        $contract = $this->contracts->first(fn (EmploymentContract $contract) => $contract->start_date->lte($day)
-            && ($contract->end_date === null || $contract->end_date->gte($day)));
+        $contract = $this->contractOn($day);
 
         if (! $contract) {
             return null;
@@ -168,6 +167,13 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
         $salary = $later ? $later->previous_gross_salary : $contract->gross_salary;
 
         return $salary === null ? null : (float) $salary;
+    }
+
+    /** The contract in force on a day (from the loaded contracts), if any. */
+    public function contractOn(\Carbon\CarbonInterface $day): ?EmploymentContract
+    {
+        return $this->contracts->first(fn (EmploymentContract $contract) => $contract->start_date->lte($day)
+            && ($contract->end_date === null || $contract->end_date->gte($day)));
     }
 
     /** Attestations de travail / de salaire asked for or issued. */

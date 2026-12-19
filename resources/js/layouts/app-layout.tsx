@@ -28,6 +28,7 @@ import {
     FileBadge,
     FileSpreadsheet,
     FileText,
+    Filter,
     Gauge,
     Grid3x3,
     Landmark,
@@ -334,6 +335,13 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                         <li>
                                             <NavLink href="/admin/couverture" onNavigate={() => setSidebarOpen(false)}>
                                                 <Grid3x3 className="h-4 w-4" /> {t('Couverture des équipes')}
+                                            </NavLink>
+                                        </li>
+                                    )}
+                                    {can.manage_hr && (
+                                        <li>
+                                            <NavLink href="/admin/recrutement-remuneration" onNavigate={() => setSidebarOpen(false)}>
+                                                <Filter className="h-4 w-4" /> {t('Recrutement et rémunération')}
                                             </NavLink>
                                         </li>
                                     )}

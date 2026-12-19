@@ -42,6 +42,23 @@ class Candidate extends Model
     protected static function booted(): void
     {
         static::deleted(fn (Candidate $candidate) => $candidate->cv_path && Storage::disk(self::DISK)->delete($candidate->cv_path));
+
+        // Every stage reached, for the recruitment funnel (10.6), wherever it is changed.
+        static::created(fn (Candidate $candidate) => $candidate->stageChanges()->create([
+            'from_stage' => null, 'to_stage' => $candidate->stage ?? 'new', 'changed_at' => $candidate->stage_changed_at ?? $candidate->created_at ?? now(),
+        ]));
+        static::updated(function (Candidate $candidate) {
+            if ($candidate->wasChanged('stage')) {
+                $candidate->stageChanges()->create([
+                    'from_stage' => $candidate->getOriginal('stage'), 'to_stage' => $candidate->stage, 'changed_at' => $candidate->stage_changed_at ?? now(),
+                ]);
+            }
+        });
+    }
+
+    public function stageChanges(): HasMany
+    {
+        return $this->hasMany(CandidateStageChange::class)->orderBy('changed_at')->orderBy('id');
     }
 
     public function offer(): BelongsTo

@@ -7,6 +7,7 @@ use App\Models\CandidateInterview;
 use App\Models\Department;
 use App\Models\JobOffer;
 use App\Models\User;
+use App\Services\Analytics\RecruitmentFunnel;
 use App\Support\CurrentCompany;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Storage;
@@ -114,6 +115,7 @@ class DemoRecruitmentSeeder extends Seeder
                 'created_by' => $hr?->id,
             ]);
             $candidate->forceFill(['created_at' => $isHired ? $hired->hire_date->copy()->subDays(45) : $applied])->save();
+            $this->stageHistory($candidate);
 
             for ($i = 0; $i < $interviews; $i++) {
                 $when = $candidate->created_at->copy()->addDays(5 + 4 * $i)->setTime(10 + $i * 4, 0);
@@ -129,5 +131,34 @@ class DemoRecruitmentSeeder extends Seeder
                 ]);
             }
         }
+    }
+
+    /**
+     * The way the candidate came to their stage (10.6 funnel): applied, then
+     * each stage a few days apart; a rejected candidate left from an early one.
+     */
+    private function stageHistory(Candidate $candidate): void
+    {
+        $path = RecruitmentFunnel::PATH;
+        $target = $candidate->stage === 'rejected' ? mt_rand(0, 2) : array_search($candidate->stage, $path, true);
+        $stages = array_slice($path, 0, $target + 1);
+        if ($candidate->stage === 'rejected') {
+            $stages[] = 'rejected';
+        }
+
+        $candidate->stageChanges()->delete();
+        $when = $candidate->created_at->copy();
+        $from = null;
+        foreach ($stages as $i => $stage) {
+            if ($i > 0) {
+                $when = $stage === 'hired' && $candidate->hired_at
+                    ? $candidate->hired_at->copy()
+                    : $when->copy()->addDays(mt_rand(2, 8))->addHours(mt_rand(0, 6));
+                $when = $when->min(now()->subHour());
+            }
+            $candidate->stageChanges()->create(['from_stage' => $from, 'to_stage' => $stage, 'changed_at' => $when]);
+            $from = $stage;
+        }
+        $candidate->forceFill(['stage_changed_at' => $when])->saveQuietly();
     }
 }
