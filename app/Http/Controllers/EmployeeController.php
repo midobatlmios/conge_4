@@ -4,15 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Enums\AttestationType;
 use App\Enums\CareerChangeKind;
+use App\Enums\ChecklistKind;
+use App\Enums\DepartureReason;
 use App\Enums\DocumentCategory;
 use App\Enums\LeaveStatus;
 use App\Enums\LeaveType;
 use App\Http\Requests\Admin\UpdateEmployeeProfileRequest;
+use App\Models\Checklist;
 use App\Models\Demande;
 use App\Models\Department;
 use App\Models\EmployeeProfile;
 use App\Models\PersonalDataAccess;
 use App\Models\User;
+use App\Services\FinalSettlement;
 use App\Services\LeaveCalculator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -59,6 +63,12 @@ class EmployeeController extends Controller
             'attestationTypes' => AttestationType::options(),
             'documentCategories' => DocumentCategory::options(),
             'documentMaxKb' => config('conge.employee_document_max_kb'),
+            // Arrival / departure (7.1): checklists, the departure and its settlement.
+            'checklists' => ChecklistController::load($user->checklists())->get()->map(fn (Checklist $checklist) => $checklist->present($request->user())),
+            'checklistKinds' => ChecklistKind::options(),
+            'departure' => $user->departures()->with('locker:id,name')->first()?->present(),
+            'departureReasons' => DepartureReason::options(),
+            'departureHints' => $this->departureHints($user),
         ]);
     }
 
@@ -102,6 +112,22 @@ class EmployeeController extends Controller
             'gross_salary' => $review->recommended_salary === null ? null : (float) $review->recommended_salary,
             'notes' => "Entretien annuel {$review->campaign->year} : {$review->recommendation_reason}",
         ] : null;
+    }
+
+    /**
+     * What the departure form suggests: notice from the category and the seniority today.
+     *
+     * @return array{notice_days: int, seniority: string, category: string|null}
+     */
+    private function departureHints(User $user): array
+    {
+        $settlement = app(FinalSettlement::class);
+
+        return [
+            'notice_days' => $settlement->suggestedNoticeDays($user),
+            'seniority' => FinalSettlement::seniorityText($settlement->seniorityMonths($user, today())),
+            'category' => $user->currentContract()?->category?->label(),
+        ];
     }
 
     /** @return array{start: string, end: string}|null The employee's next booked leave. */

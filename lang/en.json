@@ -56,5 +56,18 @@
     "Changement de formule enregistré : il prendra effet au prochain renouvellement.": "Plan change saved: it takes effect at the next renewal.",
     "Démo en lecture seule : rien n’est enregistré. Créez votre espace pour utiliser l’application avec vos données.": "Read-only demo: nothing is saved. Create your space to use the app with your own data.",
     "Message envoyé : nous vous répondons très vite.": "Message sent: we will answer you very soon.",
-    "Le message n’a pas pu partir. Réessayez dans un moment ou écrivez-nous directement.": "The message could not be sent. Try again in a moment or write to us directly."
+    "Le message n’a pas pu partir. Réessayez dans un moment ou écrivez-nous directement.": "The message could not be sent. Try again in a moment or write to us directly.",
+    "Tâche ajoutée au modèle.": "Task added to the template.",
+    "Tâche du modèle enregistrée.": "Template task saved.",
+    "Tâche retirée du modèle.": "Task removed from the template.",
+    "Liste créée.": "Checklist started.",
+    "Liste supprimée.": "Checklist deleted.",
+    "Départ enregistré : solde de tout compte calculé et liste de départ créée.": "Departure recorded: final settlement computed and departure checklist started.",
+    "Départ modifié ; solde de tout compte recalculé.": "Departure updated; final settlement recomputed.",
+    "Montants enregistrés.": "Amounts saved.",
+    "Solde de tout compte recalculé.": "Final settlement recomputed.",
+    "Solde de tout compte arrêté : le reçu peut être imprimé.": "Final settlement locked: the receipt can be printed.",
+    "Solde de tout compte rouvert.": "Final settlement reopened.",
+    "Départ supprimé.": "Departure deleted.",
+    "Départ supprimé. Le compte reste désactivé : réactivez-le si besoin.": "Departure deleted. The account stays deactivated: reactivate it if needed."
 }

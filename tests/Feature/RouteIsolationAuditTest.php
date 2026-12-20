@@ -6,9 +6,13 @@ use App\Models\Attestation;
 use App\Models\Candidate;
 use App\Models\CandidateInterview;
 use App\Models\CareerChange;
+use App\Models\Checklist;
+use App\Models\ChecklistTask;
+use App\Models\ChecklistTemplateItem;
 use App\Models\Demande;
 use App\Models\DemandeDocument;
 use App\Models\Department;
+use App\Models\Departure;
 use App\Models\EmployeeDocument;
 use App\Models\EmploymentContract;
 use App\Models\Holiday;
@@ -53,6 +57,7 @@ function companyARecords(CompanyPeople $a): array
     $offer = JobOffer::create(['title' => 'Offre A', 'contract_type' => 'cdi', 'description' => 'x', 'status' => 'published', 'published_at' => now()]);
     $candidate = Candidate::create(['job_offer_id' => $offer->id, 'name' => 'Candidat A', 'email' => 'candidat@a.test', 'stage' => 'new']);
     $run = $make(PayrollRun::class, ['month' => '2026-06-01', 'status' => 'draft']);
+    $checklist = Checklist::create(['user_id' => $employee->id, 'kind' => 'arrivee', 'reference_date' => '2026-06-01']);
 
     $records = [
         User::class => $employee,
@@ -74,6 +79,10 @@ function companyARecords(CompanyPeople $a): array
         Holiday::class => Holiday::create(['name' => 'Fête A', 'date' => '2026-06-10', 'recurring' => false]),
         Site::class => Site::create(['name' => 'Site A']),
         Department::class => Department::create(['name' => 'Département A']),
+        Checklist::class => $checklist,
+        ChecklistTask::class => ChecklistTask::create(['checklist_id' => $checklist->id, 'title' => 'Tâche A', 'owner' => 'rh', 'due_on' => '2026-06-01']),
+        ChecklistTemplateItem::class => ChecklistTemplateItem::create(['kind' => 'arrivee', 'title' => 'Modèle A', 'owner' => 'rh', 'due_days' => 0]),
+        Departure::class => Departure::create(['user_id' => $employee->id, 'reason' => 'demission', 'notified_on' => '2026-06-01', 'last_day' => '2026-06-30']),
         Invoice::class => Invoice::create(['kind' => 'month', 'period_start' => '2026-11-01', 'period_end' => '2026-11-30', 'employees' => 3, 'unit_price' => 50, 'months' => 1, 'amount' => 150, 'company_name' => 'A', 'issued_on' => '2026-12-01', 'due_on' => '2026-12-16']),
     ];
 

@@ -110,6 +110,18 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
         return $this->hasMany(EmployeeDocument::class);
     }
 
+    /** Arrival and departure checklists (7.1a), newest first. */
+    public function checklists(): HasMany
+    {
+        return $this->hasMany(Checklist::class)->latest('id');
+    }
+
+    /** Departures (7.1b), newest first: normally one. */
+    public function departures(): HasMany
+    {
+        return $this->hasMany(Departure::class)->latest('id');
+    }
+
     /** Employment contracts, newest first (history: CDD, renewal, CDI…). */
     public function contracts(): HasMany
     {

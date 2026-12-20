@@ -124,13 +124,16 @@ See also 4.5 (installable on phone) and 4.6 (Arabic / English).
 ## 7. Complete SIRH: remaining modules
 
 What a full SIRH still has that this app does not yet. Each item is new;
-nothing below is built.
+only 7.1 is built so far.
 
 ### Whole employee lifecycle (do first)
 
 | # | Item | Why | Size |
 |---|------|-----|------|
-| 7.1 | **Onboarding / offboarding**: arrival and departure checklists (tasks per role: IT, HR, manager); departure reason, notice period, final settlement (solde de tout compte: leave not taken, prorated pay, severance), certificat de travail and reçu pour solde de tout compte as PDF; deactivates the account at the end | Closes the employee lifecycle from hire to exit | L |
+| 7.1 | ✅ (done in 7.1a–c, « Arrivées et départs ») **Onboarding / offboarding**: arrival and departure checklists (tasks per role: IT, HR, manager); departure reason, notice period, final settlement (solde de tout compte: leave not taken, prorated pay, severance), certificat de travail and reçu pour solde de tout compte as PDF; deactivates the account at the end | Closes the employee lifecycle from hire to exit | L |
+| 7.1a | ✅ (done: `ChecklistTemplateItem` / `Checklist` / `ChecklistTask`, defaults in `ChecklistKind::defaults()` on first use; owner ticks from the dashboard or the file) Arrival and departure checklists: a template per company (task, owner = RH / manager / employee / a named person such as IT, due N days from the hire date or last day), started from the employee file; owners tick their tasks on the dashboard; HR sees open checklists on « Arrivées et départs » | Only the owner or HR ticks a task; isolation tested | M |
+| 7.1b | ✅ (done: `Departure`, `App\Services\FinalSettlement`, figures in `config/offboarding.php`; HR edits each line, locks, may reopen) Departure: reason, notice (suggested from category and seniority), last day; starts the departure checklist; final settlement computed (prorated last month unless already on a locked payslip, leave not taken × salary ÷ 26, notice not worked, art. 53 severance for a dismissal after 6 months) and adjustable by HR, then locked | Each line tested on fixed data; B can't see A's departures | M |
+| 7.1c | ✅ (done: `pdf.work-certificate`, `pdf.settlement-receipt`, `departures:close` daily 01:00) PDFs: certificat de travail (art. 72) and reçu pour solde de tout compte (art. 73–76, 60-day mention) once locked; `departures:close` deactivates accounts after their last day and closes the open contract | Command tested; PDFs 404 for company B | S |
 | 7.2 | **Training (formation)**: yearly training plan, sessions, participants, attendance, cost; links to "training needs" from annual reviews; OFPPT / CSF refund tracking (contrats spéciaux de formation); skills matrix per employee | Second most asked module after payroll; feeds performance | M |
 | 7.3 | **Expense reports (notes de frais)**: employee submits with receipt photo → manager → HR approves; categories and ceilings; approved amounts added to the next payslip as a non-taxable reimbursement | Daily need, and plugs straight into payroll | M |
 | 7.4 | **Yearly tax filing (état 9421 / Simpl-IR)**: annual income-tax return built from locked payslips (XML/EDI export to verify on the DGI portal), plus each employee's yearly income summary | Legal yearly obligation; completes payroll | M |

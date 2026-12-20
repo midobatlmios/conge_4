@@ -67,5 +67,18 @@
     "Changement de formule enregistré : il prendra effet au prochain renouvellement.": "تم تسجيل تغيير الصيغة: سيسري عند التجديد القادم.",
     "Démo en lecture seule : rien n’est enregistré. Créez votre espace pour utiliser l’application avec vos données.": "عرض توضيحي للاطلاع فقط: لا يُحفظ أي شيء. أنشئ فضاءك لاستعمال التطبيق ببياناتك.",
     "Message envoyé : nous vous répondons très vite.": "تم إرسال الرسالة: سنرد عليكم قريبًا جدًا.",
-    "Le message n’a pas pu partir. Réessayez dans un moment ou écrivez-nous directement.": "تعذّر إرسال الرسالة. أعيدوا المحاولة بعد قليل أو راسلونا مباشرة."
+    "Le message n’a pas pu partir. Réessayez dans un moment ou écrivez-nous directement.": "تعذّر إرسال الرسالة. أعيدوا المحاولة بعد قليل أو راسلونا مباشرة.",
+    "Tâche ajoutée au modèle.": "أُضيفت المهمة إلى النموذج.",
+    "Tâche du modèle enregistrée.": "حُفظت مهمة النموذج.",
+    "Tâche retirée du modèle.": "أُزيلت المهمة من النموذج.",
+    "Liste créée.": "أُنشئت القائمة.",
+    "Liste supprimée.": "حُذفت القائمة.",
+    "Départ enregistré : solde de tout compte calculé et liste de départ créée.": "سُجلت المغادرة: حُسبت التسوية النهائية وأُنشئت قائمة المغادرة.",
+    "Départ modifié ; solde de tout compte recalculé.": "عُدلت المغادرة؛ أُعيد حساب التسوية النهائية.",
+    "Montants enregistrés.": "حُفظت المبالغ.",
+    "Solde de tout compte recalculé.": "أُعيد حساب التسوية النهائية.",
+    "Solde de tout compte arrêté : le reçu peut être imprimé.": "حُصرت التسوية النهائية: يمكن طباعة التوصيل.",
+    "Solde de tout compte rouvert.": "أُعيد فتح التسوية النهائية.",
+    "Départ supprimé.": "حُذفت المغادرة.",
+    "Départ supprimé. Le compte reste désactivé : réactivez-le si besoin.": "حُذفت المغادرة. يبقى الحساب معطلاً: أعد تفعيله عند الحاجة."
 }

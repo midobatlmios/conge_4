@@ -43,3 +43,10 @@ Schedule::command('demo:refresh')
     ->timezone(config('conge.reminders.timezone'))
     ->withoutOverlapping()
     ->onOneServer();
+
+// Departures (7.1c): the night after the last day, the account is deactivated and the contract ended.
+Schedule::command('departures:close')
+    ->dailyAt('01:00')
+    ->timezone(config('conge.reminders.timezone'))
+    ->withoutOverlapping()
+    ->onOneServer();

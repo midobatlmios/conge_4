@@ -78,6 +78,8 @@ Roadmap §8 is finished; keep README/DEPLOY/both Aide pages in step when billing
   switches the default guard, so `$request->user()` would be a PlatformAdmin in company
   middleware). Create one with `php artisan platform:admin`. French only. Counts, never a
   company's personal data.
+- Arrivals/departures (7.1): checklists copy the company template (`ChecklistTemplateItem::forKind()` seeds the defaults on first use);
+  `FinalSettlement` computes the solde de tout compte (`config/offboarding.php`); `departures:close` deactivates after the last day.
 A change of billing cycle waits for the next renewal (`next_billing_cycle`/`_on`) and is applied
 by `Subscription::applyDueChange()`.
 Prices live in `config/billing.php`.

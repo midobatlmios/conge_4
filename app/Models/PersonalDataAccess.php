@@ -36,6 +36,8 @@ class PersonalDataAccess extends Model
         'open_certificate' => 'Ouverture d\'un justificatif de congé',
         'payslip_pdf' => 'Téléchargement d\'un bulletin de paie',
         'attestation_pdf' => 'Téléchargement d\'une attestation',
+        'departure' => 'Départ et solde de tout compte',
+        'departure_pdf' => 'Téléchargement d\'un document de départ',
         'export' => 'Export des données',
         // Absence patterns (10.2): the list of scores, then one employee's stops.
         'absence_patterns' => 'Consultation des absences répétées',

@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\Company;
+use App\Models\Departure;
+use App\Support\CurrentCompany;
+use Illuminate\Console\Command;
+
+/**
+ * The night after an employee's last day (roadmap 7.1c): deactivates their
+ * account (history kept, as with « Désactiver ») and ends their open
+ * contract on that day. Scheduled daily in routes/console.php.
+ */
+class CloseDepartures extends Command
+{
+    protected $signature = 'departures:close';
+
+    protected $description = 'Deactivate the accounts of employees whose last day has passed';
+
+    public function handle(CurrentCompany $current): int
+    {
+        foreach (Company::query()->where('status', Company::ACTIVE)->orderBy('id')->get() as $company) {
+            $closed = $current->run($company, fn () => $this->closeDue());
+            if ($closed) {
+                $this->line("{$company->name} : {$closed} compte(s) désactivé(s)");
+            }
+        }
+
+        return self::SUCCESS;
+    }
+
+    /** Departures of the current company whose last day has passed and whose account is still active. */
+    public function closeDue(): int
+    {
+        $closed = 0;
+        $due = Departure::with('user.contracts')
+            ->whereDate('last_day', '<', today())
+            ->whereHas('user', fn ($user) => $user->whereNull('deactivated_at'))
+            ->get();
+
+        foreach ($due as $departure) {
+            $user = $departure->user;
+            if ($user->isLastAdmin()) {
+                $this->warn("{$user->name} est le dernier administrateur actif : compte laissé actif.");
+
+                continue;
+            }
+
+            $contract = $user->contracts->first(fn ($c) => $c->start_date->lte($departure->last_day));
+            if ($contract && ($contract->end_date === null || $contract->end_date->gt($departure->last_day))) {
+                $contract->update(['end_date' => $departure->last_day->toDateString()]);
+            }
+            $user->forceFill(['deactivated_at' => $departure->last_day->copy()->endOfDay()])->save();
+            $closed++;
+        }
+
+        return $closed;
+    }
+}

@@ -34,6 +34,8 @@ class DashboardController extends Controller
             'attendance' => AttendanceController::todayState($user, app(AttendanceCalculator::class)),
             // A new company's first steps (Admin and RH), until done or dismissed.
             'setup' => app(SetupChecklist::class)->for($user),
+            // Arrival / departure tasks assigned to them (7.1a): as manager, employee or named person.
+            'checklistTasks' => \App\Models\ChecklistTask::assignedTo($user)->get()->map(fn ($task) => $task->present($user))->all(),
         ]);
     }
 

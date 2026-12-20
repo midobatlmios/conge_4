@@ -22,6 +22,7 @@ import {
     ChevronDown,
     ChevronRight,
     CircleHelp,
+    ClipboardList,
     Clock,
     ClockAlert,
     CreditCard,
@@ -307,6 +308,11 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                             </NavLink>
                                         </li>
                                     )}
+                                    <li>
+                                        <NavLink href="/admin/arrivees-departs" onNavigate={() => setSidebarOpen(false)}>
+                                            <ClipboardList className="h-4 w-4" /> {t('Arrivées et départs')}
+                                        </NavLink>
+                                    </li>
                                     <li>
                                         <NavLink href="/admin/attestations" onNavigate={() => setSidebarOpen(false)}>
                                             <FileBadge className="h-4 w-4" /> {t('Attestations')}

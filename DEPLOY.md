@@ -38,6 +38,7 @@ there, since names and prices change.
   | `invoices:generate` | every day 05:00 | Invoices due that day (monthly on the 1st, yearly on their anniversary, complements); never twice |
   | `companies:delete-closed` | every day 03:00 | Deletes the data of accounts closed 30 days ago |
   | `demo:refresh` | every day 02:30 | Rebuilds the public demo company (`demo.{domain}`), nothing else |
+  | `departures:close` | every day 01:00 | Deactivates the accounts of employees whose last day has passed and ends their contract |
 
   A missed day is caught up the next: `invoices:generate --date=YYYY-MM-DD`
   also replays a given day by hand.

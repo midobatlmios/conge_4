@@ -15,18 +15,38 @@ import DocumentFolder, { CategoryOption, FolderDocument } from '@/components/emp
 import { EmployeeProfile, formatDate } from '@/components/employees/personal-data';
 import PersonalDataForm from '@/components/employees/PersonalDataForm';
 import PersonalDataView from '@/components/employees/PersonalDataView';
+import ChecklistTasks from '@/components/lifecycle/ChecklistView';
+import DeparturePanel, { DepartureHints } from '@/components/lifecycle/DeparturePanel';
+import { Checklist, Departure, Option as KindOption, ReasonOption } from '@/components/lifecycle/lifecycle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { User } from '@/components/users/columns';
 import { Option } from '@/components/users/EmployeeRecordFields';
 import AppLayout from '@/layouts/app-layout';
 import { t } from '@/lib/i18n';
 import { canManageAccount, ROLE_LABELS, RoleOption, usePermissions } from '@/lib/roles';
 import { type BreadcrumbItem, type SharedData } from '@/types';
-import { Head, Link, router, usePage } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft, Download, FileBadge, FileSignature, FolderOpen, Lock, Pencil, Plus, TrendingUp, UserCheck } from 'lucide-react';
-import { useState } from 'react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import {
+    AlertTriangle,
+    ArrowLeft,
+    ClipboardList,
+    Download,
+    FileBadge,
+    FileSignature,
+    FolderOpen,
+    Lock,
+    LogOut,
+    Pencil,
+    Plus,
+    Trash2,
+    TrendingUp,
+    UserCheck,
+} from 'lucide-react';
+import { FormEvent, useState } from 'react';
 
 interface EmployeeProps {
     employee: User;
@@ -58,6 +78,12 @@ interface EmployeeProps {
     isManager: boolean;
     delegations: Delegation[];
     nextLeave: { start: string; end: string } | null;
+    /** Arrival / departure checklists (7.1a), the departure and its settlement (7.1b). */
+    checklists: Checklist[];
+    checklistKinds: KindOption[];
+    departure: Departure | null;
+    departureReasons: ReasonOption[];
+    departureHints: DepartureHints;
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -92,6 +118,11 @@ export default function Employee({
     isManager,
     delegations,
     nextLeave,
+    checklists,
+    checklistKinds,
+    departure,
+    departureReasons,
+    departureHints,
 }: EmployeeProps) {
     const [editOpen, setEditOpen] = useState(false);
     const can = usePermissions();
@@ -131,6 +162,19 @@ export default function Employee({
             destructive: true,
         });
         if (ok) router.delete(`/admin/contracts/${contract.id}`, { preserveScroll: true, onError: toastErrors });
+    };
+
+    const deleteChecklist = async (checklist: Checklist) => {
+        const ok = await confirmAction({
+            title: t('Supprimer cette liste ?'),
+            description: t('Liste « :kind » du :date et toutes ses tâches.', {
+                kind: t(checklist.kind_label),
+                date: formatDate(checklist.reference_date),
+            }),
+            confirmLabel: t('Supprimer'),
+            destructive: true,
+        });
+        if (ok) router.delete(`/admin/checklists/${checklist.id}`, { preserveScroll: true, onError: toastErrors });
     };
 
     const breadcrumbs: BreadcrumbItem[] = [
@@ -364,6 +408,68 @@ export default function Employee({
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
+                            <ClipboardList className="h-4 w-4" /> {t("Listes d'arrivée et de départ")}
+                        </CardTitle>
+                        <CardDescription>
+                            {t(
+                                'Tâches à faire par les RH, le responsable, l’employé ou une personne désignée (modèle dans « Arrivées et départs »).',
+                            )}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        {canEditData && <StartChecklist employeeId={employee.id} hireDate={employee.hire_date ?? null} kinds={checklistKinds} />}
+                        {checklists.length === 0 && <p className="text-muted-foreground text-sm">{t('Aucune liste.')}</p>}
+                        {checklists.map((checklist) => (
+                            <div key={checklist.id} className="space-y-1">
+                                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                    <h3 className="text-sm font-semibold">
+                                        {t(checklist.kind_label)} · {t(checklist.reference_label)} {formatDate(checklist.reference_date)}
+                                    </h3>
+                                    <span className="text-muted-foreground flex items-center gap-2 text-xs">
+                                        {checklist.completed_at
+                                            ? t('Terminée le :date', { date: formatDate(checklist.completed_at) })
+                                            : t(':done / :total faites', { done: checklist.done, total: checklist.total })}
+                                        {canEditData && (
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                aria-label={t('Supprimer la liste')}
+                                                onClick={() => deleteChecklist(checklist)}
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        )}
+                                    </span>
+                                </div>
+                                <ChecklistTasks tasks={checklist.tasks} />
+                            </div>
+                        ))}
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                            <LogOut className="h-4 w-4" /> {t('Départ')}
+                        </CardTitle>
+                        <CardDescription>
+                            {t('Motif, préavis, dernier jour et solde de tout compte ; certificat de travail et reçu en PDF.')}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <DeparturePanel
+                            employeeId={employee.id}
+                            departure={departure}
+                            reasons={departureReasons}
+                            hints={departureHints}
+                            canEdit={canManageAccount(can, employee.role) && !isSelf}
+                        />
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
                             <FileBadge className="h-4 w-4" /> {t('Attestations')}
                         </CardTitle>
                         <CardDescription>{t('Attestations de travail et de salaire délivrées ou demandées.')}</CardDescription>
@@ -415,5 +521,54 @@ export default function Employee({
                 />
             )}
         </AppLayout>
+    );
+}
+
+/** Starts an arrival or departure checklist from the company's template. */
+function StartChecklist({ employeeId, hireDate, kinds }: { employeeId: number; hireDate: string | null; kinds: KindOption[] }) {
+    const form = useForm({ kind: 'arrivee', reference_date: hireDate ?? '' });
+    const { data, setData, errors, processing } = form;
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        form.post(`/admin/users/${employeeId}/checklists`, { preserveScroll: true });
+    };
+
+    return (
+        <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
+            <div className="space-y-1">
+                <Label htmlFor="checklist-kind">{t('Nouvelle liste')}</Label>
+                <select
+                    id="checklist-kind"
+                    className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+                    value={data.kind}
+                    onChange={(e) => {
+                        setData('kind', e.target.value);
+                        if (e.target.value === 'arrivee' && hireDate) setData((d) => ({ ...d, kind: 'arrivee', reference_date: hireDate }));
+                    }}
+                >
+                    {kinds.map((kind) => (
+                        <option key={kind.value} value={kind.value}>
+                            {t(kind.label)}
+                        </option>
+                    ))}
+                </select>
+            </div>
+            <div className="space-y-1">
+                <Label htmlFor="checklist-date">{data.kind === 'arrivee' ? t("Date d'embauche") : t('Dernier jour')}</Label>
+                <Input
+                    id="checklist-date"
+                    type="date"
+                    value={data.reference_date}
+                    onChange={(e) => setData('reference_date', e.target.value)}
+                    required
+                />
+            </div>
+            <Button type="submit" variant="outline" size="sm" disabled={processing}>
+                <Plus className="me-2 h-4 w-4" /> {t('Créer la liste')}
+            </Button>
+            {(errors.kind || errors.reference_date) && (
+                <p className="w-full text-sm text-red-700 dark:text-red-400">{errors.kind ?? errors.reference_date}</p>
+            )}
+        </form>
     );
 }

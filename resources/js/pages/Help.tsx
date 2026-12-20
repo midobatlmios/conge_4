@@ -144,6 +144,12 @@ const GUIDES: Guide[] = [
                 link: { href: '/equipe', label: 'Mon équipe' },
             },
             {
+                title: 'Arrivée et départ d’un membre de l’équipe',
+                steps: [
+                    'Les tâches qui vous reviennent (accueil, objectifs de la période d’essai, passation, entretien de départ) s’affichent sur votre tableau de bord : cochez-les une fois faites.',
+                ],
+            },
+            {
                 title: 'Pendant vos congés',
                 steps: [
                     '« Mon équipe » → « Délégation » : confiez la validation à un collègue pour vos dates d’absence. Il reçoit les demandes et les rappels.',
@@ -195,6 +201,18 @@ const GUIDES: Guide[] = [
                     '« Attestations » : délivrez ou refusez les demandes.',
                 ],
                 link: { href: '/admin/overview', label: 'Vue d’ensemble' },
+            },
+            {
+                title: 'Arrivées et départs',
+                steps: [
+                    '« Arrivées et départs » : adaptez une fois les deux modèles de tâches (qui la fait : RH, le responsable, l’employé ou une personne désignée comme l’informaticien ; délai en jours avant ou après la date d’embauche ou le dernier jour).',
+                    'À l’embauche : fiche de l’employé → « Listes d’arrivée et de départ » → « Créer la liste ». Chacun voit ses tâches sur son tableau de bord et les coche ; les tâches en retard sont signalées.',
+                    'Au départ : fiche → « Départ » → « Enregistrer un départ » (motif, date de notification, préavis proposé selon la catégorie et l’ancienneté, dernier jour). La liste de départ est créée et le solde de tout compte calculé.',
+                    'Le solde (montants bruts) : salaire du dernier mois au prorata (0 s’il est déjà sur un bulletin validé), congés non pris × salaire ÷ 26, préavis non effectué payé, indemnité légale de licenciement (art. 53, à partir de 6 mois). Corrigez une ligne si besoin, ajoutez les autres sommes, puis « Arrêter le solde ».',
+                    'Imprimez le certificat de travail et le reçu pour solde de tout compte (en deux exemplaires, signés ; l’employé peut le dénoncer dans les 60 jours). La nuit qui suit le dernier jour, le compte est désactivé et le contrat se termine.',
+                    'Faites vérifier les montants par votre comptable : le calcul suit le Code du travail mais ne remplace pas un conseil juridique.',
+                ],
+                link: { href: '/admin/arrivees-departs', label: 'Arrivées et départs' },
             },
             {
                 title: 'Chaque mois : la paie',

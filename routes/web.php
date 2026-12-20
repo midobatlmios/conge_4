@@ -12,6 +12,7 @@ use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CalendarFeedController;
 use App\Http\Controllers\CareerChangeController;
 use App\Http\Controllers\CareersController;
+use App\Http\Controllers\ChecklistController;
 use App\Http\Controllers\CompanyClosureController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\CoverageController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\DemandeDocumentController;
 use App\Http\Controllers\DemandesController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\DepartmentController;
+use App\Http\Controllers\DepartureController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeeDocumentController;
 use App\Http\Controllers\EmployeeImportController;
@@ -181,6 +183,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Attestations: the employee asks (Paramètres → Mes attestations), HR issues the PDF.
     Route::post('/attestations', [AttestationController::class, 'request'])->name('attestations.request');
     Route::get('/attestations/{attestation}/pdf', [AttestationController::class, 'pdf'])->name('attestations.pdf');
+
+    // Arrival / departure checklists (7.1a): the task's owner, or HR, ticks it.
+    Route::put('/checklist-tasks/{task}/toggle', [ChecklistController::class, 'toggle'])->name('checklist-tasks.toggle');
 });
 
 // HR pages. Admin, RH and Paie read them (Paie is read-only, for payroll).
@@ -198,6 +203,11 @@ Route::middleware(['auth', 'verified', 'role:admin,rh,paie'])->prefix('admin')->
 
     // Attestation requests and issued attestations.
     Route::get('/attestations', [AttestationController::class, 'index'])->name('attestations.index');
+
+    // Arrivals and departures (7.1): open checklists, departures, the template; departure PDFs.
+    Route::get('/arrivees-departs', [ChecklistController::class, 'index'])->name('lifecycle.index');
+    Route::get('/departures/{departure}/certificat', [DepartureController::class, 'certificate'])->name('departures.certificate');
+    Route::get('/departures/{departure}/recu', [DepartureController::class, 'receipt'])->name('departures.receipt');
 
     // HR indicators and the year-end report (Excel).
     Route::get('/indicators', [IndicatorsController::class, 'index'])->name('indicators.index');
@@ -306,6 +316,22 @@ Route::middleware(['auth', 'verified', 'role:admin,rh'])->prefix('admin')->name(
     Route::post('/users/{user}/attestations', [AttestationController::class, 'storeForEmployee'])->name('users.attestations.store');
     Route::put('/attestations/{attestation}/issue', [AttestationController::class, 'issue'])->name('attestations.issue');
     Route::put('/attestations/{attestation}/refuse', [AttestationController::class, 'refuse'])->name('attestations.refuse');
+
+    // Checklist template and an employee's checklists (7.1a).
+    Route::post('/checklist-template', [ChecklistController::class, 'storeItem'])->name('checklist-template.store');
+    Route::put('/checklist-template/{item}', [ChecklistController::class, 'updateItem'])->name('checklist-template.update');
+    Route::delete('/checklist-template/{item}', [ChecklistController::class, 'destroyItem'])->name('checklist-template.destroy');
+    Route::post('/users/{user}/checklists', [ChecklistController::class, 'start'])->name('users.checklists.store');
+    Route::delete('/checklists/{checklist}', [ChecklistController::class, 'destroy'])->name('checklists.destroy');
+
+    // Departures and the final settlement (7.1b).
+    Route::post('/users/{user}/departure', [DepartureController::class, 'store'])->name('users.departure.store');
+    Route::put('/departures/{departure}', [DepartureController::class, 'update'])->name('departures.update');
+    Route::put('/departures/{departure}/settlement', [DepartureController::class, 'updateSettlement'])->name('departures.settlement');
+    Route::put('/departures/{departure}/recalculate', [DepartureController::class, 'recalculate'])->name('departures.recalculate');
+    Route::put('/departures/{departure}/lock', [DepartureController::class, 'lock'])->name('departures.lock');
+    Route::put('/departures/{departure}/unlock', [DepartureController::class, 'unlock'])->name('departures.unlock');
+    Route::delete('/departures/{departure}', [DepartureController::class, 'destroy'])->name('departures.destroy');
 
     // Company details printed on attestations.
     Route::get('/company', [CompanyController::class, 'edit'])->name('company.edit');
