@@ -59,7 +59,7 @@ class EmployeeController extends Controller
             'isManager' => $user->isManager(),
             'delegations' => $user->delegationsGiven()->notOver()->with('delegate:id,name')->get()->map->present(),
             'nextLeave' => $this->nextLeave($user),
-            'attestations' => $user->attestations()->with('handler:id,name')->latest()->get()->map->present(),
+            'attestations' => $user->attestations()->with(['handler:id,name', 'revoker:id,name'])->latest()->get()->map->present(),
             'attestationTypes' => AttestationType::options(),
             'documentCategories' => DocumentCategory::options(),
             'documentMaxKb' => config('conge.employee_document_max_kb'),

@@ -75,7 +75,7 @@ employee lifecycle, documents, every kind of absence, reporting and compliance.
 | # | Item | Why | Size |
 |---|------|-----|------|
 | 6.1 | ✅ **Sick leave (congé maladie)** (done: declared within 48 h, no manager step, certificate required, CNSS dossier tracking, sick days in payroll): own type and counter, medical certificate required, CNSS declaration reminder | The most frequent absence; no HR tool is credible without it | M |
-| 6.2 | ✅ **Administrative documents on request** (done: employee asks, RH issues a numbered PDF; company page "Entreprise"; salary on contracts): "Attestation de travail" / "Attestation de salaire" generated as PDF with the company letterhead and the employee record | One of HR's most frequent requests in Moroccan companies; instant visible value | M |
+| 6.2 | ✅ **Administrative documents on request** (done: employee asks, RH issues a numbered PDF; company page "Entreprise"; salary on contracts; QR code on the PDF to a public page saying genuine / revoked, revocation by RH): "Attestation de travail" / "Attestation de salaire" generated as PDF with the company letterhead and the employee record | One of HR's most frequent requests in Moroccan companies; instant visible value | M |
 | 6.3 | ✅ **Contracts** (done: history per employee, legal trial period suggested from the category, alerts on the employee page and Vue d'ensemble): type (CDI, CDD, stage, ANAPEC), start/end dates, trial period, alerts ("CDD de X se termine dans 30 jours", "fin de période d'essai") | HR tracks contracts before anything else | M |
 
 ### Complete employee record

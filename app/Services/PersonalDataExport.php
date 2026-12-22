@@ -124,6 +124,7 @@ class PersonalDataExport
                 'motif' => $a->purpose,
                 'demandee_le' => $date($a->created_at),
                 'delivree_le' => $date($a->issued_at),
+                'revoquee_le' => $date($a->revoked_at),
             ])->all(),
             'documents' => $user->documents()->get()->map(fn (EmployeeDocument $doc) => [
                 'type' => $doc->category->label(),

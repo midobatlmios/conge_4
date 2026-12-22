@@ -115,7 +115,7 @@ const GUIDES: Guide[] = [
             {
                 title: 'Documents, attestations, bulletins',
                 steps: [
-                    'Paramètres → « Mes attestations » : demandez une attestation de travail ou de salaire, puis téléchargez-la une fois délivrée.',
+                    'Paramètres → « Mes attestations » : demandez une attestation de travail ou de salaire, puis téléchargez-la une fois délivrée. Son QR code permet à la banque ou au consulat de vérifier qu’elle est authentique ; seules vos initiales y sont affichées.',
                     'Paramètres → « Mes bulletins » : vos bulletins de paie, une fois la paie du mois validée.',
                     'Paramètres → « Données personnelles » et « Mes documents » : votre dossier (lecture seule ; une erreur ? signalez-la aux RH).',
                 ],
@@ -198,7 +198,7 @@ const GUIDES: Guide[] = [
                 steps: [
                     '« Vue d’ensemble » : absents, demandes à traiter, contrats et documents qui expirent, dossiers CNSS, pointage du jour, anniversaires.',
                     '« Gérer les demandes » : décision finale sur les congés, dossiers CNSS des arrêts maladie de 4 jours ou plus (30 jours pour déposer).',
-                    '« Attestations » : délivrez ou refusez les demandes.',
+                    '« Attestations » : délivrez ou refusez les demandes. Une erreur dans une attestation délivrée ? « Révoquer » : la page de vérification de son QR code indique alors qu’elle n’est plus valable.',
                 ],
                 link: { href: '/admin/overview', label: 'Vue d’ensemble' },
             },

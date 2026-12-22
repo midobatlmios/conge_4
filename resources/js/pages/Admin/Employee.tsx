@@ -483,7 +483,7 @@ export default function Employee({
                                 withNetSalary
                             />
                         )}
-                        <AttestationList attestations={attestations} />
+                        <AttestationList attestations={attestations} canRevoke={canEditData} />
                     </CardContent>
                 </Card>
 

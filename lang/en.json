@@ -69,5 +69,6 @@
     "Solde de tout compte arrêté : le reçu peut être imprimé.": "Final settlement locked: the receipt can be printed.",
     "Solde de tout compte rouvert.": "Final settlement reopened.",
     "Départ supprimé.": "Departure deleted.",
-    "Départ supprimé. Le compte reste désactivé : réactivez-le si besoin.": "Departure deleted. The account stays deactivated: reactivate it if needed."
+    "Départ supprimé. Le compte reste désactivé : réactivez-le si besoin.": "Departure deleted. The account stays deactivated: reactivate it if needed.",
+    "Attestation révoquée.": "Certificate revoked."
 }

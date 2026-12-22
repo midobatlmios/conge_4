@@ -23,7 +23,8 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 /**
  * Attestations de travail / de salaire. The employee asks (Paramètres → Mes
  * attestations); Admin or RH issues the PDF or refuses (never their own);
- * Paie reads the list. HR can also issue one directly from the employee page.
+ * Paie reads the list. HR can also issue one directly from the employee page,
+ * and revoke an issued one (its public check page then says so).
  */
 class AttestationController extends Controller
 {
@@ -68,7 +69,7 @@ class AttestationController extends Controller
     public function index(Request $request): Response
     {
         return Inertia::render('Admin/Attestations', [
-            'attestations' => Attestation::with(['user:id,name', 'handler:id,name'])
+            'attestations' => Attestation::with(['user:id,name', 'handler:id,name', 'revoker:id,name'])
                 ->orderByRaw('status = ? desc', [AttestationStatus::Requested->value])
                 ->latest()
                 ->limit(200)
@@ -131,7 +132,26 @@ class AttestationController extends Controller
         return back()->with('success', 'Demande refusée.');
     }
 
-    /** The issued PDF: its employee and HR (incl. Paie). */
+    /** An issued attestation that must no longer be used (mistake, fraud…): no more PDF, and the check page says so. */
+    public function revoke(Request $request, Attestation $attestation): RedirectResponse
+    {
+        abort_if($attestation->user_id === $request->user()->id, 403);
+        abort_unless($attestation->status === AttestationStatus::Issued, 422, 'Seule une attestation délivrée peut être révoquée.');
+
+        $validated = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => 'motif']);
+
+        $attestation->update([
+            'status' => AttestationStatus::Revoked,
+            'revoked_at' => now(),
+            'revoked_by' => $request->user()->id,
+            'revocation_reason' => $validated['reason'],
+        ]);
+        $this->send($attestation->user, new AttestationHandled($attestation));
+
+        return back()->with('success', 'Attestation révoquée.');
+    }
+
+    /** The issued PDF: its employee and HR (incl. Paie). Not once revoked. */
     public function pdf(Request $request, Attestation $attestation): HttpResponse
     {
         $viewer = $request->user();

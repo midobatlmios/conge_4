@@ -78,6 +78,9 @@ Roadmap §8 is finished; keep README/DEPLOY/both Aide pages in step when billing
   switches the default guard, so `$request->user()` would be a PlatformAdmin in company
   middleware). Create one with `php artisan platform:admin`. French only. Counts, never a
   company's personal data.
+- Attestation check: `attestations.verification_code` (random, set when issued) is in the PDF's QR code (`App\Support\QrCode`) and
+  opens `/verifier/{code}` (`AttestationVerificationController`), public, on the company's subdomain, also while it is suspended.
+  It shows initials only: never add personal data there. Status `revoquee` = revoked by HR (final, no more PDF).
 - Arrivals/departures (7.1): checklists copy the company template (`ChecklistTemplateItem::forKind()` seeds the defaults on first use);
   `FinalSettlement` computes the solde de tout compte (`config/offboarding.php`); `departures:close` deactivates after the last day.
 A change of billing cycle waits for the next renewal (`next_billing_cycle`/`_on`) and is applied

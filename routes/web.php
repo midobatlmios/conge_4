@@ -7,6 +7,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceCorrectionController;
 use App\Http\Controllers\AttendanceReportController;
 use App\Http\Controllers\AttestationController;
+use App\Http\Controllers\AttestationVerificationController;
 use App\Http\Controllers\Auth\SignUpController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CalendarFeedController;
@@ -63,6 +64,12 @@ Route::get('/app-icon/{variant}.png', [AppManifestController::class, 'icon'])->w
 Route::get('/carrieres', [CareersController::class, 'index'])->name('careers.index');
 Route::get('/carrieres/{slug}', [CareersController::class, 'show'])->name('careers.show');
 Route::post('/carrieres/{slug}', [CareersController::class, 'apply'])->middleware('throttle:5,10')->name('careers.apply');
+
+// The QR code of an attestation: genuine or revoked, for whoever received the document.
+Route::get('/verifier/{code}', AttestationVerificationController::class)
+    ->where('code', '[A-Za-z0-9-]{1,40}')
+    ->middleware('throttle:30,1')
+    ->name('attestations.verify');
 
 // Interface language (also on the sign-in pages: kept in the session until signed in).
 Route::put('/locale', [LocaleController::class, 'update'])->name('locale.update');
@@ -312,10 +319,11 @@ Route::middleware(['auth', 'verified', 'role:admin,rh'])->prefix('admin')->name(
     // Export of an employee's data on request (right of access).
     Route::get('/users/{user}/data-export', [PrivacyController::class, 'exportFor'])->name('users.data-export');
 
-    // Issuing or refusing attestations (never one's own).
+    // Issuing, refusing or revoking attestations (never one's own).
     Route::post('/users/{user}/attestations', [AttestationController::class, 'storeForEmployee'])->name('users.attestations.store');
     Route::put('/attestations/{attestation}/issue', [AttestationController::class, 'issue'])->name('attestations.issue');
     Route::put('/attestations/{attestation}/refuse', [AttestationController::class, 'refuse'])->name('attestations.refuse');
+    Route::put('/attestations/{attestation}/revoke', [AttestationController::class, 'revoke'])->name('attestations.revoke');
 
     // Checklist template and an employee's checklists (7.1a).
     Route::post('/checklist-template', [ChecklistController::class, 'storeItem'])->name('checklist-template.store');

@@ -8,6 +8,7 @@ use App\Models\Attestation;
 use App\Models\CompanySetting;
 use App\Models\User;
 use App\Support\FrenchNumber;
+use App\Support\QrCode;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Issues attestations: checks that everything they print is known, gives them
- * a yearly number (ATT-2026-0001), freezes what they print, and renders the PDF.
+ * a yearly number (ATT-2026-0001) and a code to check them, freezes what they
+ * print, and renders the PDF.
  */
 class AttestationIssuer
 {
@@ -61,6 +63,7 @@ class AttestationIssuer
             $attestation->fill([
                 'status' => AttestationStatus::Issued,
                 'number' => $this->nextNumber($issuedAt->year),
+                'verification_code' => Attestation::newVerificationCode(),
                 'issued_at' => $issuedAt,
                 'handled_by' => $hr->id,
                 'refusal_reason' => null,
@@ -77,6 +80,8 @@ class AttestationIssuer
         return Pdf::loadView('pdf.attestation', [
             'a' => $attestation->snapshot,
             'logo' => CompanySetting::current()->logoDataUri(),
+            'verifyUrl' => $attestation->verificationUrl(),
+            'qrCode' => QrCode::dataUri($attestation->verificationUrl()),
         ])
             ->setPaper('a4')
             // Embed only the characters used: ~50 KB instead of ~850 KB.

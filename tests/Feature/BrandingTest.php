@@ -84,9 +84,11 @@ test('attestations use the brand color, older ones keep the original red', funct
         'employee' => ['civility' => null, 'name' => 'Sara', 'cin' => 'AB1', 'cnss_number' => null, 'matricule' => null, 'job_title' => null, 'contract' => null, 'category' => null, 'start' => '2020-01-01', 'left' => null],
     ];
 
-    expect(view('pdf.attestation', ['a' => $snapshot('#1D4E89'), 'logo' => null])->render())->toContain('solid #1D4E89');
+    $shared = ['logo' => null, 'verifyUrl' => 'https://atlas.test/verifier/abcd', 'qrCode' => ''];
+
+    expect(view('pdf.attestation', ['a' => $snapshot('#1D4E89'), ...$shared])->render())->toContain('solid #1D4E89');
 
     $old = $snapshot(null);
     unset($old['company']['brand_color']);
-    expect(view('pdf.attestation', ['a' => $old, 'logo' => null])->render())->toContain('solid '.CompanySetting::DEFAULT_COLOR);
+    expect(view('pdf.attestation', ['a' => $old, ...$shared])->render())->toContain('solid '.CompanySetting::DEFAULT_COLOR);
 });

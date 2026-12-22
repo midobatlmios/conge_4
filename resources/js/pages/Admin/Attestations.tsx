@@ -1,5 +1,5 @@
 import { toastErrors } from '@/components/app-toaster';
-import { Attestation, pdfUrl, STATUS_CLASS } from '@/components/attestations/attestations';
+import { Attestation, pdfUrl, revocationText, revokeAttestation, STATUS_CLASS } from '@/components/attestations/attestations';
 import { confirmAction, promptValue } from '@/components/confirm-dialog';
 import { formatDate } from '@/components/employees/personal-data';
 import EmptyState from '@/components/empty-state';
@@ -19,7 +19,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Attestations', href: '/admin/attestations' },
 ];
 
-/** Every attestation, requests waiting first. Admin and RH issue or refuse; Paie reads. */
+/** Every attestation, requests waiting first. Admin and RH issue, refuse or revoke; Paie reads. */
 export default function Attestations({ attestations }: { attestations: Attestation[] }) {
     const can = usePermissions();
     const { auth, errors } = usePage<SharedData & { errors: Record<string, string> }>().props;
@@ -109,7 +109,8 @@ export default function Attestations({ attestations }: { attestations: Attestati
                         ) : (
                             <ul className="divide-y">
                                 {attestations.map((attestation) => {
-                                    const canHandle = can.manage_hr && attestation.status === 'demandee' && attestation.user_id !== auth.user.id;
+                                    const canManage = can.manage_hr && attestation.user_id !== auth.user.id;
+                                    const canHandle = canManage && attestation.status === 'demandee';
                                     return (
                                         <li
                                             key={attestation.id}
@@ -139,6 +140,11 @@ export default function Attestations({ attestations }: { attestations: Attestati
                                                         {t('Refus :')} {attestation.refusal_reason}
                                                     </p>
                                                 )}
+                                                {attestation.status === 'revoquee' && (
+                                                    <p className="text-xs text-red-700 dark:text-red-400">
+                                                        {revocationText(attestation, formatDate(attestation.revoked_at))}
+                                                    </p>
+                                                )}
                                                 {attestation.missing && attestation.missing.length > 0 && (
                                                     <p className="text-xs text-orange-700 dark:text-orange-400">
                                                         {t('À compléter avant de délivrer :')} {attestation.missing.join(', ')}.
@@ -151,6 +157,16 @@ export default function Attestations({ attestations }: { attestations: Attestati
                                                         <a href={pdfUrl(attestation)} target="_blank" rel="noopener">
                                                             <Download className="me-2 h-4 w-4" /> {t('PDF')}
                                                         </a>
+                                                    </Button>
+                                                )}
+                                                {canManage && attestation.status === 'delivree' && (
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        className="text-red-700 dark:text-red-400"
+                                                        onClick={() => revokeAttestation(attestation)}
+                                                    >
+                                                        {t('Révoquer')}
                                                     </Button>
                                                 )}
                                                 {canHandle && (

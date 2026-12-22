@@ -37,6 +37,8 @@
     $closing = "Cette attestation est délivrée à l'intéressé{$suffix}, sur sa demande, pour servir et valoir ce que de droit"
         . ($a['purpose'] ? " ({$a['purpose']})" : '') . '.';
 
+    $verifyAddress = preg_replace('~^https?://~', '', $verifyUrl);
+
     $contact = collect([$c['phone'] ? "Tél. : {$c['phone']}" : null, $c['email']])->filter()->implode(' · ');
     $footer = collect([
         $c['name'],
@@ -52,22 +54,25 @@
     <meta charset="utf-8">
     <title>{{ $a['title'] }} {{ $a['number'] }}</title>
     <style>
-        @page { margin: 2.2cm 2.2cm 2.6cm; }
-        body { font-family: DejaVu Sans, sans-serif; font-size: 11pt; line-height: 1.6; color: #111; }
+        /* Kept to one page: the signature and the QR code must not end up on a sheet of their own. */
+        @page { margin: 1.8cm 2.2cm 2.4cm; }
+        body { font-family: DejaVu Sans, sans-serif; font-size: 10.5pt; line-height: 1.3; color: #111; }
         .head { width: 100%; border-bottom: 2px solid {{ $color }}; padding-bottom: 10px; }
         .head td { vertical-align: middle; }
         .logo { max-height: 70px; max-width: 180px; }
         .company { text-align: right; font-size: 9pt; line-height: 1.4; color: #444; }
         .company strong { font-size: 11pt; color: #111; }
-        .ref { margin-top: 18px; font-size: 9pt; color: #555; }
-        h1 { text-align: center; font-size: 17pt; letter-spacing: 1px; text-transform: uppercase; margin: 40px 0 30px; }
-        p { text-align: justify; margin: 0 0 14px; }
-        .facts { margin: 6px 0 18px 20px; }
-        .facts td { padding: 2px 12px 2px 0; }
+        .ref { margin-top: 14px; font-size: 9pt; color: #555; }
+        h1 { text-align: center; font-size: 17pt; letter-spacing: 1px; text-transform: uppercase; margin: 26px 0 22px; }
+        p { text-align: justify; margin: 0 0 12px; }
+        .facts { margin: 4px 0 14px 20px; }
+        .facts td { padding: 1px 12px 1px 0; }
         .facts td.label { color: #555; }
-        .sign { margin-top: 40px; width: 100%; }
+        .sign { margin-top: 24px; width: 100%; page-break-inside: avoid; }
         .sign td { vertical-align: top; }
         .stamp { height: 90px; }
+        .verify { width: 45%; font-size: 7.5pt; line-height: 1.35; color: #555; padding-right: 20px; }
+        .verify img { width: 2.8cm; height: 2.8cm; margin-left: -0.25cm; }
         .footer { position: fixed; bottom: -1.6cm; left: 0; right: 0; text-align: center; font-size: 8pt; color: #777; border-top: 1px solid #ddd; padding-top: 4px; }
     </style>
 </head>
@@ -115,7 +120,12 @@
 
     <table class="sign">
         <tr>
-            <td></td>
+            <td class="verify">
+                <img src="{{ $qrCode }}" alt=""><br>
+                Vérifiez ce document : scannez le code ou ouvrez<br>
+                {{ \Illuminate\Support\Str::beforeLast($verifyAddress, '/') }}/<br>
+                <strong>{{ \Illuminate\Support\Str::afterLast($verifyAddress, '/') }}</strong>
+            </td>
             <td style="width: 55%">
                 Fait à {{ $c['city'] }}, le {{ $date($a['issued_on']) }}<br><br>
                 <strong>{{ $c['signatory_name'] }}</strong><br>

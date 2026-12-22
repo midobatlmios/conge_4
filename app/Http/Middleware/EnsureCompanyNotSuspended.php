@@ -11,14 +11,16 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * A company suspended by the platform (8.30): every page of its space,
  * for guests and signed-in users alike, shows "compte suspendu" instead.
- * Signing out and the logo still work. Its data is kept as it is.
+ * Signing out and the logo still work, and so does checking an attestation:
+ * the bank reading it is not the customer, and it stays genuine.
+ * Its data is kept as it is.
  *
  * Runs after HandleInertiaRequests, so the page has the shared props
  * (brand, language, signed-in user).
  */
 class EnsureCompanyNotSuspended
 {
-    private const ALLOWED = ['logout', 'brand.logo', 'pwa.*', 'locale.update'];
+    private const ALLOWED = ['logout', 'brand.logo', 'pwa.*', 'locale.update', 'attestations.verify'];
 
     public function handle(Request $request, Closure $next): Response
     {

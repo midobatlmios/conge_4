@@ -80,5 +80,6 @@
     "Solde de tout compte arrêté : le reçu peut être imprimé.": "حُصرت التسوية النهائية: يمكن طباعة التوصيل.",
     "Solde de tout compte rouvert.": "أُعيد فتح التسوية النهائية.",
     "Départ supprimé.": "حُذفت المغادرة.",
-    "Départ supprimé. Le compte reste désactivé : réactivez-le si besoin.": "حُذفت المغادرة. يبقى الحساب معطلاً: أعد تفعيله عند الحاجة."
+    "Départ supprimé. Le compte reste désactivé : réactivez-le si besoin.": "حُذفت المغادرة. يبقى الحساب معطلاً: أعد تفعيله عند الحاجة.",
+    "Attestation révoquée.": "أُبطلت الشهادة."
 }

@@ -12,8 +12,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EnsurePrivacyAcknowledged
 {
-    /** Routes reachable before accepting (the notification bell keeps working on the notice page). */
-    private const ALLOWED = ['privacy.*', 'logout', 'verification.*', 'notifications.*'];
+    /** Routes reachable before accepting (the notification bell keeps working on the notice page; the attestation check is public). */
+    private const ALLOWED = ['privacy.*', 'logout', 'verification.*', 'notifications.*', 'attestations.verify'];
 
     public function handle(Request $request, Closure $next): Response
     {
