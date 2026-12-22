@@ -7,6 +7,7 @@ use App\Models\Holiday;
 use App\Notifications\ContactRequest;
 use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
+use App\Support\PayrollRates;
 use App\Support\SupportSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -60,12 +61,12 @@ class PublicSiteController extends Controller
 
     /**
      * A guide (9.10). Every figure comes from the rules the app applies
-     * (config/conge.php, config/payroll.php, Holiday::NATIONAL), so a guide
+     * (config/conge.php, this year's legal payroll rates, Holiday::NATIONAL), so a guide
      * cannot say one thing while the app does another.
      */
     public function guide(string $slug): Response
     {
-        $payroll = config('payroll');
+        $payroll = PayrollRates::legal(today()->year);
 
         return Inertia::render('Site/Guide', [
             'slug' => $slug,

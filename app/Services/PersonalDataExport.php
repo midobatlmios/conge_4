@@ -9,6 +9,8 @@ use App\Models\DemandeDocument;
 use App\Models\EmployeeDocument;
 use App\Models\EmployeeProfile;
 use App\Models\EmploymentContract;
+use App\Models\ExpenseItem;
+use App\Models\ExpenseReport;
 use App\Models\PersonalDataAccess;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -41,6 +43,11 @@ class PersonalDataExport
         $certificates = DemandeDocument::whereIn('demande_id', $user->demandes()->pluck('id'))->get();
         foreach ($certificates as $certificate) {
             $this->addFile($zip, DemandeDocument::DISK, $certificate->path, "documents/justificatifs/{$certificate->id}-{$certificate->original_name}");
+        }
+
+        $receipts = ExpenseItem::whereHas('report', fn ($query) => $query->where('user_id', $user->id))->get();
+        foreach ($receipts as $receipt) {
+            $this->addFile($zip, ExpenseItem::DISK, $receipt->receipt_path, "documents/frais/{$receipt->id}-{$receipt->receipt_name}");
         }
 
         $zip->close();
@@ -116,6 +123,20 @@ class PersonalDataExport
                 'etat' => $d->etat->value,
                 'commentaire' => $d->comment,
                 'motif_responsable' => $d->manager_comment,
+            ])->all(),
+            'notes_de_frais' => ExpenseReport::with(['items', 'payslip.run'])->where('user_id', $user->id)->oldest()->get()->map(fn (ExpenseReport $r) => [
+                'intitule' => $r->title,
+                'statut' => $r->summary()['status_label'],
+                'motif_de_refus' => $r->refusal_reason,
+                'depenses' => $r->items->map(fn (ExpenseItem $i) => [
+                    'date' => $date($i->spent_on), 'categorie' => $i->category, 'description' => $i->description, 'montant' => $i->amount, 'montant_accepte' => $i->approved_amount,
+                ])->all(),
+            ])->all(),
+            'formations' => collect(\App\Http\Controllers\TrainingController::history($user))->map(fn (array $t) => [
+                'intitule' => $t['title'], 'du' => $t['starts_on'], 'au' => $t['ends_on'], 'statut' => $t['status_label'], 'heures_suivies' => $t['hours'],
+            ])->all(),
+            'competences' => collect(\App\Http\Controllers\TrainingController::skillsOf($user))->map(fn (array $s) => [
+                'competence' => $s['name'], 'niveau' => $s['level_label'], 'evaluee_le' => $s['assessed_on'],
             ])->all(),
             'attestations' => $user->attestations()->latest()->get()->map(fn (Attestation $a) => [
                 'type' => $a->type->label(),

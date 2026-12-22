@@ -36,11 +36,11 @@ test('a payslip: seniority bonus, CNSS capped, AMO, frais pro, IR with family de
     $p = payslipFor($user);
 
     // 6 full years: +10 %. Gross 11 000. CNSS on 6 000. Frais pro 25 % (gross > 6 500).
-    // Net imposable 11 000 − 2 750 − 268.80 − 248.60 = 7 732.60 → 30 % − 1 500 = 819.78, − 3 × 41.67 = 694.78.
+    // Net imposable 11 000 − 2 750 − 268.80 − 248.60 = 7 732.60 → 30 % − 1 500 = 819.78, − 3 × 50 (600 DH a year each since 2026) = 669.78.
     expect($p)->toMatchArray([
         'seniority_rate' => 0.10, 'seniority' => 1000.0, 'gross' => 11000.0,
         'cnss' => 268.8, 'amo' => 248.6, 'professional_expenses' => 2750.0, 'taxable' => 7732.6,
-        'family_deduction' => 125.0, 'ir' => 694.78, 'net' => 9787.82, 'employer_total' => 1870.9,
+        'family_deduction' => 150.0, 'ir' => 669.78, 'net' => 9812.82, 'employer_total' => 1870.9,
     ]);
 });
 

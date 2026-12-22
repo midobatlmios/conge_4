@@ -38,6 +38,8 @@ class PersonalDataAccess extends Model
         'attestation_pdf' => 'Téléchargement d\'une attestation',
         'departure' => 'Départ et solde de tout compte',
         'departure_pdf' => 'Téléchargement d\'un document de départ',
+        'expense_receipt' => 'Ouverture d\'un justificatif de frais',
+        'income_summary' => 'Récapitulatif annuel des revenus (PDF)',
         'export' => 'Export des données',
         // Absence patterns (10.2): the list of scores, then one employee's stops.
         'absence_patterns' => 'Consultation des absences répétées',

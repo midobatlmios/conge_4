@@ -18,6 +18,8 @@ import PersonalDataView from '@/components/employees/PersonalDataView';
 import ChecklistTasks from '@/components/lifecycle/ChecklistView';
 import DeparturePanel, { DepartureHints } from '@/components/lifecycle/DeparturePanel';
 import { Checklist, Departure, Option as KindOption, ReasonOption } from '@/components/lifecycle/lifecycle';
+import { OwnSkill, OwnTraining } from '@/components/training/training';
+import { SkillList, TrainingList } from '@/components/training/TrainingHistory';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -38,6 +40,7 @@ import {
     FileBadge,
     FileSignature,
     FolderOpen,
+    GraduationCap,
     Lock,
     LogOut,
     Pencil,
@@ -84,6 +87,9 @@ interface EmployeeProps {
     departure: Departure | null;
     departureReasons: ReasonOption[];
     departureHints: DepartureHints;
+    /** Training sessions and skills (7.2). */
+    trainings: OwnTraining[];
+    skills: OwnSkill[];
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -123,6 +129,8 @@ export default function Employee({
     departure,
     departureReasons,
     departureHints,
+    trainings,
+    skills,
 }: EmployeeProps) {
     const [editOpen, setEditOpen] = useState(false);
     const can = usePermissions();
@@ -464,6 +472,18 @@ export default function Employee({
                             hints={departureHints}
                             canEdit={canManageAccount(can, employee.role) && !isSelf}
                         />
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                            <GraduationCap className="h-4 w-4" /> {t('Formations et compétences')}
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <SkillList skills={skills} />
+                        <TrainingList trainings={trainings} />
                     </CardContent>
                 </Card>
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ExpenseReport;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
 use App\Models\PersonalDataAccess;
@@ -62,11 +63,13 @@ class PayrollRunController extends Controller
                     'advances' => $p->inputs['advances'] ?? [],
                 ],
                 'adjusted' => array_keys(array_filter($p->inputs['adjusted'] ?? ['overtime' => $p->inputs['overtime_adjusted'] ?? false])),
-                ...collect(['absence_deduction' => 0, 'taxable_bonuses' => 0, 'exempt_allowances' => 0, 'advances' => 0, ...$p->figures])
-                    ->only(['base', 'absence_deduction', 'seniority', 'overtime', 'taxable_bonuses', 'exempt_allowances', 'advances', 'gross', 'cnss', 'amo', 'ir', 'net', 'employer_total', 'cost', 'employed_days', 'month_days'])->all(),
+                ...collect(['absence_deduction' => 0, 'taxable_bonuses' => 0, 'exempt_allowances' => 0, 'reimbursements' => 0, 'advances' => 0, ...$p->figures])
+                    ->only(['base', 'absence_deduction', 'seniority', 'overtime', 'taxable_bonuses', 'exempt_allowances', 'reimbursements', 'advances', 'gross', 'cnss', 'amo', 'ir', 'net', 'employer_total', 'cost', 'employed_days', 'month_days'])->all(),
             ]),
             'missing' => $run && ! $run->isLocked() ? $this->withoutSalary($month) : [],
-            'bonusPresets' => PayrollRates::get('bonus_presets'),
+            // Expense reports approved since the payslips were calculated (7.3): "Recalculer" adds them.
+            'expensesWaiting' => $run?->status === 'draft' ? ExpenseReport::awaitingPayment()->whereIn('user_id', $payslips->pluck('user_id'))->count() : 0,
+            'bonusPresets' => PayrollRates::get('bonus_presets', $month->year),
             'runs' => PayrollRun::orderByDesc('month')->limit(12)->get()->map(fn (PayrollRun $r) => [
                 'month' => $r->month->format('Y-m'), 'status_label' => PayrollRun::STATUS_LABELS[$r->status],
             ]),
@@ -218,6 +221,8 @@ class PayrollRunController extends Controller
     public function own(Request $request): Response
     {
         return Inertia::render('settings/payslips', [
+            // Yearly income summaries (7.4).
+            'years' => TaxReturnController::completeYears($request->user()),
             'payslips' => Payslip::with('run')
                 ->where('user_id', $request->user()->id)
                 ->whereHas('run', fn ($query) => $query->where('status', 'locked'))
@@ -249,6 +254,10 @@ class PayrollRunController extends Controller
         return DB::transaction(function () use ($run, $month) {
             $existing = $run->payslips()->get()->keyBy('user_id');
             $kept = [];
+            // Approved expense reports not paid back yet, or already on this month's payslips (7.3).
+            $expenses = ExpenseReport::with('items')->where('status', 'approved')->whereNull('paid_outside_on')
+                ->where(fn ($q) => $q->whereNull('payslip_id')->orWhereIn('payslip_id', $existing->pluck('id')))
+                ->oldest('decided_at')->get()->groupBy('user_id');
 
             foreach ($this->employees($month) as $user) {
                 $inputs = $this->calculator->inputs($user, $month);
@@ -270,8 +279,14 @@ class PayrollRunController extends Controller
                     $inputs['advances'] = $previous['advances'] ?? [];
                 }
 
+                $reports = $expenses[$user->id] ?? collect();
+                $inputs['reimbursements'] = $reports->map(fn (ExpenseReport $report) => [
+                    'report_id' => $report->id, 'label' => "Remboursement de frais : {$report->title}", 'amount' => $report->approvedTotal(),
+                ])->values()->all();
+
                 $figures = [...$this->calculator->compute($inputs, $month), 'employee' => $this->calculator->employee($user)];
-                Payslip::updateOrCreate(['payroll_run_id' => $run->id, 'user_id' => $user->id], ['inputs' => $inputs, 'figures' => $figures]);
+                $payslip = Payslip::updateOrCreate(['payroll_run_id' => $run->id, 'user_id' => $user->id], ['inputs' => $inputs, 'figures' => $figures]);
+                ExpenseReport::whereKey($reports->pluck('id')->all())->update(['payslip_id' => $payslip->id]);
                 $kept[] = $user->id;
             }
 

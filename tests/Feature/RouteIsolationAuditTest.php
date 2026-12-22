@@ -15,6 +15,9 @@ use App\Models\Department;
 use App\Models\Departure;
 use App\Models\EmployeeDocument;
 use App\Models\EmploymentContract;
+use App\Models\ExpenseCategory;
+use App\Models\ExpenseItem;
+use App\Models\ExpenseReport;
 use App\Models\Holiday;
 use App\Models\Invoice;
 use App\Models\JobOffer;
@@ -23,6 +26,9 @@ use App\Models\Payslip;
 use App\Models\Review;
 use App\Models\ReviewCampaign;
 use App\Models\Site;
+use App\Models\Skill;
+use App\Models\Training;
+use App\Models\TrainingSession;
 use App\Models\User;
 use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
@@ -57,6 +63,8 @@ function companyARecords(CompanyPeople $a): array
     $offer = JobOffer::create(['title' => 'Offre A', 'contract_type' => 'cdi', 'description' => 'x', 'status' => 'published', 'published_at' => now()]);
     $candidate = Candidate::create(['job_offer_id' => $offer->id, 'name' => 'Candidat A', 'email' => 'candidat@a.test', 'stage' => 'new']);
     $run = $make(PayrollRun::class, ['month' => '2026-06-01', 'status' => 'draft']);
+    $expenses = ExpenseReport::create(['user_id' => $employee->id, 'title' => 'Frais A', 'status' => 'submitted', 'submitted_at' => now()]);
+    $training = Training::create(['year' => 2026, 'title' => 'Formation A']);
     $checklist = Checklist::create(['user_id' => $employee->id, 'kind' => 'arrivee', 'reference_date' => '2026-06-01']);
 
     $records = [
@@ -83,6 +91,12 @@ function companyARecords(CompanyPeople $a): array
         ChecklistTask::class => ChecklistTask::create(['checklist_id' => $checklist->id, 'title' => 'Tâche A', 'owner' => 'rh', 'due_on' => '2026-06-01']),
         ChecklistTemplateItem::class => ChecklistTemplateItem::create(['kind' => 'arrivee', 'title' => 'Modèle A', 'owner' => 'rh', 'due_days' => 0]),
         Departure::class => Departure::create(['user_id' => $employee->id, 'reason' => 'demission', 'notified_on' => '2026-06-01', 'last_day' => '2026-06-30']),
+        ExpenseReport::class => $expenses,
+        ExpenseItem::class => $expenses->items()->create(['category' => 'Repas', 'spent_on' => '2026-06-01', 'amount' => 10, 'approved_amount' => 10, 'receipt_path' => 'companies/1/expenses/a.pdf', 'receipt_name' => 'a.pdf', 'mime_type' => 'application/pdf', 'size' => 1]),
+        ExpenseCategory::class => ExpenseCategory::create(['name' => 'Catégorie A']),
+        Skill::class => Skill::create(['name' => 'Compétence A']),
+        Training::class => $training,
+        TrainingSession::class => $training->sessions()->create(['starts_on' => '2026-06-01', 'ends_on' => '2026-06-02', 'hours' => 12]),
         Invoice::class => Invoice::create(['kind' => 'month', 'period_start' => '2026-11-01', 'period_end' => '2026-11-30', 'employees' => 3, 'unit_price' => 50, 'months' => 1, 'amount' => 150, 'company_name' => 'A', 'issued_on' => '2026-12-01', 'due_on' => '2026-12-16']),
     ];
 

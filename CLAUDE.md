@@ -83,6 +83,14 @@ Roadmap §8 is finished; keep README/DEPLOY/both Aide pages in step when billing
   It shows initials only: never add personal data there. Status `revoquee` = revoked by HR (final, no more PDF).
 - Arrivals/departures (7.1): checklists copy the company template (`ChecklistTemplateItem::forKind()` seeds the defaults on first use);
   `FinalSettlement` computes the solde de tout compte (`config/offboarding.php`); `departures:close` deactivates after the last day.
+- Training (7.2): `Training` (yearly plan) → `TrainingSession` → `TrainingParticipant`; `reviews.training_id` links a need from an annual
+  review; levels in `EmployeeSkill::assess()`. OFPPT refunds are tracked, never computed (rates not confirmed).
+- Expenses (7.3): who may act is on `ExpenseReport` (`canBe…By`). `PayrollRunController::generate()` puts approved reports in
+  `inputs['reimbursements']` and sets `payslip_id`; they stay out of gross, contributions, tax and cost.
+- Payroll rates by year: `PayrollRates::get($key, $year)` / `forYear()` for the current company, `legal($year)` without one; never `config('payroll…')` for a rate.
+  A new law = an entry in `config/payroll.php` `years` (only what changes, source in a comment). `companies.payroll_settings` = the company's own changes by year (`PayrollRates::store()`).
+- Tax return (7.4): figures only from locked payslips (`AnnualTaxReturn`); `tax_returns` holds codes, payments, filing. `TaxReturnXml` follows
+  the DGI spec v2.0 (2015), unverified against the current one: say so wherever it is offered.
 A change of billing cycle waits for the next renewal (`next_billing_cycle`/`_on`) and is applied
 by `Subscription::applyDueChange()`.
 Prices live in `config/billing.php`.

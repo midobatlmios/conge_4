@@ -12,7 +12,7 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Mes bulletins', href: '/setting
 const dh = (v: number) => v.toLocaleString(intlLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** The employee's own payslips, once the month is validated. */
-export default function MyPayslips({ payslips }: { payslips: { id: number; month: string; gross: number; net: number }[] }) {
+export default function MyPayslips({ payslips, years }: { payslips: { id: number; month: string; gross: number; net: number }[]; years: number[] }) {
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={t('Mes bulletins')} />
@@ -48,6 +48,26 @@ export default function MyPayslips({ payslips }: { payslips: { id: number; month
                                 </li>
                             ))}
                         </ul>
+                    )}
+                    {years.length > 0 && (
+                        <>
+                            <HeadingSmall
+                                title={t('Récapitulatifs annuels')}
+                                description={t('Vos revenus et l’impôt retenu sur une année complète, mois par mois.')}
+                            />
+                            <ul className="divide-y rounded-md border">
+                                {years.map((year) => (
+                                    <li key={year} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                                        <span className="font-medium">{t('Année :year', { year })}</span>
+                                        <Button variant="outline" size="sm" asChild>
+                                            <a href={`/recapitulatif-annuel/${year}/pdf`}>
+                                                <Download className="me-2 h-4 w-4" /> {t('PDF')}
+                                            </a>
+                                        </Button>
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
                     )}
                 </div>
             </SettingsLayout>

@@ -7,6 +7,7 @@ use App\Models\Candidate;
 use App\Models\Demande;
 use App\Models\DemandeDocument;
 use App\Models\DemandeEvent;
+use App\Models\ExpenseReport;
 use App\Models\PersonalDataAccess;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -97,6 +98,8 @@ class DataRetention
 
             $leaveIds = $person->demandes()->pluck('id');
             DemandeDocument::whereIn('demande_id', $leaveIds)->get()->each->delete();
+            // Receipts are kept as long as accounts are (10 years), then go with their report.
+            ExpenseReport::where('user_id', $person->id)->get()->each->delete();
             // Query updates: the audit trail must not copy the erased comments again.
             Demande::whereIn('id', $leaveIds)->update(['comment' => null, 'manager_comment' => null]);
             DemandeEvent::where('employee_id', $person->id)->update(['changes' => null]);

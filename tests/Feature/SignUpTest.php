@@ -51,7 +51,7 @@ test('a new company is usable end to end', function () {
     expect($company->name)->toBe('Atelier Fès & Fils')
         ->and($company->billing_cycle)->toBe('yearly')
         ->and($company->terms_accepted_at)->not->toBeNull()
-        ->and($company->payroll_settings)->toEqual(config('payroll'));
+        ->and($company->payroll_settings)->toBeNull();
 
     $admin = User::withoutGlobalScopes()->where('email', 'karim@atelier-fes.example')->sole();
     expect($admin->company_id)->toBe($company->id)

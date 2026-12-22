@@ -5,10 +5,9 @@ namespace App\Services;
 use App\Models\CompanySetting;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
+use App\Services\Concerns\WritesTables;
 use App\Support\PayrollRates;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /**
@@ -19,6 +18,8 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
  */
 class PayrollJournal
 {
+    use WritesTables;
+
     /** @return string Path of a temporary .xlsx file */
     public function toXlsx(PayrollRun $run): string
     {
@@ -47,6 +48,7 @@ class PayrollJournal
             'Net imposable' => fn ($e, $f) => $f['taxable'],
             'IR' => fn ($e, $f) => $f['ir'],
             'Indemnités non imposables' => fn ($e, $f) => $f['exempt_allowances'] ?? 0,
+            'Remboursements de frais' => fn ($e, $f) => $f['reimbursements'] ?? 0,
             'Avances et prêts' => fn ($e, $f) => $f['advances'] ?? 0,
             'Net à payer' => fn ($e, $f) => $f['net'],
             'Charges patronales' => fn ($e, $f) => $f['employer_total'],
@@ -57,7 +59,7 @@ class PayrollJournal
 
         $cnss = $spreadsheet->createSheet()->setTitle('CNSS');
         $this->title($cnss, "Déclaration CNSS — {$period}", 'Aide à la déclaration sur Damancom (pas le fichier officiel BDS). Jours déclarés : 26 pour un mois complet, moins les jours non payés.');
-        $ceiling = (float) PayrollRates::get('cnss_ceiling');
+        $ceiling = (float) PayrollRates::get('cnss_ceiling', $run->month->year);
         $this->table($cnss, ['N° CNSS', 'Nom', 'CIN', 'Jours déclarés', 'Salaire réel', 'Salaire plafonné', 'Part salariale (CNSS + AMO)', 'Part patronale'], $payslips->map(fn (Payslip $p) => [
             $p->figures['employee']['cnss_number'] ?? '',
             $p->figures['employee']['name'],
@@ -79,45 +81,5 @@ class PayrollJournal
     public static function fileName(PayrollRun $run): string
     {
         return 'journal-paie-'.$run->month->format('Y-m').'.xlsx';
-    }
-
-    private function title(Worksheet $sheet, string $title, string $subtitle): void
-    {
-        $sheet->setCellValue('A1', $title);
-        $sheet->setCellValue('A2', $subtitle);
-        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
-        $sheet->getStyle('A2')->getFont()->setItalic(true);
-    }
-
-    /**
-     * @param  list<list<mixed>>  $rows
-     * @param  int  $totalsFrom  0-based index of the first column summed in the total line
-     */
-    private function table(Worksheet $sheet, array $headings, array $rows, int $totalsFrom): void
-    {
-        $last = $this->column(count($headings) - 1);
-        $sheet->fromArray($headings, null, 'A4');
-        $sheet->getStyle("A4:{$last}4")->getFont()->setBold(true);
-        $sheet->getStyle("A4:{$last}4")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E5E7EB');
-        $sheet->fromArray($rows, null, 'A5', true);
-
-        $totalRow = 5 + count($rows);
-        $sheet->setCellValue("A{$totalRow}", 'Total');
-        for ($i = $totalsFrom; $i < count($headings); $i++) {
-            $col = $this->column($i);
-            $sheet->setCellValue("{$col}{$totalRow}", $rows === [] ? 0 : "=SUM({$col}5:{$col}".($totalRow - 1).')');
-        }
-        $sheet->getStyle("A{$totalRow}:{$last}{$totalRow}")->getFont()->setBold(true);
-        $sheet->getStyle("C5:{$last}{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.00');
-
-        for ($i = 0; $i < count($headings); $i++) {
-            $sheet->getColumnDimension($this->column($i))->setAutoSize(true);
-        }
-        $sheet->freezePane('C5');
-    }
-
-    private function column(int $index): string
-    {
-        return \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($index + 1);
     }
 }

@@ -36,7 +36,11 @@ test('the demo company has staff, managers, contracts, folders and a year of lea
         ->and(App\Models\Review::where('recommendation_status', 'pending')->count())->toBe(2)
         // Three offers on the careers page, candidates at every stage.
         ->and(App\Models\JobOffer::open()->count())->toBe(3)
-        ->and(App\Models\Candidate::distinct()->count('stage'))->toBe(6);
+        ->and(App\Models\Candidate::distinct()->count('stage'))->toBe(6)
+        // This year's training plan, last year's payroll validated, expense reports at four steps.
+        ->and(App\Models\Training::count())->toBe(3)
+        ->and(App\Models\PayrollRun::where('status', 'locked')->count())->toBe(12)
+        ->and(App\Models\ExpenseReport::distinct()->count('status'))->toBe(4);
 
     // Sara was promoted: her salary before the promotion is still known (payroll cost).
     $sara = User::with(['contracts', 'careerChanges'])->where('email', 'employe@'.DemoSeeder::DOMAIN)->sole();

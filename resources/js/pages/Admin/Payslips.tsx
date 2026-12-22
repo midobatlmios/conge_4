@@ -28,6 +28,7 @@ type Row = {
     overtime: number;
     taxable_bonuses: number;
     exempt_allowances: number;
+    reimbursements: number;
     advances: number;
     gross: number;
     cnss: number;
@@ -55,6 +56,8 @@ interface PayslipsProps {
     run: Run | null;
     payslips: Row[];
     missing: { id: number; name: string }[];
+    /** Expense reports approved since the payslips were calculated. */
+    expensesWaiting: number;
     runs: { month: string; status_label: string }[];
     bonusPresets: { label: string; taxable: boolean }[];
 }
@@ -77,7 +80,8 @@ const statusClass: Record<Run['status'], string> = {
 };
 
 /** Monthly payroll: prepare, adjust overtime, send for validation, validate (RH / Admin), payslip PDFs. */
-export default function Payslips({ month, run, payslips, missing, runs, bonusPresets }: PayslipsProps) {
+export default function Payslips({ month, run, payslips, missing, expensesWaiting, runs, bonusPresets }: PayslipsProps) {
+    const hasExpenses = payslips.some((row) => row.reimbursements > 0);
     const [editing, setEditing] = useState<Row | null>(null);
     const can = usePermissions();
     const { auth } = usePage<SharedData>().props;
@@ -223,6 +227,17 @@ export default function Payslips({ month, run, payslips, missing, runs, bonusPre
                             <p className="text-muted-foreground text-sm">{t("En attente de validation par RH ou l'administrateur.")}</p>
                         )}
 
+                        {expensesWaiting > 0 && (
+                            <p role="status" className="rounded-md border px-4 py-3 text-sm">
+                                {t(
+                                    ':count note(s) de frais acceptée(s) depuis le calcul : cliquez sur « Recalculer » pour les ajouter aux bulletins.',
+                                    {
+                                        count: expensesWaiting,
+                                    },
+                                )}
+                            </p>
+                        )}
+
                         {missing.length > 0 && (
                             <div
                                 role="status"
@@ -272,6 +287,7 @@ export default function Payslips({ month, run, payslips, missing, runs, bonusPre
                                             <TableHead className="text-end">{t('Brut')}</TableHead>
                                             <TableHead className="text-end">{t('CNSS + AMO')}</TableHead>
                                             <TableHead className="text-end">{t('IR')}</TableHead>
+                                            {hasExpenses && <TableHead className="text-end">{t('Frais')}</TableHead>}
                                             <TableHead className="text-end">{t('Avances')}</TableHead>
                                             <TableHead className="text-end">{t('Net')}</TableHead>
                                             <TableHead className="sr-only">{t('PDF')}</TableHead>
@@ -315,6 +331,11 @@ export default function Payslips({ month, run, payslips, missing, runs, bonusPre
                                                 <TableCell className="text-end font-medium tabular-nums">{dh(row.gross)}</TableCell>
                                                 <TableCell className="text-end tabular-nums">{dh(row.cnss + row.amo)}</TableCell>
                                                 <TableCell className="text-end tabular-nums">{dh(row.ir)}</TableCell>
+                                                {hasExpenses && (
+                                                    <TableCell className="text-end tabular-nums">
+                                                        {row.reimbursements ? dh(row.reimbursements) : '—'}
+                                                    </TableCell>
+                                                )}
                                                 <TableCell className="text-end tabular-nums">{row.advances ? dh(row.advances) : '—'}</TableCell>
                                                 <TableCell className="text-end font-semibold tabular-nums">{dh(row.net)}</TableCell>
                                                 <TableCell className="text-end whitespace-nowrap">

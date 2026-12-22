@@ -49,6 +49,8 @@ const pages: Record<keyof typeof ACCOUNTS, string[]> = {
         '/settings/documents',
         '/settings/attestations',
         '/settings/calendar',
+        '/formations',
+        '/notes-de-frais',
     ],
     manager: ['/equipe'],
     hr: [
@@ -62,6 +64,10 @@ const pages: Record<keyof typeof ACCOUNTS, string[]> = {
         '/admin/holidays',
         '/admin/company',
         '/admin/import',
+        '/admin/formations',
+        '/admin/competences',
+        '/admin/notes-de-frais',
+        '/admin/declaration-ir',
     ],
     admin: ['/admin/privacy', '/admin/privacy/log'],
 };

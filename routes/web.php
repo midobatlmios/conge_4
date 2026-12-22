@@ -28,6 +28,7 @@ use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeeDocumentController;
 use App\Http\Controllers\EmployeeImportController;
 use App\Http\Controllers\EmploymentContractController;
+use App\Http\Controllers\ExpenseReportController;
 use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\IndicatorsController;
 use App\Http\Controllers\LocaleController;
@@ -44,9 +45,12 @@ use App\Http\Controllers\RecruitmentPayController;
 use App\Http\Controllers\ReviewCampaignController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SiteController;
+use App\Http\Controllers\SkillController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\SupportAccessController;
+use App\Http\Controllers\TaxReturnController;
 use App\Http\Controllers\TeamController;
+use App\Http\Controllers\TrainingController;
 use Illuminate\Support\Facades\Route;
 
 // The platform administration, on admin.{domain} (8.28): first, so its
@@ -162,6 +166,23 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/evaluations/{review}/comment', [ReviewController::class, 'submitComment'])->name('reviews.comment');
     Route::put('/evaluations/{review}/close', [ReviewController::class, 'close'])->name('reviews.close');
 
+    // Training (7.2): own sessions and skills; a manager sets their team's levels (checked in the controller).
+    Route::get('/formations', [TrainingController::class, 'mine'])->name('trainings.mine');
+    Route::put('/competences/{skill}/employes/{user}', [SkillController::class, 'assess'])->name('skills.assess');
+
+    // Expense reports (7.3): the employee's own, and the manager's / HR's decision (checked on the report).
+    Route::get('/notes-de-frais', [ExpenseReportController::class, 'index'])->name('expenses.index');
+    Route::post('/notes-de-frais', [ExpenseReportController::class, 'store'])->name('expenses.store');
+    Route::get('/notes-de-frais/{report}', [ExpenseReportController::class, 'show'])->name('expenses.show');
+    Route::put('/notes-de-frais/{report}', [ExpenseReportController::class, 'update'])->name('expenses.update');
+    Route::delete('/notes-de-frais/{report}', [ExpenseReportController::class, 'destroy'])->name('expenses.destroy');
+    Route::post('/notes-de-frais/{report}/depenses', [ExpenseReportController::class, 'storeItem'])->name('expenses.items.store');
+    Route::put('/notes-de-frais/{report}/envoyer', [ExpenseReportController::class, 'submit'])->name('expenses.submit');
+    Route::put('/notes-de-frais/{report}/accepter', [ExpenseReportController::class, 'approve'])->name('expenses.approve');
+    Route::put('/notes-de-frais/{report}/refuser', [ExpenseReportController::class, 'refuse'])->name('expenses.refuse');
+    Route::delete('/depenses/{item}', [ExpenseReportController::class, 'destroyItem'])->name('expenses.items.destroy');
+    Route::get('/depenses/{item}/justificatif', [ExpenseReportController::class, 'receipt'])->name('expenses.items.receipt');
+
     // Recruitment: HR, and hiring managers for their offers (checked in the controller).
     Route::get('/recrutement', [RecruitmentController::class, 'index'])->name('recruitment.index');
     Route::get('/recrutement/offres/nouvelle', [RecruitmentController::class, 'createOffer'])->name('recruitment.offers.create');
@@ -183,6 +204,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // A payslip PDF: HR / Paie / Admin, or its employee once the month is validated.
     Route::get('/bulletins/{payslip}/pdf', [PayrollRunController::class, 'pdf'])->name('payslips.pdf');
+    // One's own yearly income summary (7.4), once the year is complete.
+    Route::get('/recapitulatif-annuel/{year}/pdf', [TaxReturnController::class, 'ownSummary'])->whereNumber('year')->name('income-summary.own');
 
     // A document of an employee's folder: HR (incl. Paie) and the employee themself.
     Route::get('/employee-documents/{document}', [EmployeeDocumentController::class, 'show'])->name('employee-documents.show');
@@ -216,6 +239,15 @@ Route::middleware(['auth', 'verified', 'role:admin,rh,paie'])->prefix('admin')->
     Route::get('/departures/{departure}/certificat', [DepartureController::class, 'certificate'])->name('departures.certificate');
     Route::get('/departures/{departure}/recu', [DepartureController::class, 'receipt'])->name('departures.receipt');
 
+    // Expense reports (7.3): follow-up, and those paid back outside payroll.
+    Route::get('/notes-de-frais', [ExpenseReportController::class, 'manage'])->name('expenses.manage');
+    Route::put('/notes-de-frais/{report}/rembourser', [ExpenseReportController::class, 'payOutside'])->name('expenses.pay-outside');
+
+    // Training plan, a session's participants and the skills matrix (7.2).
+    Route::get('/formations', [TrainingController::class, 'index'])->name('trainings.index');
+    Route::get('/formations/sessions/{session}', [TrainingController::class, 'showSession'])->name('training-sessions.show');
+    Route::get('/competences', [SkillController::class, 'index'])->name('skills.index');
+
     // HR indicators and the year-end report (Excel).
     Route::get('/indicators', [IndicatorsController::class, 'index'])->name('indicators.index');
     Route::get('/indicators/export', [IndicatorsController::class, 'export'])->name('indicators.export');
@@ -230,6 +262,13 @@ Route::middleware(['auth', 'verified', 'role:admin,rh,paie'])->prefix('admin')->
     Route::put('/payslips/{payslip}/inputs', [PayrollRunController::class, 'updateInputs'])->name('payslips.inputs');
     Route::get('/payroll-runs/{run}/journal', [PayrollRunController::class, 'journal'])->name('payroll-runs.journal');
     Route::get('/payroll-runs/{run}/cnss', [PayrollRunController::class, 'cnssFile'])->name('payroll-runs.cnss');
+
+    // Yearly tax return on salaries (7.4, état 9421).
+    Route::get('/declaration-ir', [TaxReturnController::class, 'index'])->name('tax-return.index');
+    Route::put('/declaration-ir/{year}', [TaxReturnController::class, 'update'])->whereNumber('year')->name('tax-return.update');
+    Route::get('/declaration-ir/{year}/excel', [TaxReturnController::class, 'xlsx'])->whereNumber('year')->name('tax-return.xlsx');
+    Route::get('/declaration-ir/{year}/xml', [TaxReturnController::class, 'xml'])->whereNumber('year')->name('tax-return.xml');
+    Route::get('/declaration-ir/{year}/employes/{user}/pdf', [TaxReturnController::class, 'summary'])->whereNumber('year')->name('tax-return.summary');
 
     // Annual review campaigns (progress, recommendations).
     Route::get('/reviews', [ReviewCampaignController::class, 'index'])->name('reviews.index');
@@ -340,6 +379,26 @@ Route::middleware(['auth', 'verified', 'role:admin,rh'])->prefix('admin')->name(
     Route::put('/departures/{departure}/lock', [DepartureController::class, 'lock'])->name('departures.lock');
     Route::put('/departures/{departure}/unlock', [DepartureController::class, 'unlock'])->name('departures.unlock');
     Route::delete('/departures/{departure}', [DepartureController::class, 'destroy'])->name('departures.destroy');
+
+    // Training (7.2): plan, sessions, participants, attendance, OFPPT / CSF refunds; skills.
+    Route::post('/formations', [TrainingController::class, 'store'])->name('trainings.store');
+    Route::put('/formations/{training}', [TrainingController::class, 'update'])->name('trainings.update');
+    Route::delete('/formations/{training}', [TrainingController::class, 'destroy'])->name('trainings.destroy');
+    Route::post('/formations/{training}/sessions', [TrainingController::class, 'storeSession'])->name('training-sessions.store');
+    Route::put('/formations/sessions/{session}', [TrainingController::class, 'updateSession'])->name('training-sessions.update');
+    Route::delete('/formations/sessions/{session}', [TrainingController::class, 'destroySession'])->name('training-sessions.destroy');
+    Route::put('/formations/sessions/{session}/participants', [TrainingController::class, 'updateParticipants'])->name('training-sessions.participants');
+    Route::put('/formations/sessions/{session}/presence', [TrainingController::class, 'updateAttendance'])->name('training-sessions.attendance');
+    Route::put('/formations/sessions/{session}/remboursement', [TrainingController::class, 'updateRefund'])->name('training-sessions.refund');
+    Route::put('/reviews/{review}/formation', [TrainingController::class, 'assignNeed'])->name('reviews.training');
+    Route::post('/competences', [SkillController::class, 'store'])->name('skills.store');
+    Route::put('/competences/{skill}', [SkillController::class, 'update'])->name('skills.update');
+    Route::delete('/competences/{skill}', [SkillController::class, 'destroy'])->name('skills.destroy');
+
+    // Expense categories and their ceilings (7.3).
+    Route::post('/categories-de-frais', [ExpenseReportController::class, 'storeCategory'])->name('expense-categories.store');
+    Route::put('/categories-de-frais/{category}', [ExpenseReportController::class, 'updateCategory'])->name('expense-categories.update');
+    Route::delete('/categories-de-frais/{category}', [ExpenseReportController::class, 'destroyCategory'])->name('expense-categories.destroy');
 
     // Company details printed on attestations.
     Route::get('/company', [CompanyController::class, 'edit'])->name('company.edit');

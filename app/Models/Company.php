@@ -86,14 +86,13 @@ class Company extends Model
         'last_active_at' => 'datetime',
         // Only the leave rules this company changed (App\Support\LeaveRules).
         'leave_settings' => 'array',
-        // Its own copy of config/payroll.php, kept up to date by its Admin (App\Support\PayrollRates).
+        // Only the payroll rates this company changed, by the year they apply from (App\Support\PayrollRates).
         'payroll_settings' => 'array',
     ];
 
     protected static function booted(): void
     {
-        // A new company starts with today's payroll rates and Morocco's national holidays.
-        static::creating(fn (self $company) => $company->payroll_settings ??= config('payroll'));
+        // A new company starts with Morocco's national holidays.
         static::created(fn (self $company) => Holiday::seedNational($company));
         static::saved(function () {
             app(LeaveRules::class)->flush();

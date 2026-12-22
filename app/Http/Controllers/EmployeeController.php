@@ -69,6 +69,9 @@ class EmployeeController extends Controller
             'departure' => $user->departures()->with('locker:id,name')->first()?->present(),
             'departureReasons' => DepartureReason::options(),
             'departureHints' => $this->departureHints($user),
+            // Training sessions and skills (7.2).
+            'trainings' => TrainingController::history($user),
+            'skills' => TrainingController::skillsOf($user),
         ]);
     }
 

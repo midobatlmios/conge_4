@@ -97,16 +97,19 @@
             <tr><td>{{ $line['label'] }}</td><td></td><td></td><td class="r">{{ $dh($line['amount']) }}</td><td></td></tr>
         @endforeach
         <tr class="sub"><td>Salaire brut</td><td></td><td></td><td class="r">{{ $dh($p['gross']) }}</td><td></td></tr>
-        <tr><td>CNSS prestations sociales</td><td class="r">{{ $dh($p['cnss_base']) }}</td><td class="r">{{ $pct(\App\Support\PayrollRates::get('cnss_employee_rate')) }}</td><td></td><td class="r">{{ $dh($p['cnss']) }}</td></tr>
-        <tr><td>AMO</td><td class="r">{{ $dh($p['gross']) }}</td><td class="r">{{ $pct(\App\Support\PayrollRates::get('amo_employee_rate')) }}</td><td></td><td class="r">{{ $dh($p['amo']) }}</td></tr>
+        <tr><td>CNSS prestations sociales</td><td class="r">{{ $dh($p['cnss_base']) }}</td><td class="r">{{ $pct(\App\Support\PayrollRates::get('cnss_employee_rate', $month->year)) }}</td><td></td><td class="r">{{ $dh($p['cnss']) }}</td></tr>
+        <tr><td>AMO</td><td class="r">{{ $dh($p['gross']) }}</td><td class="r">{{ $pct(\App\Support\PayrollRates::get('amo_employee_rate', $month->year)) }}</td><td></td><td class="r">{{ $dh($p['amo']) }}</td></tr>
         <tr><td>Impôt sur le revenu (IR)</td><td class="r">{{ $dh($p['taxable']) }}</td><td class="r">{{ $pct($p['ir_rate']) }}</td><td></td><td class="r">{{ $dh($p['ir']) }}</td></tr>
         @foreach (collect($p['bonus_lines'] ?? [])->where('taxable', false) as $line)
+            <tr><td>{{ $line['label'] }} (non imposable)</td><td></td><td></td><td class="r">{{ $dh($line['amount']) }}</td><td></td></tr>
+        @endforeach
+        @foreach ($p['reimbursement_lines'] ?? [] as $line)
             <tr><td>{{ $line['label'] }} (non imposable)</td><td></td><td></td><td class="r">{{ $dh($line['amount']) }}</td><td></td></tr>
         @endforeach
         @foreach ($p['advance_lines'] ?? [] as $line)
             <tr><td>{{ $line['label'] }}</td><td></td><td></td><td></td><td class="r">{{ $dh($line['amount']) }}</td></tr>
         @endforeach
-        <tr class="sub"><td>Total</td><td></td><td></td><td class="r">{{ $dh($p['gross'] + ($p['exempt_allowances'] ?? 0)) }}</td><td class="r">{{ $dh($p['deductions'] + ($p['advances'] ?? 0)) }}</td></tr>
+        <tr class="sub"><td>Total</td><td></td><td></td><td class="r">{{ $dh($p['gross'] + ($p['exempt_allowances'] ?? 0) + ($p['reimbursements'] ?? 0)) }}</td><td class="r">{{ $dh($p['deductions'] + ($p['advances'] ?? 0)) }}</td></tr>
     </table>
     <p class="small">
         Net imposable : {{ $dh($p['taxable']) }} DH (brut − frais professionnels {{ $pct($p['professional_expenses_rate']) }} soit {{ $dh($p['professional_expenses']) }} DH − CNSS − AMO).

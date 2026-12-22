@@ -7,6 +7,7 @@ use App\Support\CurrentCompany;
 use App\Support\PayrollRates;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -16,19 +17,24 @@ use Inertia\Response;
  * contributions, frais professionnels, IR brackets, seniority and overtime.
  *
  * Shown as the law states them (percentages, annual IR amounts) and stored as
- * PayslipCalculator uses them (fractions, monthly amounts). Changes apply to
- * payslips prepared or recalculated afterwards; locked months keep their figures.
+ * PayslipCalculator uses them (fractions, monthly amounts). One page per year:
+ * a change applies from that year on (see PayrollRates), to payslips prepared
+ * or recalculated afterwards; locked months keep their figures.
  */
 class PayrollRatesController extends Controller
 {
     private const EMPLOYER = ['cnss', 'family', 'training', 'amo'];
 
-    public function edit(PayrollRates $rates): Response
+    public function edit(Request $request, PayrollRates $rates): Response
     {
-        $r = $rates->all();
+        $years = PayrollRates::years();
+        $year = in_array($request->integer('year'), $years, true) ? $request->integer('year') : today()->year;
+        $r = $rates->forYear($year);
 
         return Inertia::render('Admin/PayrollRates', [
+            'years' => $years,
             'rates' => [
+                'year' => $year,
                 'monthly_hours' => $r['monthly_hours'],
                 'days_per_month' => $r['days_per_month'],
                 'cnss_employee_rate' => self::percent($r['cnss_employee_rate']),
@@ -66,6 +72,7 @@ class PayrollRatesController extends Controller
         $amount = ['required', 'numeric', 'min:0', 'max:100000000'];
 
         $request->validate([
+            'year' => ['required', 'integer', Rule::in(PayrollRates::years())],
             'monthly_hours' => ['required', 'integer', 'min:1', 'max:400'],
             'days_per_month' => ['required', 'integer', 'min:1', 'max:31'],
             'cnss_employee_rate' => $percent,
@@ -110,9 +117,9 @@ class PayrollRatesController extends Controller
             }
         })->validate();
 
-        $stored = $rates->all();
-        $company = Company::query()->findOrFail($current->idOrFail());
-        $company->payroll_settings = [
+        $year = $request->integer('year');
+        $stored = $rates->forYear($year);
+        PayrollRates::store(Company::query()->findOrFail($current->idOrFail()), $year, [
             ...$stored,
             'monthly_hours' => (int) $request->input('monthly_hours'),
             'days_per_month' => (int) $request->input('days_per_month'),
@@ -140,10 +147,9 @@ class PayrollRatesController extends Controller
                 ->mapWithKeys(fn (array $s) => [(int) $s['years'] => self::fraction($s['rate'])])->all(),
             'overtime_rates' => collect($request->input('overtime'))
                 ->mapWithKeys(fn (array $o) => [(string) $o['majoration'] => (float) $o['factor']])->all(),
-        ];
-        $company->save();
+        ]);
 
-        return back()->with('success', 'Taux de paie enregistrés. Ils s\'appliquent aux bulletins préparés ou recalculés à partir de maintenant.');
+        return back()->with('success', __('Taux de paie :year enregistrés. Les bulletins préparés ou recalculés à partir de maintenant les utilisent.', ['year' => $year]));
     }
 
     private static function percent(float|int $fraction): float

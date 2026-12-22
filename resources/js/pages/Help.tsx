@@ -116,10 +116,27 @@ const GUIDES: Guide[] = [
                 title: 'Documents, attestations, bulletins',
                 steps: [
                     'Paramètres → « Mes attestations » : demandez une attestation de travail ou de salaire, puis téléchargez-la une fois délivrée. Son QR code permet à la banque ou au consulat de vérifier qu’elle est authentique ; seules vos initiales y sont affichées.',
-                    'Paramètres → « Mes bulletins » : vos bulletins de paie, une fois la paie du mois validée.',
+                    'Paramètres → « Mes bulletins » : vos bulletins de paie, une fois la paie du mois validée, et le récapitulatif de chaque année terminée (revenus et impôt retenu).',
                     'Paramètres → « Données personnelles » et « Mes documents » : votre dossier (lecture seule ; une erreur ? signalez-la aux RH).',
                 ],
                 link: { href: '/settings/attestations', label: 'Mes attestations' },
+            },
+            {
+                title: 'Se faire rembourser des frais',
+                steps: [
+                    '« Notes de frais » → « Créer la note » (un déplacement, un mois), puis ajoutez chaque dépense avec la photo ou le PDF du justificatif.',
+                    '« Envoyer pour validation » : votre responsable accepte, puis les RH. En cas de refus, le motif s’affiche ; corrigez et renvoyez.',
+                    'Le montant accepté est ajouté à votre prochain bulletin, sans cotisations ni impôt. Une dépense au-dessus du plafond de sa catégorie est remboursée jusqu’au plafond.',
+                ],
+                link: { href: '/notes-de-frais', label: 'Notes de frais' },
+            },
+            {
+                title: 'Formations et compétences',
+                steps: [
+                    '« Formations » : vos sessions à venir et passées, et vos compétences de 1 (débutant) à 4 (expert). Une inscription vous est notifiée.',
+                    'Un besoin de formation ? Parlez-en pendant l’entretien annuel : les RH le retrouvent dans le plan de formation.',
+                ],
+                link: { href: '/formations', label: 'Formations' },
             },
             {
                 title: 'Langue et calendrier',
@@ -166,6 +183,14 @@ const GUIDES: Guide[] = [
                     'Après l’auto-évaluation, évaluez chaque objectif de l’année, donnez votre appréciation, fixez 3 à 5 objectifs pour l’année suivante (100 % au total).',
                     'Vous pouvez recommander une promotion ou une augmentation : seuls les RH la voient et décident.',
                 ],
+            },
+            {
+                title: 'Notes de frais et compétences',
+                steps: [
+                    '« Notes de frais », « À valider » : ouvrez la note, vérifiez les justificatifs, puis acceptez (elle passe aux RH) ou refusez avec un motif.',
+                    '« Formations », « Compétences de mon équipe » : fixez le niveau de chacun, de 1 à 4. Il est visible par l’employé.',
+                ],
+                link: { href: '/notes-de-frais', label: 'Notes de frais' },
             },
             {
                 title: 'Recrutement',
@@ -223,6 +248,25 @@ const GUIDES: Guide[] = [
                 link: { href: '/admin/payslips', label: 'Bulletins de paie' },
             },
             {
+                title: 'Plan de formation',
+                steps: [
+                    '« Plan de formation » : les formations de l’année, leur budget et leurs sessions. Plus bas, les besoins notés en entretien annuel : liez chacun à une formation, ou créez-la.',
+                    'Dans une session : inscrivez les participants (ceux qui ont exprimé le besoin sont signalés), puis notez la présence à partir du premier jour. Si la formation développe une compétence, le niveau atteint va dans la matrice.',
+                    '« Remboursement OFPPT » : suivez le dossier (à déposer, déposé, remboursé). L’application ne calcule ni le taux ni le plafond : ils sont fixés par l’OFPPT, à vérifier auprès de sa cellule CSF, comme la date limite affichée.',
+                    '« Compétences » : la liste des compétences suivies et le niveau de chaque employé.',
+                ],
+                link: { href: '/admin/formations', label: 'Plan de formation' },
+            },
+            {
+                title: 'Notes de frais',
+                steps: [
+                    '« Suivi des notes de frais » : fixez d’abord les catégories et leurs plafonds (aucun plafond au départ).',
+                    'Après le responsable, vous décidez. Vous pouvez changer le montant accepté de chaque dépense, sans dépasser le montant dépensé.',
+                    'Une note acceptée part sur le prochain bulletin préparé ou recalculé. « Remboursée hors paie » : pour un virement ou des espèces, elle ne va alors plus sur un bulletin.',
+                ],
+                link: { href: '/admin/notes-de-frais', label: 'Suivi des notes de frais' },
+            },
+            {
                 title: 'Chaque année',
                 steps: [
                     'Dès l’annonce officielle : ajoutez les fêtes religieuses dans « Jours fériés » (sans cocher « chaque année »).',
@@ -277,9 +321,20 @@ const GUIDES: Guide[] = [
                 ],
             },
             {
+                title: 'Déclaration annuelle (état 9421)',
+                steps: [
+                    '« Déclaration annuelle IR », en janvier et février : les montants de l’année par personne, repris des bulletins validés. Complétez d’abord ce qui est signalé (mois non validés, CIN, N° CNSS, adresse).',
+                    'Saisissez les codes de la DGI (commune, taux de frais professionnels) et la date de chaque versement mensuel de l’IR, puis téléchargez le fichier XML ou l’Excel pour le comptable.',
+                    'Importez le fichier sur Simpl-IR et contrôlez le brouillon : le format suit une version ancienne du cahier des charges. La déclaration n’est déposée qu’une fois validée et signée sur Simpl-IR, avant le 1er mars.',
+                    'Les soldes de tout compte sont payés hors bulletin : ajoutez leur part imposable à la main.',
+                ],
+                link: { href: '/admin/declaration-ir', label: 'Déclaration annuelle IR' },
+            },
+            {
                 title: 'À savoir',
                 steps: [
-                    'Les taux CNSS, AMO et IR sont dans config/payroll.php : faites-les vérifier par votre comptable, en particulier chaque mois de janvier (loi de finances).',
+                    'Les taux CNSS, AMO et IR dépendent de l’année du bulletin. Ceux des lois de finances publiées sont déjà saisis (le barème de l’IR change chaque année jusqu’en 2031) ; l’Administrateur les contrôle et les modifie dans « Taux de paie ».',
+                    'Faites-les vérifier par votre comptable chaque année en janvier.',
                 ],
             },
         ],

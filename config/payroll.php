@@ -1,12 +1,19 @@
 <?php
 
 /*
-| Moroccan payroll rates used to compute payslips (PayslipCalculator).
-| They change with the finance law (loi de finances) and CNSS decisions:
-| have them checked by the company's accountant every January. Amounts in MAD.
+| Moroccan payroll rates used to compute payslips (PayslipCalculator). Amounts in MAD.
+|
+| The rates below are those of 'first_year' (and of any month before it). They
+| change with the finance law (loi de finances) and CNSS decisions: add what
+| changes to 'years', under the first year it applies to. A payslip uses the
+| rates of its own month's year, so an old month keeps its figures when it is
+| recalculated. Read them through App\Support\PayrollRates, never directly.
+| Have them checked by an accountant every January.
 */
 
 return [
+    'first_year' => 2025,
+
     // Legal monthly hours (44 h × 52 weeks ÷ 12): hourly rate = monthly salary ÷ this.
     'monthly_hours' => 191,
 
@@ -59,4 +66,63 @@ return [
     // Family deduction from the IR: per dependent (spouse if married, children), capped.
     'family_deduction_per_person' => 500 / 12,
     'family_deduction_max_persons' => 6,
+
+    /*
+    | What changed since, by the year it applies from (income earned from 1 January
+    | of that year). The amounts to deduct are not in the law: they follow from the
+    | brackets (PayrollRatesTest checks that the tax never jumps between two of them).
+    */
+    'years' => [
+        // Loi de finances 2026, CGI art. 74-I (circular n° 737): 600 DH per dependent, 3 600 at most.
+        2026 => [
+            'family_deduction_per_person' => 600 / 12,
+        ],
+
+        // Loi de finances 2027 n° 60-26 (Bulletin officiel n° 7568 bis, 11 December 2026):
+        // art. 59-I (45 % for everyone, 35 000 at most), art. 74-I (700 DH, 4 200 at most)
+        // and art. 247-XXXXVII (a barème per year until 2030, then the one of art. 73-I).
+        2027 => [
+            'professional_expenses' => ['threshold_monthly' => 6500, 'low_rate' => 0.45, 'high_rate' => 0.45, 'cap_monthly' => 35000 / 12],
+            'family_deduction_per_person' => 700 / 12,
+            'ir_brackets' => [
+                [60000 / 12, 0.00, 0],
+                [80000 / 12, 0.10, 6000 / 12],
+                [100000 / 12, 0.20, 14000 / 12],
+                [180000 / 12, 0.34, 28000 / 12],
+                [PHP_FLOAT_MAX, 0.37, 33400 / 12],
+            ],
+        ],
+        2028 => [
+            'ir_brackets' => [
+                [60000 / 12, 0.00, 0],
+                [100000 / 12, 0.10, 6000 / 12],
+                [200000 / 12, 0.25, 21000 / 12],
+                [PHP_FLOAT_MAX, 0.37, 45000 / 12],
+            ],
+        ],
+        2029 => [
+            'ir_brackets' => [
+                [60000 / 12, 0.00, 0],
+                [130000 / 12, 0.10, 6000 / 12],
+                [200000 / 12, 0.20, 19000 / 12],
+                [PHP_FLOAT_MAX, 0.35, 49000 / 12],
+            ],
+        ],
+        2030 => [
+            'ir_brackets' => [
+                [60000 / 12, 0.00, 0],
+                [150000 / 12, 0.10, 6000 / 12],
+                [200000 / 12, 0.20, 21000 / 12],
+                [PHP_FLOAT_MAX, 0.30, 41000 / 12],
+            ],
+        ],
+        2031 => [
+            'ir_brackets' => [
+                [60000 / 12, 0.00, 0],
+                [150000 / 12, 0.10, 6000 / 12],
+                [500000 / 12, 0.20, 21000 / 12],
+                [PHP_FLOAT_MAX, 0.30, 71000 / 12],
+            ],
+        ],
+    ],
 ];

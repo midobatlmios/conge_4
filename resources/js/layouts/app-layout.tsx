@@ -31,6 +31,7 @@ import {
     FileText,
     Filter,
     Gauge,
+    GraduationCap,
     Grid3x3,
     Landmark,
     LayoutDashboard,
@@ -38,8 +39,10 @@ import {
     MessagesSquare,
     Network,
     Percent,
+    Receipt,
     Settings,
     ShieldCheck,
+    Sparkles,
     UsersRound,
     Wallet,
     X,
@@ -252,6 +255,16 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                 </NavLink>
                             </li>
                             <li>
+                                <NavLink href="/formations" onNavigate={() => setSidebarOpen(false)}>
+                                    <GraduationCap className="h-4 w-4" /> {t('Formations')}
+                                </NavLink>
+                            </li>
+                            <li>
+                                <NavLink href="/notes-de-frais" onNavigate={() => setSidebarOpen(false)}>
+                                    <Receipt className="h-4 w-4" /> {t('Notes de frais')}
+                                </NavLink>
+                            </li>
+                            <li>
                                 <NavLink href="/aide" onNavigate={() => setSidebarOpen(false)}>
                                     <CircleHelp className="h-4 w-4" /> {t('Aide')}
                                 </NavLink>
@@ -357,6 +370,16 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                         </NavLink>
                                     </li>
                                     <li>
+                                        <NavLink href="/admin/formations" onNavigate={() => setSidebarOpen(false)}>
+                                            <GraduationCap className="h-4 w-4" /> {t('Plan de formation')}
+                                        </NavLink>
+                                    </li>
+                                    <li>
+                                        <NavLink href="/admin/competences" onNavigate={() => setSidebarOpen(false)}>
+                                            <Sparkles className="h-4 w-4" /> {t('Compétences')}
+                                        </NavLink>
+                                    </li>
+                                    <li>
                                         <NavLink href="/admin/attendance" onNavigate={() => setSidebarOpen(false)}>
                                             <Clock className="h-4 w-4" /> {t('Pointage')}
                                         </NavLink>
@@ -364,6 +387,16 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                     <li>
                                         <NavLink href="/admin/payslips" onNavigate={() => setSidebarOpen(false)}>
                                             <Wallet className="h-4 w-4" /> {t('Bulletins de paie')}
+                                        </NavLink>
+                                    </li>
+                                    <li>
+                                        <NavLink href="/admin/declaration-ir" onNavigate={() => setSidebarOpen(false)}>
+                                            <Landmark className="h-4 w-4" /> {t('Déclaration annuelle IR')}
+                                        </NavLink>
+                                    </li>
+                                    <li>
+                                        <NavLink href="/admin/notes-de-frais" onNavigate={() => setSidebarOpen(false)}>
+                                            <Receipt className="h-4 w-4" /> {t('Suivi des notes de frais')}
                                         </NavLink>
                                     </li>
                                     <li>

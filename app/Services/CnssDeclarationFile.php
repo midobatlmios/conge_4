@@ -50,7 +50,7 @@ class CnssDeclarationFile
         // B02: declared employees.
         $t = ['count' => 0, 'ids' => 0, 'days' => 0, 'real' => 0, 'capped' => 0, 'ctr' => 0];
         foreach ($known as $p) {
-            [$id, $days, $real, $capped] = $this->amounts($p);
+            [$id, $days, $real, $capped] = $this->amounts($p, $run->month->year);
             $ctr = $id + $days + $real + $capped;
             $lines[] = $this->line('B02', $affiliate, $period, $this->num($id, 9), $this->alpha($p->figures['employee']['name'], 60),
                 $this->num(0, 2), $this->num(0, 6), $this->num(0, 6), $this->num(0, 6), $this->num(0, 6),
@@ -63,7 +63,7 @@ class CnssDeclarationFile
         // B04: new employees, not registered yet (identified by their CIN).
         $n = ['count' => 0, 'days' => 0, 'real' => 0, 'capped' => 0, 'ctr' => 0];
         foreach ($new as $p) {
-            [, $days, $real, $capped] = $this->amounts($p);
+            [, $days, $real, $capped] = $this->amounts($p, $run->month->year);
             $ctr = $days + $real + $capped;
             $lines[] = $this->line('B04', $affiliate, $period, $this->num(0, 9), $this->alpha($p->figures['employee']['name'], 60),
                 $this->alpha($p->figures['employee']['cin'] ?? '', 8), $this->num($days, 2), $this->num($real, 13), $this->num($capped, 9), $this->num($ctr, 19));
@@ -85,7 +85,7 @@ class CnssDeclarationFile
     }
 
     /** @return array{0: int, 1: int, 2: int, 3: int} CNSS number, declared days, real and capped salary in centimes. */
-    private function amounts(Payslip $p): array
+    private function amounts(Payslip $p, int $year): array
     {
         $f = $p->figures;
         $gross = (float) $f['gross'];
@@ -94,7 +94,7 @@ class CnssDeclarationFile
             (int) preg_replace('/\D/', '', (string) ($f['employee']['cnss_number'] ?? '0')),
             min(26, (int) ($f['cnss_days'] ?? 26)),
             (int) round($gross * 100),
-            (int) round(min($gross, (float) PayrollRates::get('cnss_ceiling')) * 100),
+            (int) round(min($gross, (float) PayrollRates::get('cnss_ceiling', $year)) * 100),
         ];
     }
 

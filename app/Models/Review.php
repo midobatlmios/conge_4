@@ -46,6 +46,7 @@ class Review extends Model
         'overall_rating', 'manager_feedback', 'strengths', 'improvements', 'training_needs', 'interview_on', 'reviewed_by',
         'employee_comment',
         'recommendation', 'recommended_job_title', 'recommended_salary', 'recommendation_reason', 'recommendation_status', 'career_change_id',
+        'training_id',
         'closed_by', 'closed_at',
     ];
 
@@ -76,6 +77,12 @@ class Review extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    /** The training of the plan that answers this review's training needs (7.2). */
+    public function training(): BelongsTo
+    {
+        return $this->belongsTo(Training::class);
     }
 
     /** The manager's side: their manager, today's delegate, or HR (never the employee). */

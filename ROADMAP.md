@@ -124,7 +124,7 @@ See also 4.5 (installable on phone) and 4.6 (Arabic / English).
 ## 7. Complete SIRH: remaining modules
 
 What a full SIRH still has that this app does not yet. Each item is new;
-only 7.1 is built so far.
+only 7.1 to 7.4 are built so far.
 
 ### Whole employee lifecycle (do first)
 
@@ -134,9 +134,9 @@ only 7.1 is built so far.
 | 7.1a | ✅ (done: `ChecklistTemplateItem` / `Checklist` / `ChecklistTask`, defaults in `ChecklistKind::defaults()` on first use; owner ticks from the dashboard or the file) Arrival and departure checklists: a template per company (task, owner = RH / manager / employee / a named person such as IT, due N days from the hire date or last day), started from the employee file; owners tick their tasks on the dashboard; HR sees open checklists on « Arrivées et départs » | Only the owner or HR ticks a task; isolation tested | M |
 | 7.1b | ✅ (done: `Departure`, `App\Services\FinalSettlement`, figures in `config/offboarding.php`; HR edits each line, locks, may reopen) Departure: reason, notice (suggested from category and seniority), last day; starts the departure checklist; final settlement computed (prorated last month unless already on a locked payslip, leave not taken × salary ÷ 26, notice not worked, art. 53 severance for a dismissal after 6 months) and adjustable by HR, then locked | Each line tested on fixed data; B can't see A's departures | M |
 | 7.1c | ✅ (done: `pdf.work-certificate`, `pdf.settlement-receipt`, `departures:close` daily 01:00) PDFs: certificat de travail (art. 72) and reçu pour solde de tout compte (art. 73–76, 60-day mention) once locked; `departures:close` deactivates accounts after their last day and closes the open contract | Command tested; PDFs 404 for company B | S |
-| 7.2 | **Training (formation)**: yearly training plan, sessions, participants, attendance, cost; links to "training needs" from annual reviews; OFPPT / CSF refund tracking (contrats spéciaux de formation); skills matrix per employee | Second most asked module after payroll; feeds performance | M |
-| 7.3 | **Expense reports (notes de frais)**: employee submits with receipt photo → manager → HR approves; categories and ceilings; approved amounts added to the next payslip as a non-taxable reimbursement | Daily need, and plugs straight into payroll | M |
-| 7.4 | **Yearly tax filing (état 9421 / Simpl-IR)**: annual income-tax return built from locked payslips (XML/EDI export to verify on the DGI portal), plus each employee's yearly income summary | Legal yearly obligation; completes payroll | M |
+| 7.2 | ✅ (done: « Plan de formation », « Compétences », « Formations »; `Training` / `TrainingSession` / `TrainingParticipant` / `Skill` / `EmployeeSkill`; needs linked by `reviews.training_id`; the refund is tracked, never computed: OFPPT rates to check) **Training (formation)**: yearly training plan, sessions, participants, attendance, cost; links to "training needs" from annual reviews; OFPPT / CSF refund tracking (contrats spéciaux de formation); skills matrix per employee | Second most asked module after payroll; feeds performance | M |
+| 7.3 | ✅ (done: « Notes de frais », `ExpenseReport` / `ExpenseItem` / `ExpenseCategory`; `inputs.reimbursements` on the payslip, outside gross, contributions, tax and payroll cost; or paid back outside payroll) **Expense reports (notes de frais)**: employee submits with receipt photo → manager → HR approves; categories and ceilings; approved amounts added to the next payslip as a non-taxable reimbursement | Daily need, and plugs straight into payroll | M |
+| 7.4 | ✅ (done: « Déclaration annuelle IR », `AnnualTaxReturn`, `TaxReturnXml` from the 2015 specification v2.0: codes and format to verify on Simpl-IR; Excel; yearly summary PDF for HR and the employee) **Yearly tax filing (état 9421 / Simpl-IR)**: annual income-tax return built from locked payslips (XML/EDI export to verify on the DGI portal), plus each employee's yearly income summary | Legal yearly obligation; completes payroll | M |
 
 ### HR administration
 
@@ -214,7 +214,7 @@ the trait, turn app-wide unique indexes into `(company_id, …)`, fix any raw
 | 8.12 | Employee record: profiles (`cin_hash` unique per company), contracts, career changes, employee documents | Encrypted fields unchanged | M |
 | 8.13 | Attestations | Numbering `ATT-YYYY-NNNN` per company | S |
 | 8.14 | Payroll runs + payslips | Journal, CNSS list and e-BDS file only for the run's company | M |
-| 8.15 | Payroll rates per company: `config/payroll.php` → company settings (defaults copied at creation), editable by Admin | Payslip calculator reads company rates | M |
+| 8.15 | Payroll rates per company: `config/payroll.php` → company settings (defaults copied at creation; since 2026-12-22 only the company's own changes, by year), editable by Admin | Payslip calculator reads company rates | M |
 | 8.16 | Performance: campaigns, reviews, objectives | One open campaign per company | S |
 | 8.17 | Recruitment: job offers (slug unique per company), candidates, interviews; careers page shows only the company's offers | Public page has no logged-in user — company from the URL (until 8.23: #1) | M |
 | 8.18 | Data protection: access log, retention, export; `privacy:retention` loops over companies | Each company's CNDP number/contact | S |

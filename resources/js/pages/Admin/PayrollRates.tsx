@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { t } from '@/lib/i18n';
 import { type BreadcrumbItem } from '@/types';
-import { Head, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import { Info } from 'lucide-react';
 import { FormEvent, ReactNode } from 'react';
 
@@ -27,6 +27,7 @@ type Bracket = {
 };
 
 type Rates = {
+    year: number;
     monthly_hours: Num;
     days_per_month: Num;
     cnss_employee_rate: Num;
@@ -89,8 +90,15 @@ function Section({ title, description, children }: { title: string; description?
     );
 }
 
-/** The company's payroll rates (Administrateur): checked every January with the accountant. */
-export default function PayrollRates({ rates }: { rates: Rates }) {
+type PayrollRatesProps = { years: number[]; rates: Rates };
+
+/** The company's payroll rates (Administrateur), one page per year: checked every January with the accountant. */
+export default function PayrollRates(props: PayrollRatesProps) {
+    // A new form for each year, not the previous year's values.
+    return <RatesForm key={props.rates.year} {...props} />;
+}
+
+function RatesForm({ years, rates }: PayrollRatesProps) {
     const form = useForm<Rates>(rates);
     const errors = form.errors as Record<string, string | undefined>;
     const set =
@@ -110,13 +118,27 @@ export default function PayrollRates({ rates }: { rates: Rates }) {
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={t('Taux de paie')} />
             <form onSubmit={submit} className="container mx-auto max-w-3xl space-y-6 px-4 py-10">
-                <div>
-                    <h1 className="text-2xl font-bold">{t('Taux de paie')}</h1>
-                    <p className="text-muted-foreground mt-1 text-sm">
-                        {t(
-                            'Les taux utilisés pour calculer les bulletins. Ils changent avec la loi de finances et les décisions de la CNSS : faites-les vérifier par votre comptable chaque année en janvier.',
-                        )}
-                    </p>
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="max-w-xl">
+                        <h1 className="text-2xl font-bold">{t('Taux de paie :year', { year: rates.year })}</h1>
+                        <p className="text-muted-foreground mt-1 text-sm">
+                            {t(
+                                'Un bulletin utilise les taux de l’année de son mois. Ceux des lois de finances publiées sont déjà saisis : faites-les vérifier par votre comptable chaque année en janvier.',
+                            )}
+                        </p>
+                    </div>
+                    <select
+                        aria-label={t('Année')}
+                        className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+                        value={rates.year}
+                        onChange={(event) => router.get('/admin/payroll-rates', { year: event.target.value })}
+                    >
+                        {years.map((option) => (
+                            <option key={option} value={option}>
+                                {option}
+                            </option>
+                        ))}
+                    </select>
                 </div>
 
                 <div
@@ -124,7 +146,12 @@ export default function PayrollRates({ rates }: { rates: Rates }) {
                     className="flex items-start gap-3 rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-300"
                 >
                     <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                    <p>{t('Les changements s’appliquent aux bulletins préparés ou recalculés ensuite ; les mois validés gardent leurs montants.')}</p>
+                    <p>
+                        {t(
+                            'Un changement vaut pour :year et les années suivantes, jusqu’à ce qu’une loi ou vous-même changiez ce taux. Il s’applique aux bulletins préparés ou recalculés ensuite ; les mois validés gardent leurs montants.',
+                            { year: rates.year },
+                        )}
+                    </p>
                 </div>
 
                 <Section title={t('Cotisations salariales')}>

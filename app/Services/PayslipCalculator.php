@@ -13,8 +13,8 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 
 /**
- * Moroccan payslip for one employee and month, with the rates of
- * config/payroll.php:
+ * Moroccan payslip for one employee and month, with the rates of that month's
+ * year (PayrollRates: config/payroll.php and the company's own changes):
  *
  *   base salary (prorated to the working days employed that month)
  * − unpaid leave and unjustified absences (one day = monthly salary ÷ 26)
@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * − IR: (gross − frais professionnels − CNSS − AMO) through the monthly
  *   barème, minus the family deduction (spouse if married + children, max 6)
  * + allowances that are not taxable (transport, panier… within legal caps)
+ * + approved expense reports (7.3: money paid back, neither gross nor payroll cost)
  * − advances and loan instalments
  * = net to pay
  *
@@ -77,7 +78,7 @@ class PayslipCalculator
             'month_days' => $monthDays,
             'employed_days' => min($employedDays, $monthDays),
             'hire_date' => $user->hire_date?->toDateString(),
-            'dependents' => min($dependents, (int) PayrollRates::get('family_deduction_max_persons')),
+            'dependents' => min($dependents, (int) PayrollRates::get('family_deduction_max_persons', $start->year)),
             'overtime_hours' => $overtime,
             'overtime_from_attendance' => $overtime,
             'unpaid_days' => $unpaid,
@@ -88,6 +89,8 @@ class PayslipCalculator
             'adjusted' => ['overtime' => false, 'unpaid' => false, 'absent' => false],
             'bonuses' => [],
             'advances' => [],
+            // Approved expense reports paid back this month: [report_id, label, amount] (PayrollRunController).
+            'reimbursements' => [],
         ];
     }
 
@@ -99,8 +102,8 @@ class PayslipCalculator
      */
     public function compute(array $inputs, CarbonInterface $month): array
     {
-        $c = app(PayrollRates::class)->all();
         $end = Carbon::parse($month)->endOfMonth()->startOfDay();
+        $c = app(PayrollRates::class)->forYear($end->year);
         $round = fn (float $value) => round($value, 2);
 
         $ratio = $inputs['month_days'] > 0 ? $inputs['employed_days'] / $inputs['month_days'] : 0;
@@ -119,6 +122,8 @@ class PayslipCalculator
         $exemptAllowances = $round(array_sum(array_column(array_filter($bonusLines, fn ($l) => ! $l['taxable']), 'amount')));
         $advanceLines = array_values(array_map(fn (array $line) => ['label' => $line['label'], 'amount' => $round((float) $line['amount'])], $inputs['advances'] ?? []));
         $advances = $round(array_sum(array_column($advanceLines, 'amount')));
+        $reimbursementLines = array_values(array_map(fn (array $line) => ['label' => $line['label'], 'amount' => $round((float) $line['amount'])], $inputs['reimbursements'] ?? []));
+        $reimbursements = $round(array_sum(array_column($reimbursementLines, 'amount')));
 
         $years = $inputs['hire_date'] ? (int) Carbon::parse($inputs['hire_date'])->diffInYears($end) : 0;
         $seniorityRate = 0.0;
@@ -161,8 +166,8 @@ class PayslipCalculator
         $familyDeduction = $round($inputs['dependents'] * $c['family_deduction_per_person']);
         $ir = $round(max(0, $irGross - $familyDeduction));
 
-        // Net pay: after contributions and tax, plus exempt allowances, minus advances.
-        $netBeforeAdvances = $round($gross - $cnss - $amo - $ir + $exemptAllowances);
+        // Net pay: after contributions and tax, plus exempt allowances and expenses paid back, minus advances.
+        $netBeforeAdvances = $round($gross - $cnss - $amo - $ir + $exemptAllowances + $reimbursements);
         $net = $round($netBeforeAdvances - $advances);
         // CNSS declared days: 26 for a full month, minus unpaid and absent days.
         $cnssDays = max(0, (int) round($c['days_per_month'] * $ratio - $unpaidDays - $absentDays));
@@ -188,6 +193,8 @@ class PayslipCalculator
             'exempt_allowances' => $exemptAllowances,
             'advance_lines' => $advanceLines,
             'advances' => $advances,
+            'reimbursement_lines' => $reimbursementLines,
+            'reimbursements' => $reimbursements,
             'net_before_advances' => $netBeforeAdvances,
             'cnss_days' => $cnssDays,
             'seniority_years' => $years,
