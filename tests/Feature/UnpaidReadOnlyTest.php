@@ -44,7 +44,7 @@ function asPlatformAdmin(): void
 
 function paymentUrl(Invoice $invoice): string
 {
-    return 'http://'.CompanyHost::adminHost().'/entreprises/'.$invoice->company_id.'/factures/'.$invoice->id.'/paiement';
+    return CompanyHost::adminUrl('/entreprises/'.$invoice->company_id.'/factures/'.$invoice->id.'/paiement');
 }
 
 test('15 days after the due date, an unpaid invoice makes the space read-only', function () {
@@ -135,10 +135,10 @@ test('only platform admins record payments, and only for the company\'s own invo
     $other = invoiceFor($this->a->company, '2026-12-16');
 
     $this->actingAs($this->b->admin)->post(paymentUrl($invoice), ['paid_on' => '2027-01-19', 'method' => 'virement'])
-        ->assertRedirect('http://'.CompanyHost::adminHost().'/login');
+        ->assertRedirect(CompanyHost::adminUrl('/login'));
 
     asPlatformAdmin();
-    $wrongCompany = 'http://'.CompanyHost::adminHost().'/entreprises/'.$this->b->company->id.'/factures/'.$other->id.'/paiement';
+    $wrongCompany = CompanyHost::adminUrl('/entreprises/'.$this->b->company->id.'/factures/'.$other->id.'/paiement');
     $this->post($wrongCompany, ['paid_on' => '2027-01-19', 'method' => 'virement'])->assertNotFound();
 
     expect($invoice->fresh()->paid_on)->toBeNull()->and($other->fresh()->paid_on)->toBeNull();
@@ -153,7 +153,7 @@ test('the Abonnement page and the platform show each invoice\'s payment', functi
     expect($issued->pluck('status', 'from')->sortKeys()->all())->toBe(['2026-10-01' => 'paid', '2026-11-01' => 'late', '2026-12-01' => 'due']);
 
     asPlatformAdmin();
-    $props = $this->get('http://'.CompanyHost::adminHost().'/entreprises/'.$this->b->company->id)->inertiaPage()['props'];
+    $props = $this->get(CompanyHost::adminUrl('/entreprises/'.$this->b->company->id))->inertiaPage()['props'];
     expect($props['overdue'])->toBe(Invoice::withoutGlobalScopes()->whereDate('period_start', '2026-11-01')->value('number'))
         ->and(collect($props['invoices'])->firstWhere('status', 'paid'))->toMatchArray(['payment_method' => 'Virement', 'payment_reference' => 'VIR-9']);
 });

@@ -86,6 +86,7 @@ class DemoSeeder extends Seeder
         $this->call(DemoRecruitmentSeeder::class);
         $this->call(DemoTrainingSeeder::class);
         $this->call(DemoPayrollSeeder::class);
+        $this->call(DemoHrAdministrationSeeder::class);
     }
 
     /**

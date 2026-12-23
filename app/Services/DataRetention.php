@@ -7,6 +7,7 @@ use App\Models\Candidate;
 use App\Models\Demande;
 use App\Models\DemandeDocument;
 use App\Models\DemandeEvent;
+use App\Models\EquipmentHandover;
 use App\Models\ExpenseReport;
 use App\Models\PersonalDataAccess;
 use App\Models\User;
@@ -18,9 +19,9 @@ use Illuminate\Support\Str;
 /**
  * Retention of personal data (loi 09-08), durations in config/conge.php:
  * 1. medical certificates of sick leave, some years after the leave;
- * 2. personal data, document folder and attestations of a former employee,
- *    some years after departure;
- * 3. then the former employee's identity (anonymization). Leave history stays
+ * 2. personal data, document folder, attestations, disciplinary cases and
+ *    medical visits of a former employee, some years after departure;
+ * 3. then the former employee's identity (anonymization) and accident files. Leave history stays
  *    for payroll and statistics, without a name.
  * due() lists what is due; apply() does it and logs each step.
  */
@@ -41,7 +42,8 @@ class DataRetention
             'personal' => User::query()
                 ->whereNotNull('deactivated_at')
                 ->where('deactivated_at', '<', now()->subYears($years['personal_data_years']))
-                ->where(fn (Builder $q) => $q->has('profile')->orHas('documents')->orHas('attestations'))
+                ->where(fn (Builder $q) => $q->has('profile')->orHas('documents')->orHas('attestations')
+                    ->orHas('disciplinaryCases')->orHas('medicalVisits'))
                 ->get(['id', 'name', 'deactivated_at']),
             'anonymize' => User::query()
                 ->whereNotNull('deactivated_at')
@@ -88,6 +90,9 @@ class DataRetention
         // One by one so each file is deleted with its record.
         $person->documents()->get()->each->delete();
         $person->attestations()->delete();
+        // Disciplinary cases and medical visits, each with its files.
+        $person->disciplinaryCases()->get()->each->delete();
+        $person->medicalVisits()->get()->each->delete();
     }
 
     /** Keeps the account and its leave history for statistics, without anything that identifies the person. */
@@ -100,6 +105,13 @@ class DataRetention
             DemandeDocument::whereIn('demande_id', $leaveIds)->get()->each->delete();
             // Receipts are kept as long as accounts are (10 years), then go with their report.
             ExpenseReport::where('user_id', $person->id)->get()->each->delete();
+            // Accident files (a rent may still be paid) and signed equipment papers stay until now.
+            $person->workAccidents()->get()->each->delete();
+            $person->equipmentHandovers()->get()->each(function (EquipmentHandover $handover) {
+                $handover->files()->get()->each->delete();
+                $handover->update(['notes' => null]);
+                $handover->assignments()->update(['return_notes' => null]);
+            });
             // Query updates: the audit trail must not copy the erased comments again.
             Demande::whereIn('id', $leaveIds)->update(['comment' => null, 'manager_comment' => null]);
             DemandeEvent::where('employee_id', $person->id)->update(['changes' => null]);

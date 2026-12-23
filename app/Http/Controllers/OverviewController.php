@@ -12,6 +12,7 @@ use App\Services\HrTodo;
 use App\Services\LeaveCalculator;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -29,7 +30,7 @@ class OverviewController extends Controller
 
     public function __construct(private readonly LeaveCalculator $calculator) {}
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $today = today();
         $year = $today->year;
@@ -51,6 +52,8 @@ class OverviewController extends Controller
             'contractAlerts' => EmploymentContractController::alerts($employees),
             // Folder documents (CIN, residence card, medical aptitude…) expired or expiring soon.
             'cnssPending' => app(HrTodo::class)->cnss($employees),
+            // Accidents, disciplinary steps, medical visits, equipment (7.5 to 7.7): Admin and RH only.
+            'administration' => app(HrTodo::class)->administration($request->user()),
             'expiringDocuments' => EmployeeDocument::needsRenewal()
                 ->whereIn('user_id', $employees->modelKeys())
                 ->with('user:id,name')

@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\SupportAccessController;
+use App\Support\CompanyHost;
+use App\Support\CurrentCompany;
+use App\Support\SupportSession;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,8 +18,9 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Sign-in to the platform administration (8.28), on admin.{domain}, with
- * the "platform" guard: only platform_admins accounts, never company users.
+ * Sign-in to the platform administration (8.28), on admin.{domain} (or
+ * /plateforme when every company shares one address), with the "platform"
+ * guard: only platform_admins accounts, never company users.
  */
 class PlatformAuthController extends Controller
 {
@@ -50,6 +55,7 @@ class PlatformAuthController extends Controller
 
         RateLimiter::clear($key);
         $request->session()->regenerate();
+        CompanyHost::forgetOthersIntended($request, admin: true);
         Auth::guard('platform')->user()->forceFill(['last_login_at' => now()])->save();
 
         return redirect()->intended(route('platform.dashboard'));
@@ -57,6 +63,11 @@ class PlatformAuthController extends Controller
 
     public function destroy(Request $request): RedirectResponse
     {
+        // One address: a support visit still open in this browser ends with it.
+        if ($support = SupportSession::current()) {
+            app(CurrentCompany::class)->run($support['company_id'], fn () => SupportAccessController::end($request, 'Déconnexion du support'));
+        }
+
         Auth::guard('platform')->logout();
 
         $request->session()->invalidate();

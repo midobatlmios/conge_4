@@ -17,7 +17,7 @@ uses(RefreshDatabase::class, TwoCompanies::class);
 
 function companiesUrl(string $query = ''): string
 {
-    return 'http://'.CompanyHost::adminHost().'/entreprises'.($query === '' ? '' : '?'.$query);
+    return CompanyHost::adminUrl('/entreprises'.($query === '' ? '' : '?'.$query));
 }
 
 /** Signed in to the platform guard only: the default (web) guard stays as it is in real requests. */
@@ -27,8 +27,8 @@ function signInPlatformAdmin(): void
 }
 
 test('only platform admins see the companies list', function () {
-    $this->get(companiesUrl())->assertRedirect('http://'.CompanyHost::adminHost().'/login');
-    $this->actingAs($this->a->admin)->get(companiesUrl())->assertRedirect('http://'.CompanyHost::adminHost().'/login');
+    $this->get(companiesUrl())->assertRedirect(CompanyHost::adminUrl('/login'));
+    $this->actingAs($this->a->admin)->get(companiesUrl())->assertRedirect(CompanyHost::adminUrl('/login'));
 });
 
 test('the list shows each company with its counts and no personal data', function () {
@@ -43,7 +43,7 @@ test('the list shows each company with its counts and no personal data', functio
         ->where('companies.data.0.slug', $this->a->company->slug)
         ->where('companies.data.0.active_employees', 2)
         ->where('companies.data.0.last_active_at', null)
-        ->where('companies.data.0.url', fn (string $url) => str_starts_with($url, 'http://'.$this->a->company->slug.'.'))
+        ->where('companies.data.0.url', $this->a->url('/'))
         ->where('companies.data.1.name', 'Société B')
         ->where('companies.data.1.active_employees', 3)
         ->where('companies.data.1.billing_cycle', Company::YEARLY)

@@ -7,7 +7,7 @@ import { type PropsWithChildren } from 'react';
 
 type PlatformAdmin = { id: number; name: string; email: string };
 
-/** The platform administration's pages (admin.{domain}, 8.28): in French only, for the platform owner. */
+/** The platform administration's pages (admin.{domain} or /plateforme, 8.28): in French only, for the platform owner. */
 export default function PlatformLayout({ children }: PropsWithChildren) {
     const { name, platformAdmin } = usePage<{ name: string; platformAdmin: PlatformAdmin | null }>().props;
 

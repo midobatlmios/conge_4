@@ -44,7 +44,7 @@
         <p class="muted">Aucune donnée personnelle enregistrée.</p>
     @endif
 
-    @foreach (['contrats' => 'Contrats', 'demandes_de_conge' => 'Demandes de congé', 'attestations' => 'Attestations', 'documents' => 'Documents du dossier', 'consultations' => 'Consultations et modifications par le service RH'] as $section => $title)
+    @foreach (['contrats' => 'Contrats', 'demandes_de_conge' => 'Demandes de congé', 'attestations' => 'Attestations', 'materiel' => 'Matériel remis', 'visites_medicales' => 'Visites médicales du travail', 'accidents_du_travail' => 'Accidents du travail', 'sanctions_disciplinaires' => 'Sanctions disciplinaires', 'documents' => 'Documents du dossier', 'consultations' => 'Consultations et modifications par le service RH'] as $section => $title)
         <h2>{{ $title }}</h2>
         @if (count($data[$section]) === 0)
             <p class="muted">Aucun élément.</p>

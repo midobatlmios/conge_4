@@ -7,6 +7,7 @@ use App\Models\CompanySetting;
 use App\Models\EmployeeProfile;
 use App\Models\User;
 use App\Notifications\AttestationHandled;
+use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
 use App\Support\QrCode;
 use chillerlan\QRCode\QRCode as QrReader;
@@ -176,8 +177,10 @@ test('only Admin and RH revoke, never their own; a request not issued yet cannot
 test('company B neither confirms nor revokes company A\'s attestation', function () {
     visitAsGuest($this->url)->assertOk();
 
-    visitAsGuest($this->b->url("/verifier/{$this->attestation->verification_code}"))->assertNotFound()
-        ->assertInertia(fn (Assert $page) => $page->where('attestation', null));
+    if (! CompanyHost::single()) { // on one address, the code itself says which company
+        visitAsGuest($this->b->url("/verifier/{$this->attestation->verification_code}"))->assertNotFound()
+            ->assertInertia(fn (Assert $page) => $page->where('attestation', null));
+    }
     $this->actingAs($this->b->hr)->put("/admin/attestations/{$this->attestation->id}/revoke", ['reason' => 'x'])->assertNotFound();
 
     visitAsGuest($this->url)->assertInertia(fn (Assert $page) => $page->where('attestation.revoked', false));
@@ -189,6 +192,9 @@ test('it stays checkable while the company is suspended, and by someone who has 
 
     $this->a->company->suspend();
 
-    visitAsGuest($this->a->url('/login'))->assertForbidden();
+    $this->actingAs($this->a->hr)->get($this->a->url('/dashboard'))->assertForbidden();
+    if (! CompanyHost::single()) {
+        visitAsGuest($this->a->url('/login'))->assertForbidden();
+    }
     visitAsGuest($this->url)->assertOk()->assertInertia(fn (Assert $page) => $page->component('VerifyAttestation')->where('attestation.revoked', false));
 });

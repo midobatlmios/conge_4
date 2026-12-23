@@ -1,5 +1,6 @@
 import SiteLayout, { ACCENT, primaryButton, secondaryButton } from '@/layouts/site-layout';
 import { intlLocale, useLocale, useT } from '@/lib/i18n';
+import { useSingleAddress } from '@/lib/single-address';
 import { Head, Link, usePage } from '@inertiajs/react';
 import {
     Briefcase,
@@ -178,6 +179,45 @@ function SpacePreview({ domain }: { domain: string }) {
                 <span className="w-full rounded-md py-2 text-center text-xs font-medium text-white" style={{ backgroundColor: color }}>
                     {t('Se connecter')}
                 </span>
+            </div>
+        </div>
+    );
+}
+
+/** The same on one shared address, where sign-in is common: the company's careers page, in its colors. */
+function CareersPreview({ domain }: { domain: string }) {
+    const t = useT();
+    const color = '#1D4E89';
+
+    return (
+        <div className="bg-card overflow-hidden rounded-xl border shadow-xl shadow-black/5" aria-hidden>
+            <div className="bg-muted/60 border-b px-4 py-2.5 text-center">
+                <span
+                    className="bg-background text-muted-foreground inline-block max-w-full truncate rounded px-3 py-0.5 font-mono text-[11px]"
+                    dir="ltr"
+                >
+                    {domain}/carrieres
+                </span>
+            </div>
+            <div className="h-1" style={{ backgroundColor: color }} />
+            <div className="flex items-center gap-3 border-b px-6 py-4">
+                <span className="grid size-10 place-items-center rounded-lg text-sm font-semibold text-white" style={{ backgroundColor: color }}>
+                    AD
+                </span>
+                <span className="text-sm font-semibold" style={{ color }}>
+                    Atlas Distribution · {t('Carrières')}
+                </span>
+            </div>
+            <div className="grid gap-3 px-6 py-6">
+                {[
+                    { title: 'Responsable logistique', detail: 'CDI · Casablanca' },
+                    { title: 'Comptable', detail: 'CDD · Rabat' },
+                ].map((offer) => (
+                    <span key={offer.title} className="grid gap-1 rounded-md border px-4 py-3 text-xs">
+                        <span className="text-sm font-medium">{offer.title}</span>
+                        <span className="text-muted-foreground">{offer.detail}</span>
+                    </span>
+                ))}
             </div>
         </div>
     );
@@ -558,7 +598,8 @@ export default function Home({ prices, domain, demoUrl }: Props) {
     const t = useT();
     const { name } = usePage<{ name: string }>().props;
     const sectionHead = 'max-w-2xl text-3xl font-semibold tracking-tight text-balance md:text-4xl';
-    const address = (path: string) => `atlas.${domain}${path}`;
+    const single = useSingleAddress();
+    const address = (path: string) => `${single ? '' : 'atlas.'}${domain}${path}`;
 
     return (
         <SiteLayout>
@@ -874,7 +915,12 @@ export default function Home({ prices, domain, demoUrl }: Props) {
                     <h2 className={sectionHead}>{t('Un espace à votre nom, en trois langues')}</h2>
                     <ul className="mt-8 grid gap-6">
                         {[
-                            { icon: Globe, text: t('Votre propre adresse : votre-entreprise.:domain', { domain }) },
+                            {
+                                icon: Globe,
+                                text: single
+                                    ? t('Une seule page de connexion : votre e-mail ouvre l’espace de votre entreprise.')
+                                    : t('Votre propre adresse : votre-entreprise.:domain', { domain }),
+                            },
                             { icon: Palette, text: t('Votre logo et votre couleur sur chaque page, attestation et bulletin.') },
                             { icon: Languages, text: t('Français, arabe ou anglais : chaque employé choisit sa langue.') },
                             { icon: Smartphone, text: t('S’installe sur le téléphone comme une application.') },
@@ -886,7 +932,7 @@ export default function Home({ prices, domain, demoUrl }: Props) {
                         ))}
                     </ul>
                 </div>
-                <SpacePreview domain={domain} />
+                {single ? <CareersPreview domain={domain} /> : <SpacePreview domain={domain} />}
             </section>
 
             <section className="border-t">
@@ -894,7 +940,12 @@ export default function Home({ prices, domain, demoUrl }: Props) {
                     <h2 className={sectionHead}>{t('Prêt en trois étapes')}</h2>
                     <ol className="mt-12 grid gap-8 md:grid-cols-3">
                         {[
-                            { title: 'Créez votre espace', text: 'Choisissez l’adresse de votre entreprise et votre mot de passe administrateur.' },
+                            {
+                                title: 'Créez votre espace',
+                                text: single
+                                    ? 'Indiquez le nom de votre entreprise et choisissez votre mot de passe administrateur.'
+                                    : 'Choisissez l’adresse de votre entreprise et votre mot de passe administrateur.',
+                            },
                             {
                                 title: 'Importez vos employés',
                                 text: 'Un fichier Excel suffit : noms, matricules, départements, dates d’embauche et, en cours d’année, les soldes de congé du moment.',
@@ -989,7 +1040,9 @@ export default function Home({ prices, domain, demoUrl }: Props) {
                         {t('Importez vos employés, les premières demandes suivent')}
                     </h2>
                     <p className="max-w-2xl text-lg text-white/70">
-                        {t('Choisissez votre adresse, importez la liste de vos employés depuis Excel et envoyez-leur leur invitation.')}
+                        {single
+                            ? t('Créez votre espace, importez la liste de vos employés depuis Excel et envoyez-leur leur invitation.')
+                            : t('Choisissez votre adresse, importez la liste de vos employés depuis Excel et envoyez-leur leur invitation.')}
                     </p>
                     <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
                         <Link href={route('signup')} className={primaryButton}>

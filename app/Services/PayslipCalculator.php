@@ -7,6 +7,7 @@ use App\Enums\LeaveType;
 use App\Enums\MaritalStatus;
 use App\Enums\StaffCategory;
 use App\Models\Demande;
+use App\Models\DisciplinaryCase;
 use App\Models\User;
 use App\Support\PayrollRates;
 use Carbon\CarbonInterface;
@@ -17,7 +18,7 @@ use Illuminate\Support\Carbon;
  * year (PayrollRates: config/payroll.php and the company's own changes):
  *
  *   base salary (prorated to the working days employed that month)
- * − unpaid leave and unjustified absences (one day = monthly salary ÷ 26)
+ * − unpaid leave, suspension and unjustified absences (one day = monthly salary ÷ 26)
  * + seniority bonus (rate by completed years since the hire date, on that base)
  * + overtime (hourly rate = monthly salary ÷ 191 h, × 1.25 / 1.5 / 2; none
  *   pre-filled for cadres)
@@ -68,8 +69,11 @@ class PayslipCalculator
         // Cadres are not paid overtime from clocking (Paie may still enter hours).
         $executive = $user->currentContract()?->category === StaffCategory::Executive;
         $overtime = $executive ? ['25' => 0.0, '50' => 0.0, '100' => 0.0] : $this->overtimeHours($user, $start, $last);
-        $unpaid = $this->unpaidDays($user, $first, $last);
-        $absent = $this->absentDays($user, $first, $last);
+        // A disciplinary suspension (7.5) is unpaid too; attendance would also count those days as absent.
+        $suspended = array_values(array_filter(DisciplinaryCase::suspendedDates($user, $first, $last), fn (string $day) => $leaves->isWorkingDay(Carbon::parse($day))));
+        $unpaidLeave = $this->unpaidDays($user, $first, $last);
+        $unpaid = $unpaidLeave + count($suspended);
+        $absent = $this->absentDays($user, $first, $last, $suspended);
         $profile = $user->profile;
         $dependents = ($profile?->marital_status === MaritalStatus::Married ? 1 : 0) + (int) ($profile?->children_count ?? 0);
 
@@ -82,7 +86,9 @@ class PayslipCalculator
             'overtime_hours' => $overtime,
             'overtime_from_attendance' => $overtime,
             'unpaid_days' => $unpaid,
-            'unpaid_from_leave' => $unpaid,
+            'unpaid_from_leave' => $unpaidLeave,
+            // Other unpaid days HR decided: Paie sees how many, not why.
+            'unpaid_from_hr' => count($suspended),
             'absent_days' => $absent,
             'absent_from_attendance' => $absent,
             // Which of the values above Paie changed by hand (kept on "Recalculer").
@@ -251,15 +257,21 @@ class PayslipCalculator
             ->sum(fn (Demande $leave) => $this->leaves->forUser($user)->leaveDays($leave->date_debut, $leave->date_fin, (bool) $leave->start_half, (bool) $leave->end_half, $from, $to));
     }
 
-    /** Unjustified absences from attendance between two days (0 when attendance is not tracked). */
-    private function absentDays(User $user, Carbon $from, Carbon $to): float
+    /**
+     * Unjustified absences from attendance between two days (0 when attendance is not tracked).
+     *
+     * @param  list<string>  $except  days already unpaid for another reason
+     */
+    private function absentDays(User $user, Carbon $from, Carbon $to, array $except = []): float
     {
         $to = $to->copy()->min(today()->subDay());
         if (! $this->attendance->isTracking($to) || $from->gt($to)) {
             return 0.0;
         }
 
-        return (float) $this->attendance->totals($this->attendance->days(collect([$user]), $from, $to)[$user->id] ?? [])['absent_days'];
+        $days = array_filter($this->attendance->days(collect([$user]), $from, $to)[$user->id] ?? [], fn (array $day) => ! in_array($day['date'], $except, true));
+
+        return (float) $this->attendance->totals($days)['absent_days'];
     }
 
     /** @return array{25: float, 50: float, 100: float} Overtime hours clocked in the month (0 when attendance is not tracked). */

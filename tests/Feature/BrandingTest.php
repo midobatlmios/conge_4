@@ -59,8 +59,8 @@ test('the logo is served publicly for the sign-in page, with a URL that changes 
     $first = CompanySetting::current()->brand()['logo'];
     auth()->logout();
 
-    expect($first)->toContain('/brand/logo?v=');
-    $this->get('/brand/logo')->assertOk();
+    expect($first)->toContain('/brand/logo?')->toContain('v=');
+    $this->get($first)->assertOk();
 
     $this->travel(1)->minutes();
     $this->actingAs($hr)->post('/admin/company/logo', ['logo' => UploadedFile::fake()->image('logo2.png', 120, 60)]);

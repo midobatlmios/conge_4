@@ -7,6 +7,7 @@ use App\Http\Middleware\ResolveCompanyFromHost;
 use App\Models\Company;
 use App\Models\PersonalDataAccess;
 use App\Models\User;
+use App\Support\CompanyHost;
 use App\Support\SupportSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ use Illuminate\Support\Str;
  * Support access (8.32), on the company's side.
  *
  * - The Administrateur allows it for a few days, or withdraws it (allow/revoke).
- * - A platform admin starts a visit from admin.{domain}: a one-time link
+ * - A platform admin starts a visit from the administration: a one-time link
  *   (link()) opens the company's space signed in as its Administrateur,
  *   read-only, for at most SupportSession::MAX_MINUTES (start).
  * - Every step is written to the company's access log.
@@ -64,6 +65,12 @@ class SupportAccessController extends Controller
         return '/support/'.$token;
     }
 
+    /** The company a link() visits, without using it up; null when unknown, used or expired. */
+    public static function companyIdFor(string $token): ?int
+    {
+        return Cache::get('support-access:'.$token)['company_id'] ?? null;
+    }
+
     public function start(Request $request, string $token): RedirectResponse
     {
         $company = $this->company($request);
@@ -77,9 +84,7 @@ class SupportAccessController extends Controller
 
         $expires = now()->addMinutes(SupportSession::MAX_MINUTES)->min($company->support_access_until);
 
-        // A fresh session: anyone signed in on this browser is signed out first.
-        Auth::guard('web')->logout();
-        $request->session()->invalidate();
+        self::freshSession($request);
         $request->session()->put(SupportSession::KEY, [
             'platform_admin_id' => $link['platform_admin_id'],
             'name' => $link['name'],
@@ -111,9 +116,25 @@ class SupportAccessController extends Controller
     {
         PersonalDataAccess::record(null, null, 'support_end', $why);
 
+        self::freshSession($request);
+    }
+
+    /**
+     * Whoever is signed in to a company on this browser is signed out. When
+     * the administration shares this session (one address), the platform
+     * admin making the visit stays signed in to it.
+     */
+    private static function freshSession(Request $request): void
+    {
+        $admin = CompanyHost::single() ? Auth::guard('platform')->user() : null;
+
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
+        if ($admin !== null) {
+            Auth::guard('platform')->login($admin);
+        }
     }
 
     private function company(Request $request): Company

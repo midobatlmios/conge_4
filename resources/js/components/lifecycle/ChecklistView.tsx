@@ -20,7 +20,7 @@ export default function ChecklistTasks({ tasks, showEmployee = false }: { tasks:
                         type="checkbox"
                         className="mt-1 h-4 w-4"
                         checked={task.done_at !== null}
-                        disabled={!task.can_tick}
+                        disabled={!task.can_tick || task.equipment_out.length > 0}
                         onChange={() => toggleTask(task)}
                         aria-label={task.title}
                     />
@@ -38,6 +38,11 @@ export default function ChecklistTasks({ tasks, showEmployee = false }: { tasks:
                             {t(task.owner_label)} · {t('pour le')} {formatDate(task.due_on)}
                             {task.done_at && ` · ${t('fait le :date par :name', { date: formatDate(task.done_at), name: task.done_by ?? '' })}`}
                         </p>
+                        {task.equipment_out.length > 0 && (
+                            <p className="text-xs text-orange-700 dark:text-orange-400">
+                                {t('À rendre d’abord : :items', { items: task.equipment_out.join(', ') })}
+                            </p>
+                        )}
                     </div>
                     {task.late && (
                         <Badge variant="outline" className="shrink-0 border-red-600 text-red-700 dark:text-red-400">

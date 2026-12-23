@@ -49,6 +49,12 @@ jobs:
       - name: Tests
         run: ./vendor/bin/pest
 
+      # Every company on one address (no subdomains): isolation must hold there too.
+      - name: Tests, one address for every company
+        run: ./vendor/bin/pest
+        env:
+          APP_SINGLE_ADDRESS: 'true'
+
   # End-to-end: a real browser (Playwright) drives the app on a throwaway SQLite
   # database (.env.e2e). See tests/e2e and playwright.config.ts.
   e2e:

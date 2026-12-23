@@ -13,8 +13,11 @@ use Illuminate\Support\Facades\Route;
  * "platform" guard and platform_admins table. No company is set here, and
  * company pages don't answer on this host (ResolveCompanyFromHost).
  * Required before the other routes so these win on this host.
+ * On a host without subdomains: under /plateforme (CompanyHost::single()).
  */
-Route::domain(CompanyHost::adminHost())->name('platform.')->group(function () {
+$place = CompanyHost::single() ? Route::prefix(CompanyHost::PLATFORM_PATH) : Route::domain(CompanyHost::adminHost());
+
+$place->name('platform.')->group(function () {
     Route::middleware('guest:platform')->group(function () {
         Route::get('login', [PlatformAuthController::class, 'create'])->name('login');
         Route::post('login', [PlatformAuthController::class, 'store'])->name('login.store');

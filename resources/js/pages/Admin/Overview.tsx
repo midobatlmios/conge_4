@@ -1,3 +1,4 @@
+import { DueText } from '@/components/discipline/discipline';
 import { alertText, ContractAlert } from '@/components/employees/contracts';
 import { ExpiryBadge } from '@/components/employees/DocumentFolder';
 import { Badge } from '@/components/ui/badge';
@@ -62,6 +63,15 @@ interface OverviewProps {
     contractAlerts: ContractAlert[];
     /** Folder documents expired or expiring within 30 days. */
     expiringDocuments: { id: number; user_id: number; name: string; label: string; expires_on: string; expiry: 'expired' | 'soon' | null }[];
+    /** Accident declarations, disciplinary steps, medical visits and equipment to get back (7.5 to 7.7). */
+    administration: {
+        group: string;
+        key: string;
+        params: Record<string, string>;
+        due_on: string | null;
+        overdue: boolean;
+        url: string;
+    }[];
     /** Birthdays today and in the next 30 days, soonest first (with the age they turn). */
     birthdays: { user_id: number; name: string; department: string | null; date: string; age: number }[];
     /** Today's clocking; null while attendance tracking has not started. */
@@ -120,6 +130,7 @@ export default function Overview({
     expiringDocuments,
     contractAlerts,
     cnssPending,
+    administration,
     birthdays,
     attendance,
 }: OverviewProps) {
@@ -237,6 +248,38 @@ export default function Overview({
                                         >
                                             {alertText(alert)}
                                         </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </CardContent>
+                    </Card>
+                )}
+
+                {administration.length > 0 && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                                <AlertTriangle className="h-4 w-4 text-orange-700 dark:text-orange-400" /> {t('Échéances légales et matériel')}
+                            </CardTitle>
+                            <CardDescription>
+                                {t('Accidents à déclarer, procédures disciplinaires, visites médicales et matériel à récupérer.')}
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <ul className="divide-y">
+                                {administration.map((item) => (
+                                    <li
+                                        key={`${item.key}-${Object.values(item.params).join('-')}`}
+                                        className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                                    >
+                                        <Link href={item.url} className="min-w-0 hover:underline">
+                                            {t(item.key, item.params)}
+                                        </Link>
+                                        {item.due_on && (
+                                            <span className="text-xs">
+                                                <DueText due_on={item.due_on} overdue={item.overdue} />
+                                            </span>
+                                        )}
                                     </li>
                                 ))}
                             </ul>

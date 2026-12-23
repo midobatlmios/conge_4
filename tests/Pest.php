@@ -51,6 +51,12 @@ function something()
  * Shared here because several test files use it (DemandesTest, RolesTest):
  * a helper defined in one test file is missing when another runs alone or in parallel.
  */
+/** Company #1's public careers pages, as a visitor opens them (on its subdomain, or named in the link). */
+function careersUrl(string $path = ''): string
+{
+    return app(App\Support\CompanyHost::class)->url(App\Models\Company::findOrFail(App\Models\Company::FIRST), '/carrieres'.$path);
+}
+
 function createDemandeForTest(App\Models\User $user, array $attributes = []): App\Models\Demande
 {
     return App\Models\Demande::create(array_merge([

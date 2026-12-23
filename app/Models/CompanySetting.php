@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
@@ -99,7 +100,7 @@ class CompanySetting extends Model
             'color' => $this->color(),
             'initials' => $this->initials(),
             // The version makes browsers fetch a new logo after an upload.
-            'logo' => $this->logo_path ? route('brand.logo', ['v' => $this->updated_at?->timestamp]) : null,
+            'logo' => $this->logo_path ? route('brand.logo', [...app(CompanyHost::class)->spaceQuery($this->company_id), 'v' => $this->updated_at?->timestamp]) : null,
         ];
     }
 

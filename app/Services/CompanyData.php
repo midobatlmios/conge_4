@@ -4,10 +4,15 @@ namespace App\Services;
 
 use App\Models\Company;
 use App\Models\Invoice;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
+use SplFileInfo;
 use ZipArchive;
 
 /**
@@ -16,7 +21,8 @@ use ZipArchive;
  * for its Administrateur; deleted when the closed account's time is up.
  *
  * The tables are read from the database itself, so a new company-owned table
- * is exported and deleted without changing this class.
+ * is exported and deleted without changing this class. Encrypted columns come
+ * from the models' casts: the export holds their real values, in clear text.
  */
 class CompanyData
 {
@@ -44,9 +50,10 @@ class CompanyData
             throw new RuntimeException("Cannot create {$path}.");
         }
 
+        $encrypted = $this->encryptedColumns();
         $counts = [];
         foreach ($this->tables() as $table) {
-            $counts[$table] = $this->addTable($zip, $company, $table);
+            $counts[$table] = $this->addTable($zip, $company, $table, $encrypted[$table] ?? []);
         }
 
         $disk = Storage::disk(self::DISK);
@@ -100,8 +107,33 @@ class CompanyData
         return 'companies/'.$company->id;
     }
 
-    /** One CSV per table (UTF-8, opens in Excel); returns how many rows. */
-    private function addTable(ZipArchive $zip, Company $company, string $table): int
+    /** @return array<string, array<string, string>> Per table, its encrypted columns and their cast. */
+    private function encryptedColumns(): array
+    {
+        return collect(File::allFiles(app_path('Models')))
+            ->map(fn (SplFileInfo $file) => 'App\\Models\\'.strtr($file->getRelativePathname(), ['/' => '\\', '.php' => '']))
+            ->filter(fn (string $class) => is_subclass_of($class, Model::class))
+            ->mapWithKeys(fn (string $class) => [(new $class)->getTable() => array_filter(
+                (new $class)->getCasts(),
+                fn (string $cast) => str_starts_with($cast, 'encrypted'),
+            )])
+            ->filter()->all();
+    }
+
+    /** The value as the app shows it; lists (payslip figures, settlement) as readable JSON. */
+    private function decrypt(string $value, string $cast): string
+    {
+        $value = Crypt::decryptString($value);
+
+        return $cast === 'encrypted' ? $value : (string) json_encode(json_decode($value, true), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * One CSV per table (UTF-8, opens in Excel); returns how many rows.
+     *
+     * @param  array<string, string>  $encrypted  The table's encrypted columns and their cast.
+     */
+    private function addTable(ZipArchive $zip, Company $company, string $table, array $encrypted): int
     {
         $columns = array_values(array_filter(Schema::getColumnListing($table), fn (string $column) => ! preg_match(self::SECRET, $column)));
         $out = fopen('php://temp', 'w+');
@@ -109,10 +141,24 @@ class CompanyData
         fputcsv($out, $columns, ',', '"', '');
 
         $rows = 0;
+        $unreadable = 0;
         $query = DB::table($table)->where('company_id', $company->id)->select($columns);
         foreach ((in_array('id', $columns, true) ? $query->orderBy('id') : $query->orderBy($columns[0]))->cursor() as $row) {
-            fputcsv($out, array_map(fn ($value) => is_bool($value) ? (int) $value : $value, array_values((array) $row)), ',', '"', '');
+            $values = (array) $row;
+            foreach (array_intersect_key($encrypted, $values) as $column => $cast) {
+                try {
+                    $values[$column] = $values[$column] === null ? null : $this->decrypt($values[$column], $cast);
+                } catch (DecryptException) {
+                    $values[$column] = '[illisible]';
+                    $unreadable++;
+                }
+            }
+            fputcsv($out, array_map(fn ($value) => is_bool($value) ? (int) $value : $value, array_values($values)), ',', '"', '');
             $rows++;
+        }
+        // One lost value must not block the export, but the platform has to know.
+        if ($unreadable > 0) {
+            report(new RuntimeException("Export of company {$company->id}: {$unreadable} value(s) of {$table} cannot be decrypted (was APP_KEY changed?)."));
         }
 
         rewind($out);
@@ -135,6 +181,10 @@ class CompanyData
           passe, jetons et secrets de connexion ne sont jamais exportés.
         - fichiers/ : les documents déposés (justificatifs, dossiers des employés,
           CV des candidats, logo) : {$files} fichier(s).
+
+        Ce fichier contient des données personnelles en clair (CIN, RIB, salaires, santé,
+        discipline) : gardez-le dans un endroit sûr. Dans Excel, importez les longs numéros
+        (RIB, CNSS) au format Texte, sinon leurs derniers chiffres sont perdus.
 
         Tables :
         {$lines}

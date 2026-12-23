@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\CompanySetting;
+use App\Support\CompanyHost;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -56,4 +57,4 @@ test('visitors see the branding of the company whose address they open', functio
     $this->get($this->b->url('/login'))->assertInertia(fn ($page) => $page->where('brand.name', 'Bennani Textile'));
     // The bare domain belongs to no company.
     $this->assertCannotSee($this->get(config('app.url').'/login'), 'Atlas Distribution', 'Bennani Textile');
-});
+})->skip(fn () => CompanyHost::single(), 'Only with a subdomain per company: see SingleAddressTest');

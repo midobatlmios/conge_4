@@ -2,7 +2,7 @@ import { CareerChange } from '@/components/employees/career';
 import CareerHistory from '@/components/employees/CareerHistory';
 import ContractList from '@/components/employees/ContractList';
 import { Contract } from '@/components/employees/contracts';
-import { EmployeeProfile } from '@/components/employees/personal-data';
+import { EmployeeProfile, formatDate } from '@/components/employees/personal-data';
 import PersonalDataView from '@/components/employees/PersonalDataView';
 import HeadingSmall from '@/components/heading-small';
 import AppLayout from '@/layouts/app-layout';
@@ -19,10 +19,13 @@ export default function PersonalData({
     profile,
     contracts,
     careerChanges,
+    equipment,
 }: {
     profile: EmployeeProfile | null;
     contracts: Contract[];
     careerChanges: CareerChange[];
+    /** Company equipment they have (7.6). */
+    equipment: { id: number; label: string; since: string }[];
 }) {
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -54,6 +57,20 @@ export default function PersonalData({
                         <h3 className="text-muted-foreground text-sm font-semibold tracking-wide uppercase">{t('Mes contrats')}</h3>
                         <ContractList contracts={contracts} />
                     </section>
+
+                    {equipment.length > 0 && (
+                        <section className="space-y-2">
+                            <h3 className="text-muted-foreground text-sm font-semibold tracking-wide uppercase">{t('Matériel confié')}</h3>
+                            <ul className="divide-y text-sm">
+                                {equipment.map((item) => (
+                                    <li key={item.id} className="flex flex-wrap justify-between gap-2 py-2">
+                                        <span>{item.label}</span>
+                                        <span className="text-muted-foreground">{t('depuis le :date', { date: formatDate(item.since) })}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
 
                     {careerChanges.length > 0 && (
                         <section className="space-y-2">

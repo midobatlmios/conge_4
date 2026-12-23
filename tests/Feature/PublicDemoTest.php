@@ -86,7 +86,9 @@ test('"Essayer la démo" signs in as the chosen profile, only on the demo compan
 
     // A real company's space has no such door; unknown profiles neither.
     auth()->logout();
-    $this->get($this->a->url('/essayer/rh'))->assertNotFound();
+    if (! CompanyHost::single()) {
+        $this->get($this->a->url('/essayer/rh'))->assertNotFound();
+    }
     $this->get(demoUrl($demo, '/essayer/paie'))->assertNotFound();
     $this->assertGuest();
 });
@@ -129,9 +131,11 @@ test('the home page offers the demo once it exists, and its sign-in page the pro
     $demo = demoCompany();
 
     $this->get($home)->assertInertia(fn ($page) => $page->where('demoUrl', demoUrl($demo, '/essayer/rh')));
-    $this->get(demoUrl($demo, '/login'))->assertInertia(fn ($page) => $page
-        ->where('demo.company', 'Atlas Distribution')
-        ->where('demo.profiles.rh', 'RH'));
+    if (! CompanyHost::single()) { // on one address, sign-in is the same page for everyone
+        $this->get(demoUrl($demo, '/login'))->assertInertia(fn ($page) => $page
+            ->where('demo.company', 'Atlas Distribution')
+            ->where('demo.profiles.rh', 'RH'));
+    }
     $this->get($this->a->url('/login'))->assertInertia(fn ($page) => $page->where('demo', null));
 });
 

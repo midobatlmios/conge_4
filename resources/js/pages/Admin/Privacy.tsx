@@ -180,7 +180,7 @@ export default function PrivacyRegister({ notice, acknowledged, employees, notAc
                             </Check>
                             <Check done={false}>
                                 {t(
-                                    "Demander l'autorisation de la CNDP pour les données de santé (certificats médicaux des arrêts maladie), données sensibles.",
+                                    "Demander l'autorisation de la CNDP pour les données de santé (certificats médicaux, visites médicales, accidents du travail), données sensibles.",
                                 )}
                             </Check>
                             <Check done={false}>

@@ -13,14 +13,20 @@ use App\Models\Demande;
 use App\Models\DemandeDocument;
 use App\Models\Department;
 use App\Models\Departure;
+use App\Models\DisciplinaryCase;
 use App\Models\EmployeeDocument;
 use App\Models\EmploymentContract;
+use App\Models\EquipmentAssignment;
+use App\Models\EquipmentHandover;
+use App\Models\EquipmentItem;
 use App\Models\ExpenseCategory;
 use App\Models\ExpenseItem;
 use App\Models\ExpenseReport;
 use App\Models\Holiday;
+use App\Models\HrFile;
 use App\Models\Invoice;
 use App\Models\JobOffer;
+use App\Models\MedicalVisit;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
 use App\Models\Review;
@@ -30,7 +36,7 @@ use App\Models\Skill;
 use App\Models\Training;
 use App\Models\TrainingSession;
 use App\Models\User;
-use App\Support\CompanyHost;
+use App\Models\WorkAccident;
 use App\Support\CurrentCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -67,6 +73,10 @@ function companyARecords(CompanyPeople $a): array
     $training = Training::create(['year' => 2026, 'title' => 'Formation A']);
     $checklist = Checklist::create(['user_id' => $employee->id, 'kind' => 'arrivee', 'reference_date' => '2026-06-01']);
 
+    $case = DisciplinaryCase::create(['user_id' => $employee->id, 'sanction' => 'avertissement', 'facts_on' => '2026-06-01', 'noticed_on' => '2026-06-01', 'facts' => 'x']);
+    $item = EquipmentItem::create(['kind' => 'badge', 'name' => 'Badge A']);
+    $handover = EquipmentHandover::create(['user_id' => $employee->id, 'handed_on' => '2026-06-01']);
+
     $records = [
         User::class => $employee,
         Demande::class => $demande,
@@ -91,6 +101,13 @@ function companyARecords(CompanyPeople $a): array
         ChecklistTask::class => ChecklistTask::create(['checklist_id' => $checklist->id, 'title' => 'Tâche A', 'owner' => 'rh', 'due_on' => '2026-06-01']),
         ChecklistTemplateItem::class => ChecklistTemplateItem::create(['kind' => 'arrivee', 'title' => 'Modèle A', 'owner' => 'rh', 'due_days' => 0]),
         Departure::class => Departure::create(['user_id' => $employee->id, 'reason' => 'demission', 'notified_on' => '2026-06-01', 'last_day' => '2026-06-30']),
+        DisciplinaryCase::class => $case,
+        HrFile::class => $case->files()->create(['original_name' => 'a.pdf', 'path' => 'companies/1/hr-files/a.pdf', 'mime_type' => 'application/pdf', 'size' => 1]),
+        EquipmentItem::class => $item,
+        EquipmentHandover::class => $handover,
+        EquipmentAssignment::class => $handover->assignments()->create(['equipment_item_id' => $item->id, 'condition_out' => 'bon']),
+        MedicalVisit::class => MedicalVisit::create(['user_id' => $employee->id, 'kind' => 'periodique', 'planned_on' => '2026-06-01']),
+        WorkAccident::class => WorkAccident::create(['user_id' => $employee->id, 'kind' => 'travail', 'occurred_at' => '2026-06-01 09:00', 'place' => 'A', 'circumstances' => 'x', 'reported_on' => '2026-06-01']),
         ExpenseReport::class => $expenses,
         ExpenseItem::class => $expenses->items()->create(['category' => 'Repas', 'spent_on' => '2026-06-01', 'amount' => 10, 'approved_amount' => 10, 'receipt_path' => 'companies/1/expenses/a.pdf', 'receipt_name' => 'a.pdf', 'mime_type' => 'application/pdf', 'size' => 1]),
         ExpenseCategory::class => ExpenseCategory::create(['name' => 'Catégorie A']),
@@ -120,7 +137,7 @@ test('company B\'s Administrateur gets 404 or 403 on every route given a company
         /** @var RoutingRoute $route */
         // The platform administration (admin.{domain}) works across companies on
         // purpose, for platform admins only: PlatformAdminTest, PlatformCompany*Test.
-        if ($route->getDomain() === CompanyHost::adminHost()) {
+        if (str_starts_with((string) $route->getName(), 'platform.')) {
             continue;
         }
 

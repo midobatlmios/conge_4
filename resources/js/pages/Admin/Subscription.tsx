@@ -11,7 +11,7 @@ import AppLayout from '@/layouts/app-layout';
 import { useBrand } from '@/lib/brand';
 import { intlLocale, useLocale, useT } from '@/lib/i18n';
 import { type BreadcrumbItem } from '@/types';
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { CalendarClock, Check, Download, Info } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 
@@ -72,6 +72,8 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 /** The company's plan, active employees and next invoices (Administrateur only). */
 export default function Subscription({ company, prices, employees, invoices, issued, closure, closureDays }: Props) {
+    // A support visit (8.32) never downloads the company's data.
+    const { support } = usePage<{ support: object | null }>().props;
     const t = useT();
     const locale = useLocale();
     const brand = useBrand();
@@ -347,12 +349,18 @@ export default function Subscription({ company, prices, employees, invoices, iss
                     </CardHeader>
                     <CardContent className="grid gap-4">
                         <div>
-                            <Button variant="outline" asChild>
-                                <a href={route('admin.subscription.export')} download>
-                                    <Download className="size-4" aria-hidden />
-                                    {t('Télécharger toutes les données (ZIP)')}
-                                </a>
-                            </Button>
+                            {support ? (
+                                <p className="text-muted-foreground text-sm">
+                                    {t('Le support ne peut pas télécharger les données de l’entreprise.')}
+                                </p>
+                            ) : (
+                                <Button variant="outline" asChild>
+                                    <a href={route('admin.subscription.export')} download>
+                                        <Download className="size-4" aria-hidden />
+                                        {t('Télécharger toutes les données (ZIP)')}
+                                    </a>
+                                </Button>
+                            )}
                         </div>
                         {closure ? (
                             <div

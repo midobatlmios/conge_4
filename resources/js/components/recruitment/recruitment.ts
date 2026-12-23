@@ -6,6 +6,8 @@ export type Person = { id: number; name: string };
 export type OfferCard = {
     title: string;
     slug: string;
+    /** Its public page (with the company's name when they share one address). */
+    url: string;
     department: string | null;
     location: string | null;
     contract: string;

@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import PlatformLayout from '@/layouts/platform-layout';
+import { useSingleAddress } from '@/lib/single-address';
 import { Head, Link, router } from '@inertiajs/react';
 import { Building2, Search } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
@@ -38,6 +39,7 @@ const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('fr
 
 /** Companies on the platform (8.29): counts and dates only, no personal data. In French only. */
 export default function Companies({ companies, filters, statuses, cycles, sorts, inactiveAfterDays }: CompaniesProps) {
+    const single = useSingleAddress();
     const [search, setSearch] = useState(filters.search ?? '');
 
     const filter = (next: Partial<Filters>) => {
@@ -72,7 +74,7 @@ export default function Companies({ companies, filters, statuses, cycles, sorts,
                     <form onSubmit={submitSearch} className="flex gap-2" role="search">
                         <Input
                             aria-label="Rechercher une entreprise"
-                            placeholder="Nom ou sous-domaine"
+                            placeholder={single ? 'Nom ou identifiant' : 'Nom ou sous-domaine'}
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             className="h-9 w-56"
@@ -152,7 +154,7 @@ export default function Companies({ companies, filters, statuses, cycles, sorts,
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Entreprise</TableHead>
-                                        <TableHead>Sous-domaine</TableHead>
+                                        <TableHead>{single ? 'Identifiant' : 'Sous-domaine'}</TableHead>
                                         <TableHead>Statut</TableHead>
                                         <TableHead>Cycle</TableHead>
                                         <TableHead className="text-end">Employés actifs</TableHead>
@@ -172,14 +174,18 @@ export default function Companies({ companies, filters, statuses, cycles, sorts,
                                                     </Link>
                                                 </TableCell>
                                                 <TableCell>
-                                                    <a
-                                                        href={company.url}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                        className="text-muted-foreground hover:underline"
-                                                    >
-                                                        {company.slug}
-                                                    </a>
+                                                    {single ? (
+                                                        <span className="text-muted-foreground">{company.slug}</span>
+                                                    ) : (
+                                                        <a
+                                                            href={company.url}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className="text-muted-foreground hover:underline"
+                                                        >
+                                                            {company.slug}
+                                                        </a>
+                                                    )}
                                                 </TableCell>
                                                 <TableCell>
                                                     <Badge variant={company.status === 'active' ? 'secondary' : 'destructive'}>

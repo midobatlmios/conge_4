@@ -31,10 +31,10 @@ export default function PlatformHelp({ billing, inactiveAfterDays }: HelpProps) 
         {
             title: 'Les entreprises',
             steps: [
-                'La liste se filtre par statut, formule et activité, et se recherche par nom ou adresse.',
+                'La liste se filtre par statut, formule et activité, et se recherche par nom ou par identifiant (le sous-domaine, quand il y en a).',
                 'La fiche d’une entreprise montre son utilisation par module, les connexions et ses factures : des chiffres, jamais les données personnelles de ses employés.',
                 'Suspendre coupe l’accès à tout l’espace (page « Espace suspendu ») et arrête ses rappels et ses factures ; réactiver remet tout en marche.',
-                'La démo publique (statut « Démo publique », adresse demo) n’est pas un client : ni facture, ni rappel, ni place dans les chiffres. Elle est en lecture seule et reconstruite chaque nuit par demo:refresh ; on la retrouve dans la liste avec ce filtre.',
+                'La démo publique (statut « Démo publique ») n’est pas un client : ni facture, ni rappel, ni place dans les chiffres. Elle est en lecture seule et reconstruite chaque nuit par demo:refresh ; on la retrouve dans la liste avec ce filtre.',
             ],
             link: { href: route('platform.companies.index'), label: 'Entreprises' },
         },
@@ -64,7 +64,15 @@ export default function PlatformHelp({ billing, inactiveAfterDays }: HelpProps) 
             title: 'Fermeture d’un compte',
             steps: [
                 `L’Administrateur télécharge ses données puis ferme le compte depuis « Abonnement ». La suppression a lieu ${billing.closure_days} jours plus tard ; il peut annuler d’ici là.`,
-                'À la date prévue, tout est supprimé sauf les factures. L’entreprise passe au statut « Fermée » et son adresse ne répond plus.',
+                'À la date prévue, tout est supprimé sauf les factures. L’entreprise passe au statut « Fermée » et son espace ne s’ouvre plus.',
+            ],
+        },
+        {
+            title: 'Avec ou sans nom de domaine',
+            steps: [
+                'Avec un domaine, chaque entreprise a son adresse (atlas.mondomaine.ma) et cette administration est à admin.mondomaine.ma.',
+                'Sans domaine (adresse gratuite *.laravel.cloud), tout partage une seule adresse : l’e-mail de connexion ouvre l’espace de l’entreprise, et cette administration est à /plateforme.',
+                'Le jour où vous avez un domaine : mettez-le dans APP_URL. Les entreprises gardent leurs données ; leur identifiant devient leur sous-domaine.',
             ],
         },
         {

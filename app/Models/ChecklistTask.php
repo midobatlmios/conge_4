@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $title
  * @property ChecklistOwner $owner
  * @property int|null $owner_user_id
+ * @property string|null $tied_to
  * @property \Illuminate\Support\Carbon $due_on
  * @property \Illuminate\Support\Carbon|null $done_at
  */
@@ -25,7 +26,10 @@ class ChecklistTask extends Model
 {
     use BelongsToCompany;
 
-    protected $fillable = ['checklist_id', 'title', 'owner', 'owner_user_id', 'due_on', 'done_at', 'done_by'];
+    protected $fillable = ['checklist_id', 'title', 'owner', 'owner_user_id', 'tied_to', 'due_on', 'done_at', 'done_by'];
+
+    /** tied_to: a task that waits for every piece of equipment to be returned (7.6). */
+    public const EQUIPMENT = 'equipment';
 
     /** @var array<string, string> */
     protected $casts = [
@@ -76,6 +80,21 @@ class ChecklistTask extends Model
     }
 
     /**
+     * Equipment the employee still has, for the task that waits for it (7.6):
+     * it cannot be ticked before the list is empty.
+     *
+     * @return list<string>
+     */
+    public function equipmentOut(?Checklist $checklist = null): array
+    {
+        $employee = ($checklist ?? $this->checklist)->user;
+
+        return $this->tied_to === self::EQUIPMENT && $this->done_at === null && $employee
+            ? EquipmentAssignment::heldBy($employee)->get()->map(fn (EquipmentAssignment $held) => $held->item->label())->all()
+            : [];
+    }
+
+    /**
      * Open tasks assigned to this person by name or as manager / employee (not
      * the HR team's): what their dashboard lists.
      *
@@ -115,6 +134,7 @@ class ChecklistTask extends Model
             'can_tick' => $viewer ? $this->canBeTickedBy($viewer, $checklist) : false,
             'employee' => $checklist->user?->name,
             'kind_label' => $checklist->kind->label(),
+            'equipment_out' => $this->equipmentOut($checklist),
         ];
     }
 }

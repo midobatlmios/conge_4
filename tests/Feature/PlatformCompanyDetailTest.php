@@ -22,7 +22,7 @@ uses(RefreshDatabase::class, TwoCompanies::class);
 
 function companyAdminUrl(Company $company, string $suffix = ''): string
 {
-    return 'http://'.CompanyHost::adminHost().'/entreprises/'.$company->id.$suffix;
+    return CompanyHost::adminUrl('/entreprises/'.$company->id.$suffix);
 }
 
 function actAsPlatformAdmin(): void
@@ -31,7 +31,7 @@ function actAsPlatformAdmin(): void
 }
 
 test('only platform admins open a company or suspend it', function () {
-    $login = 'http://'.CompanyHost::adminHost().'/login';
+    $login = CompanyHost::adminUrl('/login');
 
     $this->get(companyAdminUrl($this->a->company))->assertRedirect($login);
     $this->actingAs($this->a->admin)->get(companyAdminUrl($this->a->company))->assertRedirect($login);
@@ -84,7 +84,7 @@ test('the company page counts usage per month and sign-ins, for that company onl
     $response->assertDontSee('Candidat A');
 
     $this->get(companyAdminUrl($this->b->company))->assertInertia(fn (Assert $page) => $page->where('usage.modules.0.total', 1));
-    $this->get('http://'.CompanyHost::adminHost().'/entreprises/999')->assertNotFound();
+    $this->get(CompanyHost::adminUrl('/entreprises/999'))->assertNotFound();
 });
 
 test('a suspended company sees "compte suspendu" everywhere, then gets its space back', function () {
@@ -96,7 +96,10 @@ test('a suspended company sees "compte suspendu" everywhere, then gets its space
 
     // Guests and signed-in users, any page; JSON too.
     $suspended = fn (Assert $page) => $page->component('CompanySuspended');
-    $this->get($this->a->url('/login'))->assertForbidden()->assertInertia($suspended);
+    $this->get($this->a->url('/carrieres'))->assertForbidden()->assertInertia($suspended);
+    if (! CompanyHost::single()) {
+        $this->get($this->a->url('/login'))->assertForbidden()->assertInertia($suspended);
+    }
     $this->actingAs($this->a->admin)->get($this->a->url('/dashboard'))->assertForbidden()->assertInertia($suspended);
     $this->actingAs($this->a->employee)->get($this->a->url('/demandes'))->assertForbidden()->assertInertia($suspended);
     $this->actingAs($this->a->employee)->getJson($this->a->url('/notifications'))->assertForbidden();

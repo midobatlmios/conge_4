@@ -64,7 +64,7 @@ class Reminders
         // HR: one summary each working day there is something to do.
         $sections = $this->hrSections($config['request_waiting_days']);
         foreach (User::active()->whereIn('role', [Role::Admin, Role::Hr])->get() as $hr) {
-            $mine = $hr->isAdmin() ? [...$sections, ...$this->adminSections()] : $sections;
+            $mine = [...$sections, ...$this->administrationSections($hr), ...($hr->isAdmin() ? $this->adminSections() : [])];
             if ($mine !== [] && $this->due($hr, 'hr_summary', 1)) {
                 $done['hr'] += $this->deliver($send, $hr, 'hr_summary', new HrDailySummary($mine));
             }
@@ -120,6 +120,29 @@ class Reminders
         ];
 
         return array_values(array_filter($sections, fn (array $section) => $section['items'] !== []));
+    }
+
+    /**
+     * Accidents, disciplinary steps, medical visits and equipment (7.5 to 7.7),
+     * which depend on who reads them.
+     *
+     * @return list<array{title: string, items: list<string>}>
+     */
+    private function administrationSections(User $hr): array
+    {
+        return collect($this->todo->administration($hr))
+            ->groupBy('group')
+            ->map(fn ($items, string $group) => ['title' => $group, 'items' => $items->map(function (array $item) {
+                $text = strtr($item['key'], collect($item['params'])->mapWithKeys(fn ($value, $name) => [":{$name}" => $value])->all());
+                $due = $item['due_on'] ? Carbon::parse($item['due_on'])->format('d/m/Y') : null;
+
+                return match (true) {
+                    $due === null => $text,
+                    $item['overdue'] => "{$text}, délai dépassé depuis le {$due}",
+                    default => "{$text}, avant le {$due}",
+                };
+            })->all()])
+            ->values()->all();
     }
 
     /** @return list<array{title: string, items: list<string>}> Only for the Administrateur. */

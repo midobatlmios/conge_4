@@ -1,5 +1,6 @@
 import SiteLayout, { ACCENT, primaryButton, secondaryButton } from '@/layouts/site-layout';
 import { useT } from '@/lib/i18n';
+import { useSingleAddress } from '@/lib/single-address';
 import { Head, Link } from '@inertiajs/react';
 import { Building2, Download, Headset, KeyRound, type LucideIcon, Server, ShieldCheck, Users } from 'lucide-react';
 
@@ -43,6 +44,7 @@ function Block({ icon: Icon, title, points }: { icon: LucideIcon; title: string;
  * words. Only real facts: every figure comes from the rules the app applies.
  */
 export default function Security({ closureDays, supportDays, supportMinutes, retention, hosting }: Props) {
+    const single = useSingleAddress();
     const t = useT();
 
     const hostingPoints = [
@@ -77,7 +79,9 @@ export default function Security({ closureDays, supportDays, supportMinutes, ret
                         icon={Building2}
                         title={t('Chaque entreprise chez elle')}
                         points={[
-                            t('Votre espace a sa propre adresse, et un compte ne se connecte que sur l’adresse de son entreprise.'),
+                            single
+                                ? t('Un compte appartient à une seule entreprise et n’ouvre que l’espace de celle-ci.')
+                                : t('Votre espace a sa propre adresse, et un compte ne se connecte que sur l’adresse de son entreprise.'),
                             t('Chaque donnée est rattachée à son entreprise ; une page ne lit que celles de l’espace ouvert.'),
                             t('Les fichiers (pièces du dossier, CV, logo) sont rangés à part pour chaque entreprise.'),
                         ]}

@@ -8,8 +8,9 @@ use Illuminate\Support\Facades\Auth;
 /**
  * The company whose data the current request, command or job works on.
  *
- * In a web request it is the company of the subdomain (ResolveCompanyFromHost),
- * else the logged-in user's. Commands, jobs and tests have no logged-in user:
+ * In a web request it is the company of the subdomain, or the signed-in
+ * user's when every company shares one address (ResolveCompanyFromHost).
+ * Commands, jobs and tests have no logged-in user:
  * they set it explicitly with set() or run().
  * Models using BelongsToCompany read it to filter their queries.
  */
@@ -74,6 +75,36 @@ class CurrentCompany
     public function has(): bool
     {
         return $this->id() !== null;
+    }
+
+    /** The platform's own pages are being served: nobody is signed in to a company there. */
+    private bool $outside = false;
+
+    public function isOutside(): bool
+    {
+        return $this->outside;
+    }
+
+    /**
+     * Run $callback for a page of the platform itself (public site,
+     * administration). When it shares its address, so its session, with the
+     * companies, a user signed in to one of them stays out of these pages.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    public function outside(callable $callback): mixed
+    {
+        $previous = $this->outside;
+        $this->outside = true;
+
+        try {
+            return $callback();
+        } finally {
+            $this->outside = $previous;
+        }
     }
 
     /** @throws NoCurrentCompany */

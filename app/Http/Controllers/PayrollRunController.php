@@ -57,6 +57,7 @@ class PayrollRunController extends Controller
                     'overtime_from_attendance' => $p->inputs['overtime_from_attendance'],
                     'unpaid_days' => $p->inputs['unpaid_days'] ?? 0,
                     'unpaid_from_leave' => $p->inputs['unpaid_from_leave'] ?? 0,
+                    'unpaid_from_hr' => $p->inputs['unpaid_from_hr'] ?? 0,
                     'absent_days' => $p->inputs['absent_days'] ?? 0,
                     'absent_from_attendance' => $p->inputs['absent_from_attendance'] ?? 0,
                     'bonuses' => $p->inputs['bonuses'] ?? [],
@@ -133,7 +134,7 @@ class PayrollRunController extends Controller
         $inputs['absent_days'] = round((float) $validated['absent_days'], 1);
         $inputs['adjusted'] = [
             'overtime' => $inputs['overtime_hours'] != ($inputs['overtime_from_attendance'] ?? []),
-            'unpaid' => $inputs['unpaid_days'] != ($inputs['unpaid_from_leave'] ?? 0),
+            'unpaid' => $inputs['unpaid_days'] != ($inputs['unpaid_from_leave'] ?? 0) + ($inputs['unpaid_from_hr'] ?? 0),
             'absent' => $inputs['absent_days'] != ($inputs['absent_from_attendance'] ?? 0),
         ];
         $inputs['bonuses'] = array_values($validated['bonuses'] ?? []);

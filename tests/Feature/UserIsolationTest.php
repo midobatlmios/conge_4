@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Support\CompanyHost;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -63,7 +64,7 @@ test('nobody signs in on another company\'s address, nor on the bare domain', fu
 
     $this->post(config('app.url').'/login', ['email' => $this->b->employee->email, 'password' => 'password'])->assertNotFound();
     $this->assertGuest();
-});
+})->skip(fn () => CompanyHost::single(), 'Only with a subdomain per company: see SingleAddressTest');
 
 test('a password reset reaches the user only from their company\'s address', function () {
     Notification::fake();
@@ -76,14 +77,16 @@ test('a password reset reaches the user only from their company\'s address', fun
         // The link in the e-mail opens on company B's address.
         return str_starts_with($notification->toMail($this->b->employee)->actionUrl, $this->b->url('/reset-password/'));
     });
-});
+})->skip(fn () => CompanyHost::single(), 'Only with a subdomain per company: see SingleAddressTest');
 
 test('a calendar feed opens without signing in, with the owner\'s company', function () {
     $this->b->employee->forceFill(['calendar_token' => str_repeat('b', 48)])->save();
     $path = '/calendrier/abonnement/'.str_repeat('b', 48).'/me.ics';
 
     $this->get($this->b->url($path))->assertOk();
-    $this->get($this->a->url($path))->assertNotFound();
+    if (! CompanyHost::single()) {
+        $this->get($this->a->url($path))->assertNotFound();
+    }
     // Links handed out before subdomains are on the bare domain: they keep working.
     $this->get(config('app.url').$path)->assertOk();
 });

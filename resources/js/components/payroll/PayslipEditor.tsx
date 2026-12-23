@@ -15,6 +15,8 @@ export type PayslipInputs = {
     overtime_from_attendance: Hours;
     unpaid_days: number;
     unpaid_from_leave: number;
+    /** Unpaid days HR decided for another reason (none is given here). */
+    unpaid_from_hr: number;
     absent_days: number;
     absent_from_attendance: number;
     bonuses: BonusLine[];
@@ -82,6 +84,7 @@ export default function PayslipEditor({ payslipId, name, inputs, presets, onClos
                                 />
                                 <p className={hint}>
                                     {t('Congés acceptés :')} {inputs.unpaid_from_leave} j
+                                    {inputs.unpaid_from_hr > 0 && ` · ${t('Autres jours non payés (RH) : :days j', { days: inputs.unpaid_from_hr })}`}
                                 </p>
                                 {error('unpaid_days') && <p className="text-sm text-red-700 dark:text-red-400">{error('unpaid_days')}</p>}
                             </div>

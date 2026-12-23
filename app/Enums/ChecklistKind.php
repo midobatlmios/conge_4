@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use App\Models\ChecklistTask;
+
 /**
  * Arrival or departure checklist. Due dates count from the hire date
  * (arrival) or the last day (departure). defaults() is the template a company
@@ -30,9 +32,10 @@ enum ChecklistKind: string
     }
 
     /**
-     * The template a company starts with: [title, owner, days from the reference date].
+     * The template a company starts with: [title, owner, days from the reference
+     * date, what it is tied to (ChecklistTask::EQUIPMENT: waits for the equipment)].
      *
-     * @return list<array{0: string, 1: ChecklistOwner, 2: int}>
+     * @return list<array{0: string, 1: ChecklistOwner, 2: int, 3?: string}>
      */
     public function defaults(): array
     {
@@ -51,7 +54,7 @@ enum ChecklistKind: string
                 ['Entretien de départ', ChecklistOwner::Manager, -5],
                 ['Organiser la passation des dossiers', ChecklistOwner::Manager, -3],
                 ["Informatique : récupérer l'ordinateur et fermer les accès", ChecklistOwner::Hr, 0],
-                ['Récupérer le badge, les clés et le matériel', ChecklistOwner::Hr, 0],
+                ['Récupérer le badge, les clés et le matériel', ChecklistOwner::Hr, 0, ChecklistTask::EQUIPMENT],
                 ['Faire signer le reçu pour solde de tout compte', ChecklistOwner::Hr, 0],
                 ['Remettre le certificat de travail', ChecklistOwner::Hr, 0],
                 ['Déclarer la sortie à la CNSS (déclaration du mois)', ChecklistOwner::Hr, 10],

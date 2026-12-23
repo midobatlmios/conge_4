@@ -29,7 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
-        // The subdomain's company (8.23): after the session starts, before
+        // The request's company (8.23), from the subdomain or the sign-in: after the session starts, before
         // sign-in checks and route model binding.
         $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: ResolveCompanyFromHost::class);
 
@@ -53,7 +53,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Signed in to the platform administration (admin.{domain}, 8.28): its
         // sign-in page leads to its own home. Its guests: AuthenticatePlatformAdmin.
-        $middleware->redirectUsersTo(fn (Request $request) => CompanyHost::isAdmin($request->getHost()) ? route('platform.dashboard') : route('dashboard'));
+        $middleware->redirectUsersTo(fn (Request $request) => CompanyHost::isAdmin($request) ? route('platform.dashboard') : route('dashboard'));
 
         $middleware->alias(
             [

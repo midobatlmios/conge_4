@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import SiteLayout, { ACCENT, primaryButton } from '@/layouts/site-layout';
 import { intlLocale, useLocale, useT } from '@/lib/i18n';
+import { useSingleAddress } from '@/lib/single-address';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { Check, LoaderCircle, X } from 'lucide-react';
 import { type FormEventHandler, type ReactNode, useEffect, useState } from 'react';
@@ -59,10 +60,11 @@ export default function Signup({ domain, prices }: Props) {
     // The address follows the company name until the visitor types their own.
     const [slugTouched, setSlugTouched] = useState(false);
     const [availability, setAvailability] = useState<Availability>(null);
+    const single = useSingleAddress();
 
     useEffect(() => {
         const slug = data.slug;
-        if (slug.length < 3) {
+        if (single || slug.length < 3) {
             setAvailability(null);
             return;
         }
@@ -78,7 +80,7 @@ export default function Signup({ domain, prices }: Props) {
             window.clearTimeout(timer);
             controller.abort();
         };
-    }, [data.slug]);
+    }, [data.slug, single]);
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -98,14 +100,16 @@ export default function Signup({ domain, prices }: Props) {
                         {t('Vous en serez l’administrateur. Vous ajouterez ensuite vos employés, à la main ou depuis Excel.')}
                     </p>
                     <ul className="text-muted-foreground mt-2 grid gap-2 text-sm">
-                        {['Votre adresse à vous, à vos couleurs', 'Les huit modules inclus', 'Payé par employé actif, au mois ou à l’année'].map(
-                            (line) => (
-                                <li key={line} className="flex items-center gap-2">
-                                    <Check className="size-4 shrink-0" style={{ color: ACCENT }} aria-hidden />
-                                    {t(line)}
-                                </li>
-                            ),
-                        )}
+                        {[
+                            single ? 'Votre espace à vous, à vos couleurs' : 'Votre adresse à vous, à vos couleurs',
+                            'Les huit modules inclus',
+                            'Payé par employé actif, au mois ou à l’année',
+                        ].map((line) => (
+                            <li key={line} className="flex items-center gap-2">
+                                <Check className="size-4 shrink-0" style={{ color: ACCENT }} aria-hidden />
+                                {t(line)}
+                            </li>
+                        ))}
                     </ul>
                 </div>
 
@@ -123,44 +127,47 @@ export default function Signup({ domain, prices }: Props) {
                                     setData((d) => ({ ...d, company_name: e.target.value, slug: slugTouched ? d.slug : slugify(e.target.value) }));
                                 }}
                             />
-                            <InputError message={errors.company_name} />
+                            <InputError message={errors.company_name ?? (single ? errors.slug : undefined)} />
                         </div>
 
-                        <div className="grid gap-2">
-                            <Label htmlFor="slug">{t('Adresse de votre espace')}</Label>
-                            <div className="flex items-center gap-2" dir="ltr">
-                                <Input
-                                    id="slug"
-                                    required
-                                    autoComplete="off"
-                                    autoCapitalize="none"
-                                    spellCheck={false}
-                                    maxLength={40}
-                                    value={data.slug}
-                                    aria-describedby="slug-status"
-                                    onChange={(e) => {
-                                        setSlugTouched(true);
-                                        setData('slug', e.target.value.toLowerCase().replace(/\s+/g, '-'));
-                                    }}
-                                />
-                                <span className="text-muted-foreground shrink-0 text-sm">.{domain}</span>
+                        {/* On one shared address there is none to choose: made from the name (SignUpRequest). */}
+                        {!single && (
+                            <div className="grid gap-2">
+                                <Label htmlFor="slug">{t('Adresse de votre espace')}</Label>
+                                <div className="flex items-center gap-2" dir="ltr">
+                                    <Input
+                                        id="slug"
+                                        required
+                                        autoComplete="off"
+                                        autoCapitalize="none"
+                                        spellCheck={false}
+                                        maxLength={40}
+                                        value={data.slug}
+                                        aria-describedby="slug-status"
+                                        onChange={(e) => {
+                                            setSlugTouched(true);
+                                            setData('slug', e.target.value.toLowerCase().replace(/\s+/g, '-'));
+                                        }}
+                                    />
+                                    <span className="text-muted-foreground shrink-0 text-sm">.{domain}</span>
+                                </div>
+                                <p id="slug-status" className="min-h-5 text-sm" aria-live="polite">
+                                    {!errors.slug && slugState?.available && (
+                                        <span className="inline-flex items-center gap-1.5 text-green-700 dark:text-green-400">
+                                            <Check className="size-4" aria-hidden />
+                                            {t('Disponible : :address', { address: `${data.slug}.${domain}` })}
+                                        </span>
+                                    )}
+                                    {!errors.slug && slugState && !slugState.available && (
+                                        <span className="text-destructive inline-flex items-center gap-1.5">
+                                            <X className="size-4" aria-hidden />
+                                            {slugState.message}
+                                        </span>
+                                    )}
+                                </p>
+                                <InputError message={errors.slug} />
                             </div>
-                            <p id="slug-status" className="min-h-5 text-sm" aria-live="polite">
-                                {!errors.slug && slugState?.available && (
-                                    <span className="inline-flex items-center gap-1.5 text-green-700 dark:text-green-400">
-                                        <Check className="size-4" aria-hidden />
-                                        {t('Disponible : :address', { address: `${data.slug}.${domain}` })}
-                                    </span>
-                                )}
-                                {!errors.slug && slugState && !slugState.available && (
-                                    <span className="text-destructive inline-flex items-center gap-1.5">
-                                        <X className="size-4" aria-hidden />
-                                        {slugState.message}
-                                    </span>
-                                )}
-                            </p>
-                            <InputError message={errors.slug} />
-                        </div>
+                        )}
                     </Fieldset>
 
                     <Fieldset legend={t('Votre compte administrateur')}>

@@ -24,7 +24,7 @@ export default function CareersIndex({ offers }: { offers: OfferCard[] }) {
                 <ul className="mt-6 space-y-3">
                     {offers.map((offer) => (
                         <li key={offer.slug}>
-                            <Link href={`/carrieres/${offer.slug}`} className="hover:bg-accent block rounded-lg border p-4 transition-colors">
+                            <Link href={offer.url} className="hover:bg-accent block rounded-lg border p-4 transition-colors">
                                 <p className="font-semibold">{offer.title}</p>
                                 <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                                     <span>{offer.contract}</span>

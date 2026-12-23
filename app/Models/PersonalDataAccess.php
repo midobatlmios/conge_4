@@ -39,6 +39,12 @@ class PersonalDataAccess extends Model
         'departure' => 'Départ et solde de tout compte',
         'departure_pdf' => 'Téléchargement d\'un document de départ',
         'expense_receipt' => 'Ouverture d\'un justificatif de frais',
+        // Disciplinary records (7.5) and occupational health (7.7): Admin and RH only.
+        'disciplinary' => 'Dossier disciplinaire',
+        'disciplinary_file' => 'Ouverture d\'un document disciplinaire',
+        'health' => 'Santé au travail (visite médicale, accident)',
+        'health_file' => 'Ouverture d\'un document de santé au travail',
+        'equipment_file' => 'Ouverture d\'un document de matériel',
         'income_summary' => 'Récapitulatif annuel des revenus (PDF)',
         'export' => 'Export des données',
         // Absence patterns (10.2): the list of scores, then one employee's stops.

@@ -124,7 +124,7 @@ See also 4.5 (installable on phone) and 4.6 (Arabic / English).
 ## 7. Complete SIRH: remaining modules
 
 What a full SIRH still has that this app does not yet. Each item is new;
-only 7.1 to 7.4 are built so far.
+7.1 to 7.7 are built so far.
 
 ### Whole employee lifecycle (do first)
 
@@ -142,9 +142,9 @@ only 7.1 to 7.4 are built so far.
 
 | # | Item | Why | Size |
 |---|------|-----|------|
-| 7.5 | **Disciplinary records**: warning (avertissement), reprimand (blâme), suspension (mise à pied), with the legal steps (convocation, hearing within 8 days, written decision) and PDFs; visible to HR only | Labour Code procedure HR must be able to prove | M |
-| 7.6 | **Equipment**: laptops, phones, badges, cars, keys handed out and returned (with a signed handover PDF); checked in the offboarding checklist | Avoids lost assets when people leave | S |
-| 7.7 | **Occupational health**: medical check visits (embauche, periodic) with reminders, workplace accidents (accidents du travail) with the 48 h declaration reminder | Legal follow-up, today done on paper | S |
+| 7.5 | ✅ (done: « Dossiers disciplinaires », `DisciplinaryCase`, `config/discipline.php`; hearing required for a suspension and from the 2nd reprimand in 12 months, 8 days to hear, 48 h to deliver, at most 8 days' suspension: art. 37, 38, 62, 63; suspension days unpaid on the payslip; three PDFs) **Disciplinary records**: warning (avertissement), reprimand (blâme), suspension (mise à pied), with the legal steps (convocation, hearing within 8 days, written decision) and PDFs; visible to HR only | Labour Code procedure HR must be able to prove | M |
+| 7.6 | ✅ (done: « Matériel », `EquipmentItem` / `EquipmentHandover` / `EquipmentAssignment`; the departure task linked to equipment waits for every item, then ticks itself) **Equipment**: laptops, phones, badges, cars, keys handed out and returned (with a signed handover PDF); checked in the offboarding checklist | Avoids lost assets when people leave | S |
+| 7.7 | ✅ (done: « Santé au travail », `MedicalVisit` / `WorkAccident`, `App\Services\OccupationalHealth`, `config/occupational-health.php`; the 48 h are the employee's deadline to tell the employer and the insurer's for a medical certificate, the employer declares within 5 days: loi 18-12 as summed up in an employers' guide, to confirm with the insurer) **Occupational health**: medical check visits (embauche, periodic) with reminders, workplace accidents (accidents du travail) with the 48 h declaration reminder | Legal follow-up, today done on paper | S |
 
 ### Pay and benefits
 
@@ -259,6 +259,7 @@ the trait, turn app-wide unique indexes into `(company_id, …)`, fix any raw
 | 8.37 | Demo platform: `demo:reset` builds 4–5 fictional companies of different sizes/cycles/statuses (one late payer, one inactive) + a super-admin, so every dashboard shows realistic numbers | Platform dashboard looks alive | M |
 | 8.38 | E2E: sign-up → new company → import → leave request; company B can't see A; super-admin flows | New e2e specs green | M |
 | 8.39 | Docs: README, DEPLOY.md (wildcard domain, scheduler), Aide pages for the company Admin and the super-admin | — | S |
+| 8.40 | ✅ (done 2026-12-22: `CompanyHost::single()`, on by itself on `*.laravel.cloud`) One address for every company, for a host without subdomains: sign-in chooses the company, public links name theirs, platform administration at `/plateforme`; subdomains come back with a domain | Whole suite, isolation included, passes in both modes | M |
 
 ### Suggested order
 
@@ -268,7 +269,7 @@ the trait, turn app-wide unique indexes into `(company_id, …)`, fix any raw
 4. **1.3, 1.4, 3.2** — robustness.
 5. **1.5** when it's time to deploy; **section 5** before showing it to anyone.
 6. **6.1 → 6.2 → 6.3 → 6.16 + 6.15** — sick leave, attestations, contracts, then demo data and branding: the shortest path to being seen as an HR application.
-7. **7.1 → 7.2 → 7.3 → 7.4** — offboarding, training, expense reports and the yearly tax filing: the whole employee lifecycle, hire to exit. Then 7.8 + 7.9 (payroll), then the rest.
+7. **7.1 → 7.2 → 7.3 → 7.4** — offboarding, training, expense reports and the yearly tax filing: the whole employee lifecycle, hire to exit. 7.5 to 7.7 are done too. Then 7.8 + 7.9 (payroll), then the rest.
 8. **Section 8 strictly in order, one task at a time** (8.1 → 8.39): foundations, then one module at a time with isolation tests, then subdomains, super-admin and billing. Deploy after each phase.
 9. **Section 9**: 9.1 → 9.4 (front-end only, real facts), then 9.5 (public demo), 9.6 (mid-year import) before selling to companies that switch mid-year; 9.7+ once there are real clients.
 

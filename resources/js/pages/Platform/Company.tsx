@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import PlatformLayout from '@/layouts/platform-layout';
+import { useSingleAddress } from '@/lib/single-address';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, Download, ExternalLink } from 'lucide-react';
 import { FormEvent, useState } from 'react';
@@ -160,6 +161,7 @@ export default function PlatformCompany({
     cycles,
 }: CompanyProps) {
     const suspended = company.status === 'suspended';
+    const single = useSingleAddress();
     const [paying, setPaying] = useState<InvoiceRow | null>(null);
 
     const unpay = async (invoice: InvoiceRow) => {
@@ -228,13 +230,23 @@ export default function PlatformCompany({
                         </div>
                         <dl className="text-muted-foreground mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
                             <div>
-                                <dt className="sr-only">Adresse</dt>
-                                <dd>
-                                    <a href={company.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline">
-                                        {company.slug}
-                                        <ExternalLink className="size-3.5" aria-hidden />
-                                    </a>
-                                </dd>
+                                <dt className={single ? 'inline' : 'sr-only'}>{single ? 'Identifiant : ' : 'Adresse'}</dt>
+                                {/* On one shared address there is no page of its own to open. */}
+                                {single ? (
+                                    <dd className="inline">{company.slug}</dd>
+                                ) : (
+                                    <dd>
+                                        <a
+                                            href={company.url}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex items-center gap-1 hover:underline"
+                                        >
+                                            {company.slug}
+                                            <ExternalLink className="size-3.5" aria-hidden />
+                                        </a>
+                                    </dd>
+                                )}
                             </div>
                             <div>
                                 <dt className="inline">Cycle : </dt>

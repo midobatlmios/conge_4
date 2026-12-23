@@ -10,7 +10,14 @@ use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Transport\ArrayTransport;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Symfony\Component\Mailer\Envelope;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Component\Mime\RawMessage;
 use Tests\Concerns\TwoCompanies;
 
 /* 8.25: a company signs itself up on the bare domain and starts on its own subdomain. */
@@ -47,7 +54,8 @@ test('a new company is usable end to end', function () {
     $welcome = signUp();
 
     // The company, its defaults and its first Admin.
-    $company = Company::where('slug', 'atelier-fes')->sole();
+    // (On one address nobody chooses a subdomain: the slug comes from the name.)
+    $company = Company::where('slug', CompanyHost::single() ? 'atelier-fes-fils' : 'atelier-fes')->sole();
     expect($company->name)->toBe('Atelier Fès & Fils')
         ->and($company->billing_cycle)->toBe('yearly')
         ->and($company->terms_accepted_at)->not->toBeNull()
@@ -91,6 +99,49 @@ test('a new company is usable end to end', function () {
     $this->assertCannotSee($this->get($host->url($company, '/admin/users')), $this->a->employee->email, $this->b->employee->email);
 });
 
+test('sign-up finishes when the confirmation e-mail cannot be sent, and it can be sent again', function () {
+    $mailServer = fn (bool $up) => Mail::extend('flaky', fn () => $up ? new ArrayTransport : new class implements TransportInterface
+    {
+        public function send(RawMessage $message, ?Envelope $envelope = null): ?SentMessage
+        {
+            throw new TransportException('Connection refused');
+        }
+
+        public function __toString(): string
+        {
+            return 'flaky';
+        }
+    });
+    config(['mail.default' => 'flaky', 'mail.mailers.flaky' => ['transport' => 'flaky']]);
+    $mailServer(false);
+
+    $welcome = signUp();
+    $admin = User::withoutGlobalScopes()->where('email', 'karim@atelier-fes.example')->sole();
+
+    // Signed in to the new space, and told: no "we just sent you a link".
+    $page = $this->get($welcome)->assertRedirect()->assertSessionMissing('success')->headers->get('Location');
+    $this->assertAuthenticatedAs($admin);
+    $status = fn (?string $expected) => $this->get($page)->assertOk()->assertInertia(fn ($p) => $p->component('auth/verify-email')->where('status', $expected));
+    $status('verification-link-failed');
+    // Still there on a second load: the browser makes one right after a sign-up.
+    $status('verification-link-failed');
+
+    // Still down, then back: the button says so each time, and the link works.
+    $resend = str_replace('/verify-email', '/email/verification-notification', $page);
+    $this->from($page)->post($resend)->assertRedirect($page);
+    $status('verification-link-failed');
+
+    Mail::forgetMailers();
+    $mailServer(true);
+    $this->from($page)->post($resend)->assertRedirect($page);
+    $status('verification-link-sent');
+    $status(null);
+    expect(Mail::mailer()->getSymfonyTransport()->messages())->toHaveCount(1);
+
+    // Nothing opens before the address is confirmed.
+    $this->get(str_replace('/verify-email', '/dashboard', $page))->assertRedirect($page);
+});
+
 test('the welcome link works once, and only on its own address', function () {
     Notification::fake();
     $welcome = signUp();
@@ -101,7 +152,7 @@ test('the welcome link works once, and only on its own address', function () {
     $this->assertGuest();
 
     $this->get(preg_replace('~/bienvenue/.*~', '/bienvenue/'.str_repeat('x', 48), $welcome))->assertNotFound();
-});
+})->skip(fn () => CompanyHost::single(), 'Only with a subdomain per company: see SingleAddressTest');
 
 test('the address is checked as the visitor types', function (string $slug, bool $available) {
     $this->getJson(bare('/creer-mon-espace/adresse?slug='.$slug))->assertOk()->assertJson(['available' => $available]);
@@ -122,12 +173,12 @@ test('sign-up refuses a taken address, a reserved word, a used e-mail and missin
     $this->post(bare('/creer-mon-espace'), signUpForm(['slug' => 'www']))->assertSessionHasErrors('slug');
 
     expect(Company::count())->toBe(2);
-});
+})->skip(fn () => CompanyHost::single(), 'Only with a subdomain per company: see SingleAddressTest');
 
 test('sign-up happens on the bare domain only', function () {
     $this->get($this->a->url('/creer-mon-espace'))->assertRedirect(bare('/creer-mon-espace'));
     $this->post($this->a->url('/creer-mon-espace'), signUpForm())->assertNotFound();
-});
+})->skip(fn () => CompanyHost::single(), 'Only with a subdomain per company: see SingleAddressTest');
 
 test('sign-up is rate-limited', function () {
     Notification::fake();
@@ -142,7 +193,7 @@ test('sign-up is rate-limited', function () {
 test('robots filling the hidden field create nothing', function () {
     $this->post(bare('/creer-mon-espace'), signUpForm(['website' => 'http://spam.example']))->assertStatus(422);
 
-    expect(Company::where('slug', 'atelier-fes')->exists())->toBeFalse();
+    expect(Company::count())->toBe(2);
 });
 
 test('the terms page opens on the bare domain', function () {

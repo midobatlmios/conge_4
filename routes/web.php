@@ -24,15 +24,19 @@ use App\Http\Controllers\DemandesController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DepartureController;
+use App\Http\Controllers\DisciplinaryController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeeDocumentController;
 use App\Http\Controllers\EmployeeImportController;
 use App\Http\Controllers\EmploymentContractController;
+use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\ExpenseReportController;
 use App\Http\Controllers\HolidayController;
+use App\Http\Controllers\HrFileController;
 use App\Http\Controllers\IndicatorsController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OccupationalHealthController;
 use App\Http\Controllers\OrgChartController;
 use App\Http\Controllers\OverviewController;
 use App\Http\Controllers\PayrollController;
@@ -394,6 +398,51 @@ Route::middleware(['auth', 'verified', 'role:admin,rh'])->prefix('admin')->name(
     Route::post('/competences', [SkillController::class, 'store'])->name('skills.store');
     Route::put('/competences/{skill}', [SkillController::class, 'update'])->name('skills.update');
     Route::delete('/competences/{skill}', [SkillController::class, 'destroy'])->name('skills.destroy');
+
+    // Disciplinary records (7.5): each case is checked again (RH: plain employees only, nobody their own).
+    Route::get('/disciplinaire', [DisciplinaryController::class, 'index'])->name('discipline.index');
+    Route::post('/disciplinaire', [DisciplinaryController::class, 'store'])->name('discipline.store');
+    Route::get('/disciplinaire/{case}', [DisciplinaryController::class, 'show'])->name('discipline.show');
+    Route::put('/disciplinaire/{case}', [DisciplinaryController::class, 'update'])->name('discipline.update');
+    Route::delete('/disciplinaire/{case}', [DisciplinaryController::class, 'destroy'])->name('discipline.destroy');
+    Route::put('/disciplinaire/{case}/convocation', [DisciplinaryController::class, 'convoke'])->name('discipline.convoke');
+    Route::put('/disciplinaire/{case}/entretien', [DisciplinaryController::class, 'hear'])->name('discipline.hear');
+    Route::put('/disciplinaire/{case}/decision', [DisciplinaryController::class, 'decide'])->name('discipline.decide');
+    Route::put('/disciplinaire/{case}/remise', [DisciplinaryController::class, 'notify'])->name('discipline.notify');
+    Route::put('/disciplinaire/{case}/clore', [DisciplinaryController::class, 'close'])->name('discipline.close');
+    Route::get('/disciplinaire/{case}/convocation', [DisciplinaryController::class, 'convocationPdf'])->name('discipline.convocation-pdf');
+    Route::get('/disciplinaire/{case}/proces-verbal', [DisciplinaryController::class, 'minutesPdf'])->name('discipline.minutes-pdf');
+    Route::get('/disciplinaire/{case}/decision', [DisciplinaryController::class, 'decisionPdf'])->name('discipline.decision-pdf');
+    Route::post('/disciplinaire/{case}/fichiers', [HrFileController::class, 'storeForCase'])->name('discipline.files.store');
+
+    // Equipment (7.6): items, handovers and returns, papers to sign.
+    Route::get('/materiel', [EquipmentController::class, 'index'])->name('equipment.index');
+    Route::post('/materiel', [EquipmentController::class, 'store'])->name('equipment.store');
+    Route::post('/materiel/remises', [EquipmentController::class, 'handOver'])->name('equipment.hand-over');
+    Route::delete('/materiel/remises/{handover}', [EquipmentController::class, 'destroyHandover'])->name('equipment.handovers.destroy');
+    Route::get('/materiel/remises/{handover}/bon', [EquipmentController::class, 'handoverPdf'])->name('equipment.handover-pdf');
+    Route::get('/materiel/remises/{handover}/restitution', [EquipmentController::class, 'returnPdf'])->name('equipment.return-pdf');
+    Route::post('/materiel/remises/{handover}/fichiers', [HrFileController::class, 'storeForHandover'])->name('equipment.files.store');
+    Route::put('/materiel/affectations/{assignment}/retour', [EquipmentController::class, 'takeBack'])->name('equipment.take-back');
+    Route::put('/materiel/{item}', [EquipmentController::class, 'update'])->name('equipment.update');
+    Route::delete('/materiel/{item}', [EquipmentController::class, 'destroy'])->name('equipment.destroy');
+    Route::put('/materiel/{item}/sortir', [EquipmentController::class, 'retire'])->name('equipment.retire');
+    Route::put('/materiel/{item}/remettre', [EquipmentController::class, 'restore'])->name('equipment.restore');
+
+    // Occupational health (7.7): medical visits and workplace accidents (nobody their own).
+    Route::get('/sante-travail', [OccupationalHealthController::class, 'index'])->name('health.index');
+    Route::post('/visites-medicales', [OccupationalHealthController::class, 'storeVisit'])->name('medical-visits.store');
+    Route::put('/visites-medicales/{visit}', [OccupationalHealthController::class, 'updateVisit'])->name('medical-visits.update');
+    Route::delete('/visites-medicales/{visit}', [OccupationalHealthController::class, 'destroyVisit'])->name('medical-visits.destroy');
+    Route::post('/visites-medicales/{visit}/fichiers', [HrFileController::class, 'storeForVisit'])->name('medical-visits.files.store');
+    Route::post('/accidents-travail', [OccupationalHealthController::class, 'storeAccident'])->name('work-accidents.store');
+    Route::put('/accidents-travail/{accident}', [OccupationalHealthController::class, 'updateAccident'])->name('work-accidents.update');
+    Route::delete('/accidents-travail/{accident}', [OccupationalHealthController::class, 'destroyAccident'])->name('work-accidents.destroy');
+    Route::post('/accidents-travail/{accident}/fichiers', [HrFileController::class, 'storeForAccident'])->name('work-accidents.files.store');
+
+    // Files attached to any of the above.
+    Route::get('/fichiers-rh/{file}', [HrFileController::class, 'show'])->name('hr-files.show');
+    Route::delete('/fichiers-rh/{file}', [HrFileController::class, 'destroy'])->name('hr-files.destroy');
 
     // Expense categories and their ceilings (7.3).
     Route::post('/categories-de-frais', [ExpenseReportController::class, 'storeCategory'])->name('expense-categories.store');

@@ -29,7 +29,7 @@ detail, suspend), 8.31 (platform dashboard, `App\Services\PlatformStats`) and 8.
 access) done — Phase D complete; Phase E complete: 8.33 (invoices), 8.34 (invoice PDF + list), 8.35 (paid / unpaid read-only), 8.36 (account
 closure). Phase F complete: 8.37 (demo platform, `DemoPlatformSeeder`), 8.38 (multi-company e2e), 8.39 (docs:
 README, DEPLOY.md, Admin guide in `pages/Help.tsx`, platform `Platform/Help` at `admin.{domain}/aide`).
-Roadmap §8 is finished; keep README/DEPLOY/both Aide pages in step when billing or platform rules change.
+8.40 (one address, below) done. Roadmap §8 is finished; keep README/DEPLOY/both Aide pages in step when billing or platform rules change.
 - E2E (8.38): `E2eSeeder` adds company B (`entreprise-b`) and a platform admin; `.env.e2e` uses the
   database cache (one-time links) and `MAIL_LOG_CHANNEL=mail` → `storage/logs/e2e-mail.log`, read by
   `tests/e2e/multi-company.ts` `mailedLink()`; specs `signup`, `isolation`, `platform`.
@@ -46,8 +46,8 @@ Roadmap §8 is finished; keep README/DEPLOY/both Aide pages in step when billing
   (web group, last) refuses non-GET except sign-in/out, password, language, privacy notice, support
   access; shared prop `unpaid` drives the banner. Computed per request, nothing to reset when paid.
 - Closing (8.36): `App\Services\CompanyData` finds company tables from the schema (any table with
-  `company_id`): ZIP export (CSV per table minus password/token/secret columns + `companies/{id}/` files)
-  and deletion. Admin closes on Abonnement (password) → `deletion_on` = +`billing.closure_days` (30),
+  `company_id`): ZIP export (CSV per table, encrypted casts decrypted, minus password/token/secret
+  columns, + `companies/{id}/` files; refused during a support visit) and deletion. Admin closes on Abonnement (password) → `deletion_on` = +`billing.closure_days` (30),
   cancellable; `companies:delete-closed` (daily) deletes all rows except `invoices`, sessions,
   notifications, reset/invitation tokens and files, then status `closed`, slug `ferme-{id}` (404).
   Invoice/reminder commands only take `status = active`; platform stats and list hide closed.
@@ -87,6 +87,11 @@ Roadmap §8 is finished; keep README/DEPLOY/both Aide pages in step when billing
   review; levels in `EmployeeSkill::assess()`. OFPPT refunds are tracked, never computed (rates not confirmed).
 - Expenses (7.3): who may act is on `ExpenseReport` (`canBe…By`). `PayrollRunController::generate()` puts approved reports in
   `inputs['reimbursements']` and sets `payslip_id`; they stay out of gross, contributions, tax and cost.
+- Disciplinary (7.5): `DisciplinaryCase`, state derived from its dates; Admin/RH only, RH for plain employees only (`canBeHandledBy()`, `scopeVisibleTo()`); never show it to the
+  employee, manager or Paie. A decided suspension is unpaid: `suspendedDates()` → `unpaid_from_hr` in `PayslipCalculator`. No hard edit after `notified_on`, only `closed_on` (cancelled).
+- Equipment (7.6): an `EquipmentAssignment` with no `returned_on` = still out. `ChecklistTask.tied_to = 'equipment'` blocks and auto-ticks the departure task.
+- Occupational health (7.7): due visits are computed by `OccupationalHealth` (never stored); fitness result only, no diagnosis. Deadlines in `config/occupational-health.php`, unverified against loi 18-12 itself.
+  Files of 7.5–7.7 go through `HasHrFiles` / `HrFileController`; deadlines shown to HR come from `HrTodo::administration()`.
 - Payroll rates by year: `PayrollRates::get($key, $year)` / `forYear()` for the current company, `legal($year)` without one; never `config('payroll…')` for a rate.
   A new law = an entry in `config/payroll.php` `years` (only what changes, source in a comment). `companies.payroll_settings` = the company's own changes by year (`PayrollRates::store()`).
 - Tax return (7.4): figures only from locked payslips (`AnnualTaxReturn`); `tax_returns` holds codes, payments, filing. `TaxReturnXml` follows
@@ -119,6 +124,13 @@ Prices live in `config/billing.php`.
   no company: only `ResolveCompanyFromHost::PLATFORM_ROUTES`; its `/login` asks for the
   space's address. `route()`/`url()` put the current company's subdomain in links
   (also in commands and queued e-mails).
+- One address (8.40, `CompanyHost::single()`; on by itself on `*.laravel.cloud`, or `APP_SINGLE_ADDRESS=true`): no subdomains, the
+  signed-in user's company is the current one. `ResolveCompanyFromHost::singleAddress()` decides: public site (`SITE_ROUTES`,
+  nobody signed in: `CurrentCompany::outside()`), then the company named by a link (`namedByLink()`), then the account's.
+  A new route open to guests must be placed there. Platform at `/plateforme`, same session, other guard. Build URLs with
+  `CompanyHost::url()` / `publicPath()` / `adminUrl()` / `spaceQuery()`, never from the host; frontend texts: `useSingleAddress()`.
+  Tests: `SingleAddressTest`; run any other with `APP_SINGLE_ADDRESS=true php artisan test …` (CI runs the suite in both modes);
+  a test about subdomains gets `->skip(fn () => CompanyHost::single(), …)`.
 - Tests: relative URLs go to the acting user's (or fallback) company's subdomain; for
   guests in isolation tests use `$this->b->url('/path')`.
 

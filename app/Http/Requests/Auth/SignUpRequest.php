@@ -25,7 +25,10 @@ class SignUpRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'slug' => strtolower(trim((string) $this->input('slug'))),
+            // On one address there is no subdomain to choose: made from the name.
+            'slug' => CompanyHost::single()
+                ? CompanyHost::slugFor(is_string($name = $this->input('company_name')) ? $name : '')
+                : strtolower(trim((string) $this->input('slug'))),
             'email' => strtolower(trim((string) $this->input('email'))),
         ]);
     }
@@ -73,7 +76,9 @@ class SignUpRequest extends FormRequest
     {
         return [
             ...self::slugMessages(),
-            'email.unique' => 'Cette adresse e-mail a déjà un compte. Connectez-vous depuis l’adresse de votre entreprise.',
+            'email.unique' => CompanyHost::single()
+                ? 'Cette adresse e-mail a déjà un compte. Connectez-vous.'
+                : 'Cette adresse e-mail a déjà un compte. Connectez-vous depuis l’adresse de votre entreprise.',
             'terms.accepted' => 'Acceptez les conditions d’utilisation pour continuer.',
             'privacy.accepted' => 'Confirmez avoir lu la notice sur les données personnelles.',
         ];

@@ -9,13 +9,14 @@ import { ArrowLeft, MapPin } from 'lucide-react';
 import { FormEvent } from 'react';
 
 interface ShowProps {
+    careersUrl: string;
     offer: OfferCard & { description: string; requirements: string | null; open: boolean };
     cvMaxKb: number;
     privacyContact: string | null;
 }
 
 /** A public offer and its application form. */
-export default function CareersShow({ offer, cvMaxKb, privacyContact }: ShowProps) {
+export default function CareersShow({ careersUrl, offer, cvMaxKb, privacyContact }: ShowProps) {
     const form = useForm<{ name: string; email: string; phone: string; message: string; cv: File | null; consent: boolean; website: string }>({
         name: '',
         email: '',
@@ -30,13 +31,13 @@ export default function CareersShow({ offer, cvMaxKb, privacyContact }: ShowProp
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        form.post(`/carrieres/${offer.slug}`, { forceFormData: true, preserveScroll: true, onSuccess: () => form.reset() });
+        form.post(offer.url, { forceFormData: true, preserveScroll: true, onSuccess: () => form.reset() });
     };
 
     return (
         <CareersLayout>
             <Head title={offer.title} />
-            <Link href="/carrieres" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm">
+            <Link href={careersUrl} className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm">
                 <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> Toutes les offres
             </Link>
             <h1 className="mt-4 text-2xl font-bold">{offer.title}</h1>

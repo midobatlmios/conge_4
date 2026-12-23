@@ -17,7 +17,7 @@ uses(RefreshDatabase::class, TwoCompanies::class);
 
 function dashboardAdminUrl(string $path = '/'): string
 {
-    return rtrim('http://'.CompanyHost::adminHost().'/'.ltrim($path, '/'), '/');
+    return CompanyHost::adminUrl($path);
 }
 
 beforeEach(function () {

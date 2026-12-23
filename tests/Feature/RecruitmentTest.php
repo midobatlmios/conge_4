@@ -33,11 +33,11 @@ test('the careers page lists open offers only; anyone can apply with a CV and co
     openOffer(['title' => 'Brouillon', 'status' => 'draft']);
     openOffer(['title' => 'Expirée', 'closes_on' => today()->subDay()]);
 
-    $this->get('/carrieres')->assertInertia(fn (Assert $page) => $page->has('offers', 1)->where('offers.0.title', 'Comptable'));
+    $this->get(careersUrl())->assertInertia(fn (Assert $page) => $page->has('offers', 1)->where('offers.0.title', 'Comptable'));
 
-    $this->post("/carrieres/{$offer->slug}", application(['consent' => null]))->assertSessionHasErrors('consent');
-    $this->post("/carrieres/{$offer->slug}", application())->assertSessionHas('success');
-    $this->post("/carrieres/{$offer->slug}", application())->assertSessionHasErrors('email');
+    $this->post(careersUrl("/{$offer->slug}"), application(['consent' => null]))->assertSessionHasErrors('consent');
+    $this->post(careersUrl("/{$offer->slug}"), application())->assertSessionHas('success');
+    $this->post(careersUrl("/{$offer->slug}"), application())->assertSessionHasErrors('email');
 
     $candidate = Candidate::sole();
     expect($candidate->stage)->toBe('new')->and($candidate->source)->toBe('careers_page')->and($candidate->consent_at)->not->toBeNull();
@@ -46,11 +46,11 @@ test('the careers page lists open offers only; anyone can apply with a CV and co
 
 test('robots filling the hidden field are ignored; drafts and closed offers take no application', function () {
     $offer = openOffer();
-    $this->post("/carrieres/{$offer->slug}", application(['website' => 'http://spam.test']))->assertSessionHas('success');
+    $this->post(careersUrl("/{$offer->slug}"), application(['website' => 'http://spam.test']))->assertSessionHas('success');
     expect(Candidate::count())->toBe(0);
 
-    $this->get('/carrieres/'.openOffer(['status' => 'draft'])->slug)->assertNotFound();
-    $this->post('/carrieres/'.openOffer(['status' => 'closed'])->slug, application())->assertStatus(410);
+    $this->get(careersUrl('/'.openOffer(['status' => 'draft'])->slug))->assertNotFound();
+    $this->post(careersUrl('/'.openOffer(['status' => 'closed'])->slug), application())->assertStatus(410);
 });
 
 test('the hiring manager sees their offer and evaluates; only HR moves candidates', function () {
@@ -77,7 +77,7 @@ test('hiring creates the account, record, contract and CV document, and sends th
     $rh = User::factory()->create(['role' => Role::Hr]);
     $manager = User::factory()->create(['role' => Role::User]);
     $offer = openOffer(['hiring_manager_id' => $manager->id]);
-    $this->post("/carrieres/{$offer->slug}", application());
+    $this->post(careersUrl("/{$offer->slug}"), application());
     $candidate = Candidate::sole();
 
     $this->actingAs($rh)->post("/recrutement/candidats/{$candidate->id}/embaucher", [
@@ -99,7 +99,7 @@ test('hiring creates the account, record, contract and CV document, and sends th
 
 test('applications not hired are deleted with their CV after 2 years', function () {
     $offer = openOffer();
-    $this->post("/carrieres/{$offer->slug}", application());
+    $this->post(careersUrl("/{$offer->slug}"), application());
     $old = Candidate::sole();
     $this->travel(25)->months();
 

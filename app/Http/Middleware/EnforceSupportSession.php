@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Http\Controllers\SupportAccessController;
 use App\Models\Company;
+use App\Support\CurrentCompany;
 use App\Support\SupportSession;
 use Closure;
 use Illuminate\Http\Request;
@@ -22,7 +23,9 @@ class EnforceSupportSession
     {
         $support = SupportSession::current();
 
-        if ($support === null) {
+        // The platform's own pages, when they share this address: nobody is in a
+        // company's space there. The visit goes on, or ends, on its next page.
+        if ($support === null || app(CurrentCompany::class)->isOutside()) {
             return $next($request);
         }
 

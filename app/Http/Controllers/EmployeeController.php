@@ -13,13 +13,19 @@ use App\Http\Requests\Admin\UpdateEmployeeProfileRequest;
 use App\Models\Checklist;
 use App\Models\Demande;
 use App\Models\Department;
+use App\Models\DisciplinaryCase;
 use App\Models\EmployeeProfile;
+use App\Models\EquipmentAssignment;
+use App\Models\MedicalVisit;
 use App\Models\PersonalDataAccess;
 use App\Models\User;
+use App\Models\WorkAccident;
 use App\Services\FinalSettlement;
 use App\Services\LeaveCalculator;
+use App\Services\OccupationalHealth;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -72,7 +78,37 @@ class EmployeeController extends Controller
             // Training sessions and skills (7.2).
             'trainings' => TrainingController::history($user),
             'skills' => TrainingController::skillsOf($user),
+            ...$this->administration($request->user(), $user),
         ]);
+    }
+
+    /**
+     * Equipment (every HR reader), then what only Admin and RH see, never about
+     * themselves: disciplinary cases (7.5) and occupational health (7.7).
+     *
+     * @return array<string, mixed>
+     */
+    private function administration(User $viewer, User $user): array
+    {
+        $isHr = $viewer->isHr() && ! $viewer->is($user);
+
+        return [
+            'equipment' => $user->equipmentHandovers()->with(['assignments.item', 'files'])->get()->map->present(),
+            'disciplinaryCases' => $isHr && $viewer->canManageAccount($user)
+                ? DisciplinaryCase::visibleTo($viewer)->where('user_id', $user->id)->latest('id')->get()
+                    ->each->setRelation('user', $user)->map->summary()
+                : null,
+            'health' => $isHr ? [
+                'next' => app(OccupationalHealth::class)->forEmployee($user),
+                'visits' => $user->medicalVisits()->with('files')->limit(5)->get()->map(fn (MedicalVisit $visit) => Arr::except($visit->present(), 'restrictions')),
+                'accidents' => $user->workAccidents()->get()->map(fn (WorkAccident $accident) => [
+                    'id' => $accident->id,
+                    'kind_label' => $accident->kind->label(),
+                    'occurred_on' => $accident->occurred_at->toDateString(),
+                    'pending' => count($accident->pendingSteps()),
+                ]),
+            ] : null,
+        ];
     }
 
     /**
@@ -167,6 +203,10 @@ class EmployeeController extends Controller
             'profile' => $request->user()->profile?->makeHidden(['updated_by', 'user_id']),
             'contracts' => $request->user()->contracts->map(EmploymentContractController::present(...))->all(),
             'careerChanges' => $request->user()->careerChanges()->get()->map->present(),
+            // Company equipment they have (7.6).
+            'equipment' => EquipmentAssignment::heldBy($request->user())->with('handover')->get()->map(fn (EquipmentAssignment $held) => [
+                'id' => $held->id, 'label' => $held->item->label(), 'since' => $held->handover->handed_on->toDateString(),
+            ]),
         ]);
     }
 }

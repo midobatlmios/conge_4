@@ -1,4 +1,4 @@
-{{-- Shared page for departure documents (7.1c): company header, title, body slot, signature, footer. --}}
+{{-- Shared page for departure, disciplinary and equipment documents (7.1c, 7.5, 7.6): company header, title, body slot, signature, footer. --}}
 @php
     $c = $company;
     $color = $c['brand_color'] ?? \App\Models\CompanySetting::DEFAULT_COLOR;
@@ -51,7 +51,7 @@
             </td>
             <td class="company">
                 <strong>{{ $c['name'] }}</strong><br>
-                {{ $c['address'] }}, {{ $c['city'] }}<br>
+                {{ collect([$c['address'], $c['city']])->filter()->implode(', ') }}<br>
                 {{ $contact }}
             </td>
         </tr>

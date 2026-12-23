@@ -20,7 +20,7 @@ uses(RefreshDatabase::class, TwoCompanies::class);
 
 function supportAdminUrl(Company $company): string
 {
-    return 'http://'.CompanyHost::adminHost().'/entreprises/'.$company->id.'/support';
+    return CompanyHost::adminUrl('/entreprises/'.$company->id.'/support');
 }
 
 /** company A's access log entries of $action, oldest first */
@@ -34,7 +34,7 @@ function startSupportLink($test, Company $company): string
 {
     Auth::guard('platform')->setUser(PlatformAdmin::firstOrCreate(['email' => 'owner@platform.test'], ['name' => 'Sara Support', 'password' => 'a-long-password']));
     $location = $test->post(supportAdminUrl($company))->assertRedirect()->headers->get('Location');
-    expect($location)->toStartWith('http://'.$company->slug.'.')->toContain('/support/');
+    expect($location)->toStartWith(app(CompanyHost::class)->url($company, '/support/'));
 
     return $location;
 }
@@ -70,7 +70,7 @@ test('the platform cannot look at a company that did not allow it', function () 
 
     // Company users can't start it.
     Auth::guard('platform')->logout();
-    $this->actingAs($this->a->admin)->post(supportAdminUrl($this->a->company))->assertRedirect('http://'.CompanyHost::adminHost().'/login');
+    $this->actingAs($this->a->admin)->post(supportAdminUrl($this->a->company))->assertRedirect(CompanyHost::adminUrl('/login'));
 });
 
 test('a support visit signs in as the Administrateur, read-only, and is logged', function () {
@@ -100,9 +100,13 @@ test('a support visit signs in as the Administrateur, read-only, and is logged',
     expect($this->a->company->fresh()->support_access_until->isFuture())->toBeTrue()
         ->and(supportLog($this->a->company, 'support_allow'))->toHaveCount(0);
 
+    // Nor can everything be downloaded at once (its protected fields are in clear).
+    $this->get($this->a->url('/admin/abonnement/export'))->assertForbidden();
+    expect(supportLog($this->a->company, 'company_export'))->toHaveCount(0);
+
     // The link works once.
     $this->post($this->a->url('/support/quitter'))->assertRedirect(route('platform.companies.show', $this->a->company));
-    expect(parse_url(route('platform.companies.show', $this->a->company), PHP_URL_HOST))->toBe(CompanyHost::adminHost());
+    expect(route('platform.companies.show', $this->a->company))->toBe(CompanyHost::adminUrl('/entreprises/'.$this->a->company->id));
     $this->assertGuest('web');
     expect(supportLog($this->a->company, 'support_end')->sole()->detail)->toContain('Quittée par le support');
     $this->get($link)->assertNotFound();
@@ -133,7 +137,7 @@ test('a link only opens the company it was made for', function () {
     $this->get($this->b->url('/support/'.$token))->assertNotFound();
     $this->assertGuest('web');
     expect(supportLog($this->b->company, 'support_start'))->toHaveCount(0);
-});
+})->skip(fn () => CompanyHost::single(), 'Only with a subdomain per company: see SingleAddressTest');
 
 test('the Administrateur sees who looked and when in the access log', function () {
     $this->a->company->forceFill(['support_access_until' => now()->addDays(3)])->save();

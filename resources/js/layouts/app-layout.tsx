@@ -33,13 +33,16 @@ import {
     Gauge,
     GraduationCap,
     Grid3x3,
+    HeartPulse,
     Landmark,
+    Laptop,
     LayoutDashboard,
     Menu,
     MessagesSquare,
     Network,
     Percent,
     Receipt,
+    Scale,
     Settings,
     ShieldCheck,
     Sparkles,
@@ -326,6 +329,25 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                             <ClipboardList className="h-4 w-4" /> {t('Arrivées et départs')}
                                         </NavLink>
                                     </li>
+                                    {can.manage_hr && (
+                                        <>
+                                            <li>
+                                                <NavLink href="/admin/materiel" onNavigate={() => setSidebarOpen(false)}>
+                                                    <Laptop className="h-4 w-4" /> {t('Matériel')}
+                                                </NavLink>
+                                            </li>
+                                            <li>
+                                                <NavLink href="/admin/sante-travail" onNavigate={() => setSidebarOpen(false)}>
+                                                    <HeartPulse className="h-4 w-4" /> {t('Santé au travail')}
+                                                </NavLink>
+                                            </li>
+                                            <li>
+                                                <NavLink href="/admin/disciplinaire" onNavigate={() => setSidebarOpen(false)}>
+                                                    <Scale className="h-4 w-4" /> {t('Dossiers disciplinaires')}
+                                                </NavLink>
+                                            </li>
+                                        </>
+                                    )}
                                     <li>
                                         <NavLink href="/admin/attestations" onNavigate={() => setSidebarOpen(false)}>
                                             <FileBadge className="h-4 w-4" /> {t('Attestations')}

@@ -68,6 +68,9 @@ const pages: Record<keyof typeof ACCOUNTS, string[]> = {
         '/admin/competences',
         '/admin/notes-de-frais',
         '/admin/declaration-ir',
+        '/admin/materiel',
+        '/admin/sante-travail',
+        '/admin/disciplinaire',
     ],
     admin: ['/admin/privacy', '/admin/privacy/log'],
 };

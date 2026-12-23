@@ -66,13 +66,19 @@ class SignUpController extends Controller
     /** On the new subdomain: the link from the sign-up signs its Admin in, once. */
     public function welcome(Request $request, string $token): RedirectResponse
     {
-        $id = CompanySignUp::redeem($token);
+        $welcome = CompanySignUp::redeem($token);
         // Users of this subdomain's company only (company filter).
-        $user = $id ? User::query()->find($id) : null;
+        $user = $welcome ? User::query()->find($welcome['user_id']) : null;
         abort_if($user === null || ! app(CurrentCompany::class)->isSet(), 404);
 
         Auth::login($user);
         $request->session()->regenerate();
+
+        if (! $welcome['emailed']) {
+            $request->session()->put(EmailVerificationNotificationController::FAILED, true);
+
+            return redirect()->route('verification.notice');
+        }
 
         return redirect()->route('verification.notice')
             ->with('success', 'Votre espace est créé. Confirmez votre adresse e-mail pour commencer.');

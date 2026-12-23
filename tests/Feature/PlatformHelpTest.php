@@ -15,7 +15,7 @@ uses(RefreshDatabase::class);
 
 function platformHelpUrl(string $path = '/aide'): string
 {
-    return 'http://'.CompanyHost::adminHost().$path;
+    return CompanyHost::adminUrl($path);
 }
 
 test('only platform admins see the help page', function () {

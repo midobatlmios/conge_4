@@ -48,7 +48,7 @@ class PrivacyController extends Controller
     {
         PersonalDataAccess::record($request->user(), $user, 'export');
 
-        return $this->download($user, $export);
+        return $this->download($user, $export, byHr: true);
     }
 
     /** The processing register and the data for the CNDP declaration (role:admin). */
@@ -149,8 +149,8 @@ class PrivacyController extends Controller
         ];
     }
 
-    private function download(User $user, PersonalDataExport $export): BinaryFileResponse
+    private function download(User $user, PersonalDataExport $export, bool $byHr = false): BinaryFileResponse
     {
-        return response()->download($export->zip($user), PersonalDataExport::fileName($user))->deleteFileAfterSend();
+        return response()->download($export->zip($user, $byHr), PersonalDataExport::fileName($user))->deleteFileAfterSend();
     }
 }

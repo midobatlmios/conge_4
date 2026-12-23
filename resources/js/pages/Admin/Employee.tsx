@@ -4,6 +4,7 @@ import AttestationList from '@/components/attestations/AttestationList';
 import { Attestation, TypeOption } from '@/components/attestations/attestations';
 import { confirmAction } from '@/components/confirm-dialog';
 import DelegationPanel, { Delegation } from '@/components/DelegationPanel';
+import { CaseList, CaseSummary, DueText } from '@/components/discipline/discipline';
 import EditUtilisateurModal from '@/components/EditUtilisateurModal';
 import { CareerChange } from '@/components/employees/career';
 import CareerChangeForm from '@/components/employees/CareerChangeForm';
@@ -15,6 +16,9 @@ import DocumentFolder, { CategoryOption, FolderDocument } from '@/components/emp
 import { EmployeeProfile, formatDate } from '@/components/employees/personal-data';
 import PersonalDataForm from '@/components/employees/PersonalDataForm';
 import PersonalDataView from '@/components/employees/PersonalDataView';
+import { Handover } from '@/components/equipment/equipment';
+import EquipmentPanel from '@/components/equipment/EquipmentPanel';
+import { EmployeeHealth } from '@/components/health/health';
 import ChecklistTasks from '@/components/lifecycle/ChecklistView';
 import DeparturePanel, { DepartureHints } from '@/components/lifecycle/DeparturePanel';
 import { Checklist, Departure, Option as KindOption, ReasonOption } from '@/components/lifecycle/lifecycle';
@@ -41,10 +45,13 @@ import {
     FileSignature,
     FolderOpen,
     GraduationCap,
+    HeartPulse,
+    Laptop,
     Lock,
     LogOut,
     Pencil,
     Plus,
+    Scale,
     Trash2,
     TrendingUp,
     UserCheck,
@@ -90,6 +97,11 @@ interface EmployeeProps {
     /** Training sessions and skills (7.2). */
     trainings: OwnTraining[];
     skills: OwnSkill[];
+    /** Equipment handed to them (7.6). */
+    equipment: Handover[];
+    /** Admin and RH only, never about themselves: disciplinary cases (7.5), occupational health (7.7). */
+    disciplinaryCases: CaseSummary[] | null;
+    health: EmployeeHealth | null;
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -131,6 +143,9 @@ export default function Employee({
     departureHints,
     trainings,
     skills,
+    equipment,
+    disciplinaryCases,
+    health,
 }: EmployeeProps) {
     const [editOpen, setEditOpen] = useState(false);
     const can = usePermissions();
@@ -475,6 +490,45 @@ export default function Employee({
                     </CardContent>
                 </Card>
 
+                <Card id="materiel">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                            <Laptop className="h-4 w-4" /> {t('Matériel')}
+                        </CardTitle>
+                        <CardDescription>{t('Ce que l’entreprise lui a confié, à rendre au départ.')}</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <EquipmentPanel employeeId={employee.id} handovers={equipment} canEdit={can.manage_hr} />
+                    </CardContent>
+                </Card>
+
+                {health && <HealthCard employeeId={employee.id} health={health} />}
+
+                {disciplinaryCases && (
+                    <Card>
+                        <CardHeader className="flex flex-row items-start justify-between gap-4">
+                            <div className="space-y-1.5">
+                                <CardTitle className="flex items-center gap-2">
+                                    <Scale className="h-4 w-4" /> {t('Dossiers disciplinaires')}
+                                </CardTitle>
+                                <CardDescription>
+                                    {t('Visibles par RH et l’Administrateur seulement : ni l’employé, ni son responsable, ni la Paie.')}
+                                </CardDescription>
+                            </div>
+                            {!employee.deactivated_at && (
+                                <Button variant="outline" size="sm" asChild>
+                                    <Link href={`/admin/disciplinaire?employe=${employee.id}`}>
+                                        <Plus className="me-2 h-4 w-4" /> {t('Ouvrir un dossier')}
+                                    </Link>
+                                </Button>
+                            )}
+                        </CardHeader>
+                        <CardContent>
+                            <CaseList cases={disciplinaryCases} empty={t('Aucun dossier.')} />
+                        </CardContent>
+                    </Card>
+                )}
+
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
@@ -541,6 +595,65 @@ export default function Employee({
                 />
             )}
         </AppLayout>
+    );
+}
+
+/** Next medical visit, the last ones, and accidents: the details are on « Santé au travail ». */
+function HealthCard({ employeeId, health }: { employeeId: number; health: EmployeeHealth }) {
+    return (
+        <Card>
+            <CardHeader className="flex flex-row items-start justify-between gap-4">
+                <div className="space-y-1.5">
+                    <CardTitle className="flex items-center gap-2">
+                        <HeartPulse className="h-4 w-4" /> {t('Santé au travail')}
+                    </CardTitle>
+                    <CardDescription>{t('Visites médicales et accidents du travail. RH et Administrateur seulement.')}</CardDescription>
+                </div>
+                <Button variant="outline" size="sm" asChild>
+                    <Link href={`/admin/sante-travail?employe=${employeeId}`}>{t('Gérer')}</Link>
+                </Button>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+                <p>
+                    <span className="font-medium">{t('Prochaine visite :')}</span>{' '}
+                    {health.next ? (
+                        <>
+                            {t(health.next.kind_label)}{' '}
+                            {health.next.planned_on ? (
+                                t('Rendez-vous le :date', { date: formatDate(health.next.planned_on) }).toLowerCase()
+                            ) : (
+                                <DueText {...health.next} />
+                            )}
+                        </>
+                    ) : (
+                        <span className="text-muted-foreground">{t('inconnue, aucune visite enregistrée')}</span>
+                    )}
+                </p>
+                {(health.visits.length > 0 || health.accidents.length > 0) && (
+                    <ul className="divide-y">
+                        {health.visits.map((visit) => (
+                            <li key={`visit-${visit.id}`} className="flex flex-wrap justify-between gap-2 py-2">
+                                <span>{t(visit.kind_label)}</span>
+                                <span className="text-muted-foreground">
+                                    {visit.done_on
+                                        ? `${formatDate(visit.done_on)} · ${t(visit.result_label ?? '')}`
+                                        : t('Rendez-vous le :date', { date: formatDate(visit.planned_on) })}
+                                </span>
+                            </li>
+                        ))}
+                        {health.accidents.map((accident) => (
+                            <li key={`accident-${accident.id}`} className="flex flex-wrap justify-between gap-2 py-2">
+                                <span>{t(accident.kind_label)}</span>
+                                <span className={accident.pending > 0 ? 'text-orange-700 dark:text-orange-400' : 'text-muted-foreground'}>
+                                    {formatDate(accident.occurred_on)}
+                                    {accident.pending > 0 && ` · ${t('déclarations à faire')}`}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </CardContent>
+        </Card>
     );
 }
 

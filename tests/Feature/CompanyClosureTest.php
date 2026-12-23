@@ -2,6 +2,8 @@
 
 use App\Models\Company;
 use App\Models\Demande;
+use App\Models\Departure;
+use App\Models\DisciplinaryCase;
 use App\Models\Invoice;
 use App\Models\PersonalDataAccess;
 use App\Models\PlatformAdmin;
@@ -11,6 +13,7 @@ use App\Support\CurrentCompany;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\TwoCompanies;
 
@@ -83,6 +86,43 @@ test('the export holds all the company\'s tables and files, none of another comp
     expect(PersonalDataAccess::withoutGlobalScopes()->where('company_id', $this->b->company->id)->where('action', 'company_export')->count())->toBe(1);
 });
 
+/** One table of an export, as rows keyed by column. */
+function csvRows(string $csv): array
+{
+    $stream = fopen('php://temp', 'w+');
+    fwrite($stream, substr($csv, 3)); // without the BOM
+    rewind($stream);
+    $columns = fgetcsv($stream, null, ',', '"', '');
+    $rows = [];
+    while ($row = fgetcsv($stream, null, ',', '"', '')) {
+        $rows[] = array_combine($columns, $row);
+    }
+
+    return $rows;
+}
+
+test('encrypted fields are exported in clear; one that cannot be read is marked and reported', function () {
+    Exceptions::fake();
+    $facts = "Retard de 2 h, sans prévenir.\nDéjà signalé « à l'oral ».";
+    app(CurrentCompany::class)->run($this->b->company, function () use ($facts) {
+        $this->b->employee->profile()->updateOrCreate([], ['cin' => 'AB123456', 'rib' => '011780000012345678901234', 'address' => null]);
+        $this->b->hr->profile()->updateOrCreate([], ['cin' => 'CD654321']);
+        DisciplinaryCase::create(['user_id' => $this->b->employee->id, 'sanction' => 'avertissement', 'facts_on' => '2027-01-20', 'noticed_on' => '2027-01-20', 'facts' => $facts]);
+        Departure::forceCreate(['user_id' => $this->b->employee->id, 'reason' => 'demission', 'notified_on' => '2027-01-20', 'last_day' => '2027-02-20', 'settlement' => ['lines' => [['label' => 'Congés non pris', 'amount' => 1500]]]]);
+    });
+    DB::table('employee_profiles')->where('user_id', $this->b->hr->id)->update(['cin' => 'eyJpdiI6broken']);
+    expect(DB::table('employee_profiles')->where('user_id', $this->b->employee->id)->value('cin'))->not->toContain('AB123456');
+
+    $files = zipContents($this->actingAs($this->b->admin)->get('/admin/abonnement/export')->assertOk()->getFile()->getPathname());
+    $profiles = collect(csvRows($files['donnees/employee_profiles.csv']))->keyBy('user_id');
+
+    expect($profiles[$this->b->employee->id])->toMatchArray(['cin' => 'AB123456', 'rib' => '011780000012345678901234', 'address' => ''])
+        ->and($profiles[$this->b->hr->id]['cin'])->toBe('[illisible]')
+        ->and(csvRows($files['donnees/disciplinary_cases.csv'])[0]['facts'])->toBe($facts)
+        ->and(csvRows($files['donnees/departures.csv'])[0]['settlement'])->toBe('{"lines":[{"label":"Congés non pris","amount":1500}]}');
+    Exceptions::assertReported(fn (RuntimeException $e) => str_contains($e->getMessage(), '1 value(s) of employee_profiles'));
+});
+
 test('closing asks for the password, and can be cancelled', function () {
     $this->actingAs($this->b->admin)->post('/admin/abonnement/fermeture', ['password' => 'wrong'])->assertSessionHasErrors('password');
     expect($this->b->company->fresh()->isClosing())->toBeFalse();
@@ -142,15 +182,19 @@ test('30 days later the company\'s data is deleted, and nothing of another compa
         ->and(Storage::disk('uploads')->get("companies/{$this->a->company->id}/documents/contrat.pdf"))->toBe('PDF de '.$this->a->company->name);
 
     // Its old address and the new one lead nowhere; running again does nothing.
-    $this->get('http://societe-b.'.CompanyHost::domain().'/login')->assertNotFound();
-    $this->get('http://ferme-'.$company->id.'.'.CompanyHost::domain().'/login')->assertNotFound();
+    if (! CompanyHost::single()) {
+        $this->get('http://societe-b.'.CompanyHost::domain().'/login')->assertNotFound();
+        $this->get('http://ferme-'.$company->id.'.'.CompanyHost::domain().'/login')->assertNotFound();
+    }
+    $this->get($this->b->url('/carrieres'))->assertNotFound();
+    $this->get(app(CompanyHost::class)->url($company->fresh(), '/carrieres'))->assertNotFound();
     $this->artisan('companies:delete-closed')->expectsOutput('Aucun compte à supprimer.')->assertSuccessful();
 });
 
 test('the platform shows closing and closed accounts, the latter only when asked', function () {
     $this->b->company->requestClosure($this->b->admin);
     Auth::guard('platform')->setUser(PlatformAdmin::create(['name' => 'Owner', 'email' => 'owner@platform.test', 'password' => 'a-long-password']));
-    $admin = 'http://'.CompanyHost::adminHost();
+    $admin = CompanyHost::adminUrl();
 
     expect($this->get($admin.'/entreprises/'.$this->b->company->id)->inertiaPage()['props']['company']['deletion_on'])->toBe('2027-03-03');
 

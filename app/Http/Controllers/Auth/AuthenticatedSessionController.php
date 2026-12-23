@@ -21,7 +21,8 @@ class AuthenticatedSessionController extends Controller
     public function create(Request $request): Response
     {
         // Bare domain: no company to sign in to, ask for the space's address.
-        if (! app(CurrentCompany::class)->isSet()) {
+        // On one address, everyone signs in here: the account says which company.
+        if (! app(CurrentCompany::class)->isSet() && ! CompanyHost::single()) {
             return Inertia::render('auth/find-workspace', ['domain' => CompanyHost::domain()]);
         }
 
@@ -39,6 +40,7 @@ class AuthenticatedSessionController extends Controller
         $request->authenticate();
 
         $request->session()->regenerate();
+        CompanyHost::forgetOthersIntended($request, admin: false);
 
         return redirect()->intended(route('dashboard', absolute: false));
     }

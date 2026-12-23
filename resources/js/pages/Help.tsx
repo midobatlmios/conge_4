@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { t } from '@/lib/i18n';
 import { usePermissions } from '@/lib/roles';
+import { useSingleAddress } from '@/lib/single-address';
 import { type BreadcrumbItem, type SharedData } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
@@ -16,6 +17,10 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Aide', href: '/aide' },
 ];
 
+/** Where employees sign in: the space's own address, or the one page everyone shares (useSingleAddress). */
+const SIGN_IN = 'Vos employés se connectent à l’adresse de votre espace (votre sous-domaine), et seulement là.';
+const SIGN_IN_SINGLE = 'Vos employés se connectent sur la même page que vous : leur e-mail ouvre l’espace de votre entreprise, et aucun autre.';
+
 /** The user guide (French), by role. Each topic links to the screen it describes. */
 const GUIDES: Guide[] = [
     {
@@ -28,7 +33,7 @@ const GUIDES: Guide[] = [
                 steps: [
                     'Confirmez votre adresse e-mail avec le lien reçu à l’inscription.',
                     'Le tableau de bord affiche une liste « Premiers pas » : coordonnées de l’entreprise, départements, horaires, employés (un par un ou par import Excel), puis invitations. Chaque étape se coche toute seule une fois faite.',
-                    'Vos employés se connectent à l’adresse de votre espace (votre sous-domaine), et seulement là.',
+                    SIGN_IN,
                 ],
                 link: { href: '/admin/company', label: 'Entreprise' },
             },
@@ -52,14 +57,14 @@ const GUIDES: Guide[] = [
                 title: 'Accès du support',
                 steps: [
                     '« Protection des données » → « Accès du support de la plateforme » : autorisez le support de la plateforme à voir votre espace, de 1 à 7 jours. Vous pouvez retirer l’accès à tout moment.',
-                    'Le support voit l’espace en lecture seule, une heure au plus par visite ; chaque visite et chaque donnée consultée sont inscrites dans le journal des accès.',
+                    'Le support voit l’espace en lecture seule, une heure au plus par visite ; chaque visite et chaque donnée consultée sont inscrites dans le journal des accès. Il ne peut pas télécharger l’export complet.',
                 ],
                 link: { href: '/admin/privacy', label: 'Protection des données' },
             },
             {
                 title: 'Récupérer ses données, fermer le compte',
                 steps: [
-                    '« Abonnement » → « Télécharger toutes les données (ZIP) » : un ZIP avec un fichier CSV par table et tous les documents (sans les mots de passe).',
+                    '« Abonnement » → « Télécharger toutes les données (ZIP) » : un ZIP avec un fichier CSV par table et tous les documents (sans les mots de passe). Les données protégées (CIN, RIB, salaires…) y sont en clair : gardez-le dans un endroit sûr.',
                     '« Fermer le compte », avec votre mot de passe : les données sont supprimées 30 jours plus tard. D’ici là, vous pouvez annuler la fermeture.',
                     'Les factures sont conservées par la plateforme, pour sa comptabilité.',
                 ],
@@ -221,7 +226,7 @@ const GUIDES: Guide[] = [
             {
                 title: 'Chaque jour',
                 steps: [
-                    '« Vue d’ensemble » : absents, demandes à traiter, contrats et documents qui expirent, dossiers CNSS, pointage du jour, anniversaires.',
+                    '« Vue d’ensemble » : absents, demandes à traiter, contrats et documents qui expirent, dossiers CNSS, échéances légales (accidents, visites médicales, procédures), matériel à récupérer, pointage du jour, anniversaires.',
                     '« Gérer les demandes » : décision finale sur les congés, dossiers CNSS des arrêts maladie de 4 jours ou plus (30 jours pour déposer).',
                     '« Attestations » : délivrez ou refusez les demandes. Une erreur dans une attestation délivrée ? « Révoquer » : la page de vérification de son QR code indique alors qu’elle n’est plus valable.',
                 ],
@@ -238,6 +243,34 @@ const GUIDES: Guide[] = [
                     'Faites vérifier les montants par votre comptable : le calcul suit le Code du travail mais ne remplace pas un conseil juridique.',
                 ],
                 link: { href: '/admin/arrivees-departs', label: 'Arrivées et départs' },
+            },
+            {
+                title: 'Matériel confié aux employés',
+                steps: [
+                    '« Matériel » : ajoutez une fois chaque ordinateur, téléphone, badge, véhicule ou jeu de clés, avec son numéro.',
+                    '« Remettre à un employé » : cochez tout ce qui est remis ce jour et son état. Sur la fiche de l’employé, imprimez le « Bon de remise », faites-le signer, puis joignez l’exemplaire signé.',
+                    'Au retour : « Enregistrer le retour » avec l’état (ou « Perdu ou non rendu », qui le sort du parc), puis le bon de restitution. Dans la liste de départ, la tâche « matériel » se coche seule quand tout est rendu.',
+                ],
+                link: { href: '/admin/materiel', label: 'Matériel' },
+            },
+            {
+                title: 'Sanctions disciplinaires',
+                steps: [
+                    '« Dossiers disciplinaires » → « Ouvrir un dossier » : la sanction envisagée, la date des faits, celle où vous les avez constatés, et des faits précis.',
+                    'Pour une mise à pied, ou à partir du deuxième blâme en 12 mois, l’employé doit être entendu dans les 8 jours, assisté s’il le souhaite : convocation à imprimer, puis « Enregistrer l’entretien » et procès-verbal signé dont il reçoit une copie. S’il refuse, saisissez l’inspecteur du travail (article 62).',
+                    'Décision : motifs, et dates pour une mise à pied (8 jours au plus, non payés, déduits du bulletin). Remettez-la dans les 48 heures, en main propre contre reçu ou en recommandé, puis notez la remise.',
+                    'Joignez les exemplaires signés : ce sont vos preuves. L’employé, son responsable et la Paie ne voient pas ces dossiers. En cas de doute, demandez un avis juridique avant de sanctionner.',
+                ],
+                link: { href: '/admin/disciplinaire', label: 'Dossiers disciplinaires' },
+            },
+            {
+                title: 'Visites médicales et accidents du travail',
+                steps: [
+                    '« Santé au travail » : les visites à prévoir (embauche, tous les 12 mois, reprise). Au départ, saisissez la dernière visite de chacun. « Planifier » prévient l’employé ; après la visite, notez l’aptitude, jamais un diagnostic.',
+                    'Accident : enregistrez-le dès que vous êtes informé. L’application rappelle chaque matin la déclaration à l’assureur (5 jours), l’information de la direction régionale de l’emploi (5 jours après) et l’envoi des certificats médicaux (48 heures).',
+                    'Ces délais viennent d’un guide de la loi 18-12 : faites-les confirmer par votre assureur.',
+                ],
+                link: { href: '/admin/sante-travail', label: 'Santé au travail' },
             },
             {
                 title: 'Chaque mois : la paie',
@@ -347,6 +380,7 @@ export default function Help() {
     const { auth } = usePage<SharedData>().props;
     const isManager = Boolean((auth.user as { is_manager?: boolean }).is_manager);
     const isAdmin = (auth.user as { role?: string }).role === 'admin';
+    const single = useSingleAddress();
     const visible = GUIDES.filter(
         (g) =>
             g.id === 'employe' ||
@@ -403,7 +437,7 @@ export default function Help() {
                                 <CardContent className="space-y-2 px-4 text-sm">
                                     <ol className="list-decimal space-y-1 ps-5">
                                         {topic.steps.map((step, i) => (
-                                            <li key={i}>{step}</li>
+                                            <li key={i}>{single && step === SIGN_IN ? SIGN_IN_SINGLE : step}</li>
                                         ))}
                                     </ol>
                                     {topic.link && (

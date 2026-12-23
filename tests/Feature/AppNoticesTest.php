@@ -35,7 +35,7 @@ test('a new application notifies HR and the hiring manager, with a link to the c
     $bystander = User::factory()->create(['role' => Role::User]);
     $offer = JobOffer::create(['title' => 'Comptable', 'contract_type' => 'cdi', 'description' => 'x', 'status' => 'published', 'hiring_manager_id' => $manager->id]);
 
-    $this->post("/carrieres/{$offer->slug}", ['name' => 'Yasmine', 'email' => 'y@example.test', 'consent' => '1', 'cv' => UploadedFile::fake()->create('cv.pdf', 10, 'application/pdf')]);
+    $this->post(careersUrl("/{$offer->slug}"), ['name' => 'Yasmine', 'email' => 'y@example.test', 'consent' => '1', 'cv' => UploadedFile::fake()->create('cv.pdf', 10, 'application/pdf')]);
 
     Notification::assertSentTo([$rh, $manager], AppNotice::class);
     Notification::assertNotSentTo($bystander, AppNotice::class);

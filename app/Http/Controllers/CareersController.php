@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Company;
 use App\Models\CompanySetting;
 use App\Models\JobOffer;
 use App\Notifications\AppNotice;
+use App\Support\CompanyHost;
+use App\Support\CurrentCompany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -14,13 +17,15 @@ use Inertia\Response;
  * The public careers page (no sign-in): published offers and the application
  * form. Applying needs consent to the processing of the data (loi 09-08); a
  * hidden field and a rate limit (routes) keep robots out. Each company's
- * careers page is on its subdomain (atlas.conge.ma/carrieres).
+ * careers page is on its subdomain (atlas.conge.ma/carrieres), or named in
+ * the link when they share one address (/carrieres?espace=atlas).
  */
 class CareersController extends Controller
 {
     public function index(): Response
     {
         return Inertia::render('Careers/Index', [
+            'careersUrl' => $this->url(),
             'offers' => JobOffer::open()->with('department:id,name')->latest('published_at')->get()->map(fn (JobOffer $o) => $this->card($o)),
         ]);
     }
@@ -31,6 +36,7 @@ class CareersController extends Controller
         abort_unless($offer->status !== 'draft', 404);
 
         return Inertia::render('Careers/Show', [
+            'careersUrl' => $this->url(),
             'offer' => [...$this->card($offer), 'description' => $offer->description, 'requirements' => $offer->requirements, 'open' => $offer->isOpen()],
             'cvMaxKb' => config('conge.cv_max_kb', 5120),
             'privacyContact' => CompanySetting::current()->privacy_contact,
@@ -77,12 +83,19 @@ class CareersController extends Controller
         return back()->with('success', 'Merci ! Votre candidature a bien été envoyée. Nous revenons vers vous rapidement.');
     }
 
+    /** The careers page, or one offer's, as a path (with the company's name on one address). */
+    private function url(string $slug = ''): string
+    {
+        return app(CompanyHost::class)->publicPath(Company::findOrFail(app(CurrentCompany::class)->idOrFail()), rtrim('/carrieres/'.$slug, '/'));
+    }
+
     /** @return array<string, mixed> */
     private function card(JobOffer $offer): array
     {
         return [
             'title' => $offer->title,
             'slug' => $offer->slug,
+            'url' => $this->url($offer->slug),
             'department' => $offer->department?->name,
             'location' => $offer->location,
             'contract' => $offer->contract_type->label(),

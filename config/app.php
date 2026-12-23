@@ -62,6 +62,15 @@ return [
     'domain' => env('APP_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST) ?: 'localhost'),
 
     /*
+    | One address for every company, for a host without subdomains: signing in
+    | chooses the company, and the platform administration is at /plateforme.
+    | Left empty, it is on for a *.laravel.cloud address (which has none) and
+    | off with a domain of your own. See App\Support\CompanyHost::single().
+    */
+
+    'single_address' => env('APP_SINGLE_ADDRESS'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------

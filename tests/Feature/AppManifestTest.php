@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\CompanySetting;
+use App\Support\CompanyHost;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 
@@ -73,7 +74,7 @@ test('every page links the manifest and icons with a version that follows the br
         ->assertSee('/manifest.webmanifest?v='.$company->updated_at->timestamp, false)
         ->assertSee('/app-icon/apple.png?v='.$company->updated_at->timestamp, false)
         ->assertSee('<meta name="theme-color" content="#1D4E89">', false);
-});
+})->skip(fn () => CompanyHost::single(), 'Only with a subdomain per company: see SingleAddressTest');
 
 test('unknown icon variants do not exist', function () {
     $this->get('/app-icon/1024.png')->assertNotFound();

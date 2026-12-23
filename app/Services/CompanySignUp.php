@@ -5,12 +5,14 @@ namespace App\Services;
 use App\Enums\Role;
 use App\Models\Company;
 use App\Models\CompanySetting;
+use App\Models\Scopes\CompanyScope;
 use App\Models\User;
 use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * A company signs itself up (8.25): the company with its defaults, its first
@@ -63,22 +65,43 @@ class CompanySignUp
             return [$company, $admin];
         });
 
-        // Links in the e-mail point to the new subdomain.
-        app(CurrentCompany::class)->run($company, fn () => $admin->sendEmailVerificationNotification());
+        // The company exists from here on: whatever stops the e-mail, the
+        // sign-up goes on, and the next page offers to send it again.
+        try {
+            // Links in the e-mail point to the new subdomain.
+            app(CurrentCompany::class)->run($company, fn () => $admin->sendEmailVerificationNotification());
+            $emailed = true;
+        } catch (Throwable $e) {
+            report($e);
+            $emailed = false;
+        }
 
-        return ['company' => $company, 'admin' => $admin, 'welcomeUrl' => $this->welcomeUrl($company, $admin)];
+        return ['company' => $company, 'admin' => $admin, 'welcomeUrl' => $this->welcomeUrl($company, $admin, $emailed)];
     }
 
-    /** The user id a welcome token signs in, once; null when unknown, used or expired. */
-    public static function redeem(string $token): ?int
+    /**
+     * Who a welcome token signs in, once, and whether their verification
+     * e-mail left; null when unknown, used or expired.
+     *
+     * @return array{user_id: int, emailed: bool}|null
+     */
+    public static function redeem(string $token): ?array
     {
         return Cache::pull(self::cacheKey($token));
     }
 
-    private function welcomeUrl(Company $company, User $admin): string
+    /** The company a welcome token opens, without using it up. */
+    public static function companyIdFor(string $token): ?int
+    {
+        $userId = Cache::get(self::cacheKey($token))['user_id'] ?? null;
+
+        return $userId === null ? null : User::query()->withoutGlobalScope(CompanyScope::class)->whereKey($userId)->value('company_id');
+    }
+
+    private function welcomeUrl(Company $company, User $admin, bool $emailed): string
     {
         $token = Str::random(48);
-        Cache::put(self::cacheKey($token), $admin->id, now()->addMinutes(self::WELCOME_MINUTES));
+        Cache::put(self::cacheKey($token), ['user_id' => $admin->id, 'emailed' => $emailed], now()->addMinutes(self::WELCOME_MINUTES));
 
         return app(CompanyHost::class)->url($company, "/bienvenue/{$token}");
     }

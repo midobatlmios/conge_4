@@ -17,7 +17,7 @@ uses(RefreshDatabase::class, TwoCompanies::class);
 
 function adminUrl(string $path = '/'): string
 {
-    return rtrim('http://'.CompanyHost::adminHost().'/'.ltrim($path, '/'), '/');
+    return CompanyHost::adminUrl($path);
 }
 
 function platformAdmin(): PlatformAdmin
@@ -82,7 +82,7 @@ test('platform pages do not answer on a company host or the bare domain', functi
     $this->post($this->a->url('/logout'))->assertStatus(302); // the company's own logout, not the platform's
     $this->get($this->a->url('/login'))->assertInertia(fn (Assert $page) => $page->component('auth/login'));
     $this->get('http://'.CompanyHost::domain().'/login')->assertInertia(fn (Assert $page) => $page->component('auth/find-workspace'));
-});
+})->skip(fn () => CompanyHost::single(), 'Only with a subdomain per company: see SingleAddressTest');
 
 test('platform admins cannot sign in to or reach company pages', function () {
     platformAdmin();

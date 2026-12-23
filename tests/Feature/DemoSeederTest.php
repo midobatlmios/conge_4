@@ -3,12 +3,15 @@
 use App\Enums\LeaveStatus;
 use App\Enums\LeaveType;
 use App\Models\Attestation;
+use App\Models\Company;
 use App\Models\Demande;
 use App\Models\EmployeeDocument;
 use App\Models\User;
+use App\Services\CompanyData;
 use App\Services\LeaveCalculator;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
@@ -76,9 +79,29 @@ test('the showcase cases are there for HR', function () {
         ->where('contractAlerts', fn ($rows) => count($rows) >= 2)
         ->where('expiringDocuments', fn ($rows) => count($rows) >= 3)
         ->where('counts.pending', fn ($n) => $n >= 2)
-        ->where('counts.cancellations', 1));
+        ->where('counts.cancellations', 1)
+        // HR administration (7.5 to 7.7): each kind of deadline is shown.
+        ->where('administration', fn ($rows) => collect($rows)->pluck('group')->unique()->sort()->values()->all()
+            === ['Accidents du travail', 'Matériel non rendu', 'Procédures disciplinaires', 'Visites médicales']));
 
     $this->actingAs($rh)->get('/admin/attestations')->assertInertia(fn ($page) => $page->has('attestations', 6));
+});
+
+test('the export of a whole company leaves nothing encrypted', function () {
+    // Every table with an encrypted column, as the demo fills them.
+    $scrambled = fn (string $text) => str_contains($text, 'eyJpdiI6');
+    $stored = collect(['attestations', 'career_changes', 'disciplinary_cases', 'employee_profiles', 'employment_contracts', 'medical_visits', 'payslips', 'reviews', 'work_accidents'])
+        ->reject(fn (string $table) => $scrambled(json_encode(DB::table($table)->get())));
+    expect($stored->all())->toBe([]);
+
+    $path = app(CompanyData::class)->export(Company::findOrFail(Company::FIRST));
+    $zip = new ZipArchive;
+    $zip->open($path);
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        expect($scrambled($zip->getFromIndex($i)))->toBeFalse($zip->getNameIndex($i));
+    }
+    $zip->close();
+    unlink($path);
 });
 
 test('demo:reset refuses to run in production', function () {

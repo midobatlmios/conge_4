@@ -122,6 +122,30 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
         return $this->hasMany(Departure::class)->latest('id');
     }
 
+    /** Disciplinary cases (7.5), newest first: Admin and RH only, see DisciplinaryCase::canBeHandledBy(). */
+    public function disciplinaryCases(): HasMany
+    {
+        return $this->hasMany(DisciplinaryCase::class)->latest('id');
+    }
+
+    /** Equipment handed to them (7.6), newest first. */
+    public function equipmentHandovers(): HasMany
+    {
+        return $this->hasMany(EquipmentHandover::class)->latest('handed_on')->latest('id');
+    }
+
+    /** Occupational health visits (7.7), the next appointments first. */
+    public function medicalVisits(): HasMany
+    {
+        return $this->hasMany(MedicalVisit::class)->orderByRaw('done_on is not null')->orderByDesc('done_on')->orderBy('planned_on');
+    }
+
+    /** Workplace accidents (7.7), newest first. */
+    public function workAccidents(): HasMany
+    {
+        return $this->hasMany(WorkAccident::class)->latest('occurred_at');
+    }
+
     /** Employment contracts, newest first (history: CDD, renewal, CDI…). */
     public function contracts(): HasMany
     {

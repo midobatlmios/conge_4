@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\CompanySetting;
 use App\Models\Holiday;
 use App\Services\LeaveCalculator;
+use App\Support\CompanyHost;
 use App\Support\LeaveRules;
 use App\Support\SupportSession;
 use Illuminate\Foundation\Inspiring;
@@ -59,6 +60,8 @@ class HandleInertiaRequests extends Middleware
             ],
             // The company's name, accent color and logo (or initials), on every page incl. sign-in.
             'brand' => fn (): array => CompanySetting::current()->brand(),
+            // Every company on one address (no subdomains): some texts say how to sign in.
+            'singleAddress' => CompanyHost::single(),
             // Public site contact (9.9): each one hidden until set in config/site.php.
             'siteContact' => ['whatsapp' => config('site.whatsapp'), 'phone' => config('site.phone')],
             'quote' => ['message' => trim($message), 'author' => trim($author)],

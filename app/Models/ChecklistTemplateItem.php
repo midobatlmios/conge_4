@@ -16,13 +16,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $title
  * @property ChecklistOwner $owner
  * @property int|null $owner_user_id
+ * @property string|null $tied_to
  * @property int $due_days
  */
 class ChecklistTemplateItem extends Model
 {
     use BelongsToCompany;
 
-    protected $fillable = ['kind', 'title', 'owner', 'owner_user_id', 'due_days'];
+    protected $fillable = ['kind', 'title', 'owner', 'owner_user_id', 'tied_to', 'due_days'];
 
     /** @var array<string, string> */
     protected $casts = [
@@ -46,8 +47,9 @@ class ChecklistTemplateItem extends Model
     {
         if (! static::query()->exists()) {
             foreach (ChecklistKind::cases() as $each) {
-                foreach ($each->defaults() as [$title, $owner, $days]) {
-                    static::create(['kind' => $each, 'title' => $title, 'owner' => $owner, 'due_days' => $days]);
+                foreach ($each->defaults() as $item) {
+                    [$title, $owner, $days] = $item;
+                    static::create(['kind' => $each, 'title' => $title, 'owner' => $owner, 'due_days' => $days, 'tied_to' => $item[3] ?? null]);
                 }
             }
         }
@@ -66,6 +68,7 @@ class ChecklistTemplateItem extends Model
             'owner_user_id' => $this->owner_user_id,
             'owner_label' => $this->owner === ChecklistOwner::Person ? ($this->ownerUser?->name ?? 'Personne à désigner') : $this->owner->label(),
             'due_days' => $this->due_days,
+            'tied_to' => $this->tied_to,
         ];
     }
 }

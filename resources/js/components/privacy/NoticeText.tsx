@@ -53,7 +53,8 @@ export function NoticeText({ notice }: { notice: NoticeFacts }) {
                     <li>gérer vos congés et absences (demandes, soldes, validation, calendrier d'équipe) ;</li>
                     <li>préparer la paie et les déclarations sociales (CNSS) ;</li>
                     <li>établir vos attestations de travail et de salaire ;</li>
-                    <li>tenir votre dossier administratif (contrat, pièces justificatives).</li>
+                    <li>tenir votre dossier administratif (contrat, pièces justificatives, matériel confié) ;</li>
+                    <li>suivre les visites médicales du travail, les accidents du travail et les procédures disciplinaires.</li>
                 </ul>
                 <p>Ces traitements sont nécessaires à l'exécution de votre contrat de travail et aux obligations légales de l'employeur.</p>
             </Section>
@@ -64,9 +65,10 @@ export function NoticeText({ notice }: { notice: NoticeFacts }) {
                     <li>données administratives : matricule, CIN, n° CNSS, date et lieu de naissance, situation familiale, RIB ;</li>
                     <li>vie professionnelle : poste, département, responsable, contrats, salaire, attestations ;</li>
                     <li>congés et absences, avec leurs justificatifs ;</li>
+                    <li>procédures disciplinaires : faits, entretien et décision, consultés par le seul service RH ;</li>
                     <li>
-                        <span className="text-foreground font-medium">données de santé</span> : uniquement les certificats médicaux des arrêts
-                        maladie, consultés par le seul service RH.
+                        <span className="text-foreground font-medium">données de santé</span> : certificats médicaux des arrêts maladie, conclusions
+                        d'aptitude des visites médicales du travail (jamais un diagnostic) et accidents du travail, consultés par le seul service RH.
                     </li>
                 </ul>
                 <p>CIN, n° CNSS, RIB, adresse, téléphones, e-mail personnel et salaires sont chiffrés dans la base de données.</p>
@@ -84,7 +86,11 @@ export function NoticeText({ notice }: { notice: NoticeFacts }) {
             <Section title="Combien de temps">
                 <ul className="list-disc space-y-1 ps-5">
                     <li>certificats médicaux : {r.medical_certificates_years} ans après l'arrêt ;</li>
-                    <li>données personnelles, dossier et attestations : {r.personal_data_years} ans après votre départ ;</li>
+                    <li>
+                        données personnelles, dossier, attestations, visites médicales et dossiers disciplinaires : {r.personal_data_years} ans après
+                        votre départ ;
+                    </li>
+                    <li>accidents du travail et bons de matériel : {r.anonymize_after_years} ans après votre départ ;</li>
                     <li>
                         historique des congés et de la paie : conservé pour les obligations comptables, puis rendu anonyme {r.anonymize_after_years}{' '}
                         ans après votre départ.

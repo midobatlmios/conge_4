@@ -91,9 +91,11 @@ return [
     // Administrateur from "Protection des données" (or `php artisan privacy:retention`).
     // - medical certificates of sick leave: deleted this many years after the leave;
     // - personal data (CIN, RIB, address…), document folder and attestations of a
-    //   former employee: deleted this many years after departure;
+    //   former employee, disciplinary cases and medical visits: deleted this many
+    //   years after departure;
     // - the former employee is then anonymized (name, e-mail, comments) after this
-    //   many years; leave and payroll history is kept, without identity.
+    //   many years, and work accidents and equipment papers deleted; leave and
+    //   payroll history is kept, without identity.
     'retention' => [
         'medical_certificates_years' => 2,
         'personal_data_years' => 5,

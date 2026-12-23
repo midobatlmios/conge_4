@@ -16,6 +16,8 @@ export type ChecklistTask = {
     can_tick: boolean;
     employee: string | null;
     kind_label: string;
+    /** Equipment to get back before the task can be ticked (7.6). */
+    equipment_out: string[];
 };
 
 export type Checklist = {

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CompanySetting;
+use App\Support\CompanyHost;
 use GdImage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
@@ -69,12 +70,18 @@ class AppManifestController extends Controller
 
     public static function iconUrl(string $variant, ?CompanySetting $company = null): string
     {
-        return route('pwa.icon', ['variant' => $variant, 'v' => self::version($company ?? CompanySetting::current())]);
+        return route('pwa.icon', ['variant' => $variant, ...self::query($company ?? CompanySetting::current())]);
     }
 
     public static function manifestUrl(?CompanySetting $company = null): string
     {
-        return route('pwa.manifest', ['v' => self::version($company ?? CompanySetting::current())]);
+        return route('pwa.manifest', self::query($company ?? CompanySetting::current()));
+    }
+
+    /** @return array<string, int|string> */
+    private static function query(CompanySetting $company): array
+    {
+        return [...app(CompanyHost::class)->spaceQuery($company->company_id), 'v' => self::version($company)];
     }
 
     public static function name(CompanySetting $company): string

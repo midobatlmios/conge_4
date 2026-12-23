@@ -6,14 +6,21 @@ use App\Models\Attestation;
 use App\Models\CareerChange;
 use App\Models\Demande;
 use App\Models\DemandeDocument;
+use App\Models\DisciplinaryCase;
 use App\Models\EmployeeDocument;
 use App\Models\EmployeeProfile;
 use App\Models\EmploymentContract;
+use App\Models\EquipmentAssignment;
+use App\Models\EquipmentHandover;
 use App\Models\ExpenseItem;
 use App\Models\ExpenseReport;
+use App\Models\HrFile;
+use App\Models\MedicalVisit;
 use App\Models\PersonalDataAccess;
 use App\Models\User;
+use App\Models\WorkAccident;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use ZipArchive;
@@ -25,10 +32,15 @@ use ZipArchive;
  */
 class PersonalDataExport
 {
-    /** @return string Path of a temporary .zip file */
-    public function zip(User $user): string
+    /**
+     * @param  bool  $byHr  HR exports it on request: the disciplinary file is
+     *                      added. The employee's own download only says it
+     *                      exists on request (roadmap 7.5: HR only).
+     * @return string Path of a temporary .zip file
+     */
+    public function zip(User $user, bool $byHr = false): string
     {
-        $data = $this->data($user);
+        $data = $this->data($user, $byHr);
         $path = tempnam(sys_get_temp_dir(), 'export');
 
         $zip = new ZipArchive;
@@ -50,6 +62,13 @@ class PersonalDataExport
             $this->addFile($zip, ExpenseItem::DISK, $receipt->receipt_path, "documents/frais/{$receipt->id}-{$receipt->receipt_name}");
         }
 
+        $records = [...$user->medicalVisits()->get(), ...$user->workAccidents()->get(), ...$user->equipmentHandovers()->get(), ...($byHr ? $this->sanctions($user) : [])];
+        foreach ($records as $record) {
+            foreach ($record->files as $file) {
+                $this->addFile($zip, HrFile::DISK, $file->path, 'documents/'.Str::slug($record->accessLabel()).'/'.$file->id.'-'.$file->original_name);
+            }
+        }
+
         $zip->close();
 
         return $path;
@@ -60,8 +79,14 @@ class PersonalDataExport
         return 'mes-donnees-'.Str::slug($user->name).'-'.now()->format('Y-m-d').'.zip';
     }
 
+    /** @return Collection<int, DisciplinaryCase> Sanctions the employee received: not a case under way or dropped. */
+    private function sanctions(User $user): Collection
+    {
+        return $user->disciplinaryCases()->whereNotNull('notified_on')->with('files')->get();
+    }
+
     /** @return array<string, mixed> */
-    public function data(User $user): array
+    public function data(User $user, bool $byHr = false): array
     {
         $user->loadMissing(['department:id,name', 'manager:id,name', 'profile']);
         $date = fn ($value) => $value ? Carbon::parse($value)->toDateString() : null;
@@ -138,6 +163,21 @@ class PersonalDataExport
             'competences' => collect(\App\Http\Controllers\TrainingController::skillsOf($user))->map(fn (array $s) => [
                 'competence' => $s['name'], 'niveau' => $s['level_label'], 'evaluee_le' => $s['assessed_on'],
             ])->all(),
+            'materiel' => $user->equipmentHandovers()->with('assignments.item')->get()->flatMap(fn (EquipmentHandover $h) => $h->assignments->map(fn (EquipmentAssignment $a) => [
+                'materiel' => $a->item->label(), 'remis_le' => $date($h->handed_on), 'rendu_le' => $date($a->returned_on), 'etat_au_retour' => $a->condition_in?->label(),
+            ]))->all(),
+            'visites_medicales' => $user->medicalVisits()->get()->map(fn (MedicalVisit $v) => [
+                'type' => $v->kind->label(), 'rendez_vous' => $date($v->planned_on), 'faite_le' => $date($v->done_on),
+                'aptitude' => $v->result?->label(), 'amenagements' => $v->restrictions, 'prochaine' => $date($v->next_due_on),
+            ])->all(),
+            'accidents_du_travail' => $user->workAccidents()->get()->map(fn (WorkAccident $a) => [
+                'type' => $a->kind->label(), 'le' => $a->occurred_at->format('Y-m-d H:i'), 'lieu' => $a->place, 'circonstances' => $a->circumstances, 'lesions' => $a->injuries,
+                'declare_a_l_assureur_le' => $date($a->insurer_declared_on), 'arret_du' => $date($a->stop_from), 'arret_au' => $date($a->stop_to), 'gueri_ou_consolide_le' => $date($a->healed_on),
+            ])->all(),
+            'sanctions_disciplinaires' => $byHr ? $this->sanctions($user)->map(fn (DisciplinaryCase $c) => [
+                'numero' => $c->number, 'sanction' => $c->sanctionLabel(), 'faits' => $c->facts, 'faits_du' => $date($c->facts_on),
+                'motifs' => $c->grounds, 'decidee_le' => $date($c->decided_on), 'remise_le' => $date($c->notified_on), 'annulee_le' => $date($c->closed_on),
+            ])->all() : [['information' => 'Communiquées sur demande au service RH.']],
             'attestations' => $user->attestations()->latest()->get()->map(fn (Attestation $a) => [
                 'type' => $a->type->label(),
                 'numero' => $a->number,
@@ -156,6 +196,8 @@ class PersonalDataExport
             // Who in HR looked at or changed this person's data.
             'consultations' => PersonalDataAccess::with('actor:id,name')
                 ->where('subject_id', $user->id)
+                // A case under way is not announced by its log lines.
+                ->when(! $byHr, fn ($query) => $query->whereNotIn('action', ['disciplinary', 'disciplinary_file']))
                 ->latest('created_at')
                 ->limit(500)
                 ->get()

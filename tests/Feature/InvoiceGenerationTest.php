@@ -206,7 +206,7 @@ test('the platform\'s company page lists its invoices, not another company\'s', 
     invoicesOn('2026-12-01');
     Auth::guard('platform')->setUser(PlatformAdmin::create(['name' => 'Owner', 'email' => 'owner@platform.test', 'password' => 'a-long-password']));
 
-    $invoices = $this->get('http://'.CompanyHost::adminHost().'/entreprises/'.$this->b->company->id)->assertOk()->inertiaPage()['props']['invoices'];
+    $invoices = $this->get(CompanyHost::adminUrl('/entreprises/'.$this->b->company->id))->assertOk()->inertiaPage()['props']['invoices'];
 
     expect($invoices)->toHaveCount(1)
         ->and($invoices[0])->toMatchArray(['number' => 'FA-2026-00002', 'kind' => 'Mensuelle', 'from' => '2026-11-01', 'employees' => 3, 'amount' => 150]);

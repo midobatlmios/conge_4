@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\CompanyHost;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\TwoCompanies;
 
@@ -32,12 +33,12 @@ test('the public site opens in the visitor\'s language', function () {
 test('"/" on a company\'s address opens the app', function () {
     $this->get($this->a->url('/'))->assertRedirect($this->a->url('/login'));
     $this->actingAs($this->a->employee)->get($this->a->url('/'))->assertRedirect($this->a->url('/dashboard'));
-});
+})->skip(fn () => CompanyHost::single(), 'Only with a subdomain per company: see SingleAddressTest');
 
 test('"Créer mon espace" belongs to the bare domain', function () {
     $this->get(platformUrl('/creer-mon-espace'))->assertOk()->assertInertia(fn ($page) => $page->component('Site/Signup'));
     $this->get($this->a->url('/creer-mon-espace'))->assertRedirect(platformUrl('/creer-mon-espace'));
-});
+})->skip(fn () => CompanyHost::single(), 'Only with a subdomain per company: see SingleAddressTest');
 
 /* 9.1: « Sécurité et données », one click from the home page and the footer. */
 

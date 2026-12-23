@@ -1,5 +1,6 @@
 import SiteLayout from '@/layouts/site-layout';
 import { useT } from '@/lib/i18n';
+import { useSingleAddress } from '@/lib/single-address';
 import { Head } from '@inertiajs/react';
 import { type ReactNode } from 'react';
 
@@ -23,6 +24,7 @@ function Part({ id, title, children }: { id?: string; title: string; children: R
  */
 export default function Terms({ prices, contact }: Props) {
     const t = useT();
+    const single = useSingleAddress();
 
     return (
         <SiteLayout>
@@ -38,8 +40,8 @@ export default function Terms({ prices, contact }: Props) {
 
                 <Part title="1. Le service">
                     <p>
-                        La plateforme met à disposition de chaque entreprise un espace en ligne, à sa propre adresse, pour gérer les congés, le
-                        pointage, le dossier des employés, la paie, les évaluations, le recrutement et les indicateurs RH.
+                        La plateforme met à disposition de chaque entreprise un espace en ligne{single ? '' : ', à sa propre adresse'}, pour gérer les
+                        congés, le pointage, le dossier des employés, la paie, les évaluations, le recrutement et les indicateurs RH.
                     </p>
                     <p>
                         La personne qui crée l’espace en devient l’administrateur. Elle déclare agir pour le compte de l’entreprise et être autorisée

@@ -8,12 +8,14 @@ use App\Models\Checklist;
 use App\Models\ChecklistTask;
 use App\Models\ChecklistTemplateItem;
 use App\Models\Departure;
+use App\Models\EquipmentAssignment;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -97,12 +99,12 @@ class ChecklistController extends Controller
     /**
      * Copies the template into a new checklist, unless one of that kind is still open.
      *
-     * @throws \Illuminate\Validation\ValidationException
+     * @throws ValidationException
      */
     public static function startFor(User $user, ChecklistKind $kind, string $referenceDate, User $by): Checklist
     {
         if ($user->checklists()->open()->where('kind', $kind)->exists()) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['kind' => "Une liste « {$kind->label()} » est déjà en cours pour cet employé."]);
+            throw ValidationException::withMessages(['kind' => "Une liste « {$kind->label()} » est déjà en cours pour cet employé."]);
         }
 
         return DB::transaction(function () use ($user, $kind, $referenceDate, $by) {
@@ -114,7 +116,18 @@ class ChecklistController extends Controller
                     'title' => $item->title,
                     'owner' => $item->owner,
                     'owner_user_id' => $item->owner === ChecklistOwner::Person ? $item->owner_user_id : null,
+                    'tied_to' => $item->tied_to,
                     'due_on' => $reference->copy()->addDays($item->due_days)->toDateString(),
+                ]);
+            }
+
+            // Equipment is out but the company's template has no task for it (7.6): add one.
+            if ($kind === ChecklistKind::Departure
+                && ! $checklist->tasks()->where('tied_to', ChecklistTask::EQUIPMENT)->exists()
+                && EquipmentAssignment::heldBy($user)->exists()) {
+                $checklist->tasks()->create([
+                    'title' => 'Récupérer le matériel', 'owner' => ChecklistOwner::Hr,
+                    'tied_to' => ChecklistTask::EQUIPMENT, 'due_on' => $reference->toDateString(),
                 ]);
             }
 
@@ -134,6 +147,10 @@ class ChecklistController extends Controller
     public function toggle(Request $request, ChecklistTask $task): RedirectResponse
     {
         abort_unless($task->canBeTickedBy($request->user()), 403);
+
+        if ($out = $task->equipmentOut()) {
+            throw ValidationException::withMessages(['task' => __('Matériel à rendre avant de cocher cette tâche : :items.', ['items' => implode(', ', $out)])]);
+        }
 
         DB::transaction(function () use ($request, $task) {
             $task->done_at === null

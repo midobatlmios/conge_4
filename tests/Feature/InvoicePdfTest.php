@@ -77,14 +77,14 @@ test('the PDF shows the company\'s details as they were when invoiced', function
 
 test('the platform downloads a company\'s invoice from its page, not through another company', function () {
     Auth::guard('platform')->setUser(PlatformAdmin::create(['name' => 'Owner', 'email' => 'owner@platform.test', 'password' => 'a-long-password']));
-    $url = fn (Company $company, Invoice $invoice) => 'http://'.CompanyHost::adminHost().'/entreprises/'.$company->id.'/factures/'.$invoice->id;
+    $url = fn (Company $company, Invoice $invoice) => CompanyHost::adminUrl('/entreprises/'.$company->id.'/factures/'.$invoice->id);
 
     $this->get($url($this->b->company, $this->invoiceB))->assertOk()->assertHeader('content-type', 'application/pdf');
     $this->get($url($this->b->company, $this->invoiceA))->assertNotFound();
 });
 
 test('company users cannot download from the platform', function () {
-    $url = 'http://'.CompanyHost::adminHost().'/entreprises/'.$this->b->company->id.'/factures/'.$this->invoiceB->id;
+    $url = CompanyHost::adminUrl('/entreprises/'.$this->b->company->id.'/factures/'.$this->invoiceB->id);
 
-    $this->actingAs($this->b->admin)->get($url)->assertRedirect('http://'.CompanyHost::adminHost().'/login');
+    $this->actingAs($this->b->admin)->get($url)->assertRedirect(CompanyHost::adminUrl('/login'));
 });

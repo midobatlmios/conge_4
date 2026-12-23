@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\AttestationStatus;
 use App\Models\Attestation;
+use App\Support\CurrentCompany;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,7 +20,8 @@ class AttestationVerificationController extends Controller
 {
     public function __invoke(Request $request, string $code): Response
     {
-        $attestation = Attestation::query()
+        // On one address the code names the company: without one, nobody issued it.
+        $attestation = ! app(CurrentCompany::class)->has() ? null : Attestation::query()
             ->where('verification_code', Attestation::normalizeCode($code))
             ->whereIn('status', [AttestationStatus::Issued, AttestationStatus::Revoked])
             ->first();
