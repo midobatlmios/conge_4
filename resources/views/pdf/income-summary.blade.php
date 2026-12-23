@@ -7,7 +7,7 @@
     $dh = fn ($v) => number_format((float) $v, 2, ',', ' ');
     $columns = [
         'Brut imposable' => fn ($f) => $f['gross'],
-        'CNSS + AMO' => fn ($f) => $f['cnss'] + $f['amo'],
+        'Cotisations' => fn ($f) => $f['cnss'] + $f['amo'] + ($f['deductible_benefits'] ?? 0),
         'Frais prof.' => fn ($f) => $f['professional_expenses'],
         'Net imposable' => fn ($f) => $f['taxable'],
         'IR retenu' => fn ($f) => $f['ir'],
@@ -49,7 +49,8 @@
 
     <p class="small">
         Montants en dirhams, repris des {{ $payslips->count() }} bulletin(s) de paie validé(s) de l'année {{ $year }}.
-        Net imposable&nbsp;: brut imposable moins les frais professionnels, la CNSS et l'AMO. Les remboursements de frais
+        Net imposable&nbsp;: brut imposable moins les frais professionnels et les cotisations (CNSS, AMO, retraite et
+        assurance complémentaires déductibles). Les remboursements de frais
         ne sont pas un revenu et n'y figurent pas. Établi le {{ now()->format('d/m/Y') }} par {{ $company['name'] ?? config('app.name') }}.
     </p>
 @endcomponent

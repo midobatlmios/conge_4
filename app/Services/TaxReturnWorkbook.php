@@ -26,7 +26,7 @@ class TaxReturnWorkbook
             'Aide à la déclaration annuelle (état 9421), à partir des bulletins validés. Montants en DH. Exporté le '.now()->format('d/m/Y H:i').'.');
         $this->table($sheet, [
             'Matricule', 'Nom', 'Prénom', 'CIN', 'N° CNSS', 'Personnel', 'Mois payés', 'Brut versé', 'Exonéré', 'Brut imposable',
-            'Frais professionnels', 'CNSS + AMO', 'Net imposable', 'Charges de famille', 'IR retenu',
+            'Frais professionnels', 'Cotisations (CNSS, AMO, retraite, assurance)', 'Net imposable', 'Charges de famille', 'IR retenu',
         ], array_map(fn (array $line) => [
             $line['matricule'] ?? '', $line['last_name'], $line['first_name'], $line['cin'] ?? '', $line['cnss_number'] ?? '',
             $line['trainee'] ? 'Stagiaire' : 'Permanent', $line['months'], $line['paid'], $line['exempt'], $line['gross'],

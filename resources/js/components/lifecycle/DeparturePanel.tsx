@@ -83,6 +83,21 @@ export default function DeparturePanel({ employeeId, departure, reasons, hints, 
             </dl>
             {departure.notes && <p className="text-muted-foreground text-sm whitespace-pre-line">{departure.notes}</p>}
 
+            {departure.owed > 0 && (
+                <div
+                    role="status"
+                    className="flex items-start gap-2 rounded-md border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-800 dark:border-orange-900 dark:bg-orange-950 dark:text-orange-300"
+                >
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <p>
+                        {t(
+                            'Prêts et avances : il reste :amount à rembourser. Ce montant n’est pas retiré du solde (la loi limite la retenue pour un prêt à un dixième du salaire) : convenez du remboursement par écrit, puis enregistrez-le dans « Prêts et avances ».',
+                            { amount: formatMoney(departure.owed) },
+                        )}
+                    </p>
+                </div>
+            )}
+
             {departure.settlement && (
                 // Re-mounted when the stored lines change (saved, recalculated), so the inputs start from them.
                 <Settlement key={JSON.stringify(departure.settlement.lines)} departure={departure} editable={editable} />

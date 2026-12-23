@@ -1,5 +1,6 @@
 import EmptyState from '@/components/empty-state';
 import HeadingSmall from '@/components/heading-small';
+import { Benefit, BenefitList, Loan, LoanList } from '@/components/pay/pay';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
@@ -11,8 +12,15 @@ import { Download, Wallet } from 'lucide-react';
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Mes bulletins', href: '/settings/payslips' }];
 const dh = (v: number) => v.toLocaleString(intlLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** The employee's own payslips, once the month is validated. */
-export default function MyPayslips({ payslips, years }: { payslips: { id: number; month: string; gross: number; net: number }[]; years: number[] }) {
+interface MyPayslipsProps {
+    payslips: { id: number; month: string; gross: number; net: number }[];
+    years: number[];
+    benefits: Benefit[];
+    loans: Loan[];
+}
+
+/** The employee's own payslips, once the month is validated, and what they deduct: plans, loans and advances. */
+export default function MyPayslips({ payslips, years, benefits, loans }: MyPayslipsProps) {
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={t('Mes bulletins')} />
@@ -48,6 +56,24 @@ export default function MyPayslips({ payslips, years }: { payslips: { id: number
                                 </li>
                             ))}
                         </ul>
+                    )}
+                    {loans.length > 0 && (
+                        <>
+                            <HeadingSmall
+                                title={t('Mes prêts et avances')}
+                                description={t('Retenus sur vos bulletins jusqu’au remboursement complet.')}
+                            />
+                            <LoanList loans={loans} />
+                        </>
+                    )}
+                    {benefits.length > 0 && (
+                        <>
+                            <HeadingSmall
+                                title={t('Ma retraite et ma mutuelle')}
+                                description={t('Vos régimes et leurs cotisations, retenues sur vos bulletins.')}
+                            />
+                            <BenefitList benefits={benefits} />
+                        </>
                     )}
                     {years.length > 0 && (
                         <>

@@ -3,6 +3,8 @@
 use App\Models\ApprovalDelegation;
 use App\Models\AttendanceCorrection;
 use App\Models\Attestation;
+use App\Models\BenefitMembership;
+use App\Models\BenefitPlan;
 use App\Models\Candidate;
 use App\Models\CandidateInterview;
 use App\Models\CareerChange;
@@ -26,6 +28,8 @@ use App\Models\Holiday;
 use App\Models\HrFile;
 use App\Models\Invoice;
 use App\Models\JobOffer;
+use App\Models\Loan;
+use App\Models\LoanPayment;
 use App\Models\MedicalVisit;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
@@ -77,6 +81,9 @@ function companyARecords(CompanyPeople $a): array
     $item = EquipmentItem::create(['kind' => 'badge', 'name' => 'Badge A']);
     $handover = EquipmentHandover::create(['user_id' => $employee->id, 'handed_on' => '2026-06-01']);
 
+    $plan = BenefitPlan::create(['kind' => 'retraite', 'name' => 'CIMR A', 'base' => 'brut', 'employee_share' => 6, 'employer_share' => 7.8]);
+    $loan = Loan::create(['user_id' => $employee->id, 'kind' => 'pret', 'amount' => 1000, 'instalment' => 100, 'granted_on' => '2026-06-01', 'first_month' => '2026-06-01']);
+
     $records = [
         User::class => $employee,
         Demande::class => $demande,
@@ -108,6 +115,10 @@ function companyARecords(CompanyPeople $a): array
         EquipmentAssignment::class => $handover->assignments()->create(['equipment_item_id' => $item->id, 'condition_out' => 'bon']),
         MedicalVisit::class => MedicalVisit::create(['user_id' => $employee->id, 'kind' => 'periodique', 'planned_on' => '2026-06-01']),
         WorkAccident::class => WorkAccident::create(['user_id' => $employee->id, 'kind' => 'travail', 'occurred_at' => '2026-06-01 09:00', 'place' => 'A', 'circumstances' => 'x', 'reported_on' => '2026-06-01']),
+        BenefitPlan::class => $plan,
+        BenefitMembership::class => $plan->memberships()->create(['user_id' => $employee->id, 'starts_on' => '2026-01-01']),
+        Loan::class => $loan,
+        LoanPayment::class => $loan->payments()->create(['amount' => 100, 'paid_on' => '2026-06-01']),
         ExpenseReport::class => $expenses,
         ExpenseItem::class => $expenses->items()->create(['category' => 'Repas', 'spent_on' => '2026-06-01', 'amount' => 10, 'approved_amount' => 10, 'receipt_path' => 'companies/1/expenses/a.pdf', 'receipt_name' => 'a.pdf', 'mime_type' => 'application/pdf', 'size' => 1]),
         ExpenseCategory::class => ExpenseCategory::create(['name' => 'Catégorie A']),

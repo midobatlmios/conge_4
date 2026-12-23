@@ -22,6 +22,7 @@ import { EmployeeHealth } from '@/components/health/health';
 import ChecklistTasks from '@/components/lifecycle/ChecklistView';
 import DeparturePanel, { DepartureHints } from '@/components/lifecycle/DeparturePanel';
 import { Checklist, Departure, Option as KindOption, ReasonOption } from '@/components/lifecycle/lifecycle';
+import { Benefit, BenefitList, Loan, LoanList } from '@/components/pay/pay';
 import { OwnSkill, OwnTraining } from '@/components/training/training';
 import { SkillList, TrainingList } from '@/components/training/TrainingHistory';
 import { Badge } from '@/components/ui/badge';
@@ -45,6 +46,7 @@ import {
     FileSignature,
     FolderOpen,
     GraduationCap,
+    HeartHandshake,
     HeartPulse,
     Laptop,
     Lock,
@@ -99,6 +101,9 @@ interface EmployeeProps {
     skills: OwnSkill[];
     /** Equipment handed to them (7.6). */
     equipment: Handover[];
+    /** Retirement and health plans (7.8), loans and advances (7.9). */
+    benefits: Benefit[];
+    loans: Loan[];
     /** Admin and RH only, never about themselves: disciplinary cases (7.5), occupational health (7.7). */
     disciplinaryCases: CaseSummary[] | null;
     health: EmployeeHealth | null;
@@ -144,6 +149,8 @@ export default function Employee({
     trainings,
     skills,
     equipment,
+    benefits,
+    loans,
     disciplinaryCases,
     health,
 }: EmployeeProps) {
@@ -487,6 +494,29 @@ export default function Employee({
                             hints={departureHints}
                             canEdit={canManageAccount(can, employee.role) && !isSelf}
                         />
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                            <HeartHandshake className="h-4 w-4" /> {t('Retraite, mutuelle et prêts')}
+                        </CardTitle>
+                        <CardDescription>{t('Ce que la paie retient chaque mois, en plus de la CNSS, de l’AMO et de l’impôt.')}</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <BenefitList benefits={benefits} />
+                        <LoanList loans={loans} />
+                        <div className="flex flex-wrap gap-2">
+                            <Button variant="outline" size="sm" asChild>
+                                <Link href="/admin/retraite-mutuelle">{t('Retraite et mutuelle')}</Link>
+                            </Button>
+                            <Button variant="outline" size="sm" asChild>
+                                <Link href={canEditData && !employee.deactivated_at ? `/admin/prets?employe=${employee.id}` : '/admin/prets'}>
+                                    {canEditData && !employee.deactivated_at ? t('Nouveau prêt ou avance') : t('Prêts et avances')}
+                                </Link>
+                            </Button>
+                        </div>
                     </CardContent>
                 </Card>
 

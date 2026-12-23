@@ -124,7 +124,7 @@ See also 4.5 (installable on phone) and 4.6 (Arabic / English).
 ## 7. Complete SIRH: remaining modules
 
 What a full SIRH still has that this app does not yet. Each item is new;
-7.1 to 7.7 are built so far.
+7.1 to 7.9 are built so far.
 
 ### Whole employee lifecycle (do first)
 
@@ -150,8 +150,8 @@ What a full SIRH still has that this app does not yet. Each item is new;
 
 | # | Item | Why | Size |
 |---|------|-----|------|
-| 7.8 | **Benefits**: CIMR pension and health insurance (mutuelle / AMO complémentaire) per employee, rates per company, deductions on payslips | Most companies have them; payroll is wrong without | M |
-| 7.9 | **Loans and salary advances**: one loan repaid in monthly instalments, deducted automatically until paid off (payroll v2 only has manual advances) | Frequent request; removes manual work each month | S |
+| 7.8 | ✅ (done: « Retraite et mutuelle », `BenefitPlan` / `BenefitMembership`, lines in `PayslipCalculator`; employee's share taken off the taxable income per CGI art. 59-II and IV, read in the 2023 edition; rates typed from the company's own contracts, to check with the accountant) **Benefits**: CIMR pension and health insurance (mutuelle / AMO complémentaire) per employee, rates per company, deductions on payslips | Most companies have them; payroll is wrong without | M |
+| 7.9 | ✅ (done: « Prêts et avances », `Loan` / `LoanPayment`, `App\Services\LoanSchedule`; loans limited to a tenth of the net salary, Code du travail art. 386: the article says « salaire échu », so net rather than gross is the careful reading) **Loans and salary advances**: one loan repaid in monthly instalments, deducted automatically until paid off (payroll v2 only has manual advances) | Frequent request; removes manual work each month | S |
 
 ### Platform
 
@@ -269,7 +269,7 @@ the trait, turn app-wide unique indexes into `(company_id, …)`, fix any raw
 4. **1.3, 1.4, 3.2** — robustness.
 5. **1.5** when it's time to deploy; **section 5** before showing it to anyone.
 6. **6.1 → 6.2 → 6.3 → 6.16 + 6.15** — sick leave, attestations, contracts, then demo data and branding: the shortest path to being seen as an HR application.
-7. **7.1 → 7.2 → 7.3 → 7.4** — offboarding, training, expense reports and the yearly tax filing: the whole employee lifecycle, hire to exit. 7.5 to 7.7 are done too. Then 7.8 + 7.9 (payroll), then the rest.
+7. **7.1 → 7.2 → 7.3 → 7.4** — offboarding, training, expense reports and the yearly tax filing: the whole employee lifecycle, hire to exit. 7.5 to 7.9 are done too. Then the rest.
 8. **Section 8 strictly in order, one task at a time** (8.1 → 8.39): foundations, then one module at a time with isolation tests, then subdomains, super-admin and billing. Deploy after each phase.
 9. **Section 9**: 9.1 → 9.4 (front-end only, real facts), then 9.5 (public demo), 9.6 (mid-year import) before selling to companies that switch mid-year; 9.7+ once there are real clients.
 

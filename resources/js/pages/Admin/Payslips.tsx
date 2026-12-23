@@ -22,6 +22,8 @@ type Row = {
     inputs: PayslipInputs;
     /** What Paie changed by hand: 'overtime', 'unpaid', 'absent'. */
     adjusted: string[];
+    /** A loan, an advance or a contribution could not be deducted in full. */
+    reduced: boolean;
     base: number;
     absence_deduction: number;
     seniority: number;
@@ -33,6 +35,7 @@ type Row = {
     gross: number;
     cnss: number;
     amo: number;
+    benefits: number;
     ir: number;
     net: number;
     employer_total: number;
@@ -58,6 +61,8 @@ interface PayslipsProps {
     missing: { id: number; name: string }[];
     /** Expense reports approved since the payslips were calculated. */
     expensesWaiting: number;
+    /** Payslips whose loans, advances or plans changed since they were calculated. */
+    outdated: number;
     runs: { month: string; status_label: string }[];
     bonusPresets: { label: string; taxable: boolean }[];
 }
@@ -80,8 +85,10 @@ const statusClass: Record<Run['status'], string> = {
 };
 
 /** Monthly payroll: prepare, adjust overtime, send for validation, validate (RH / Admin), payslip PDFs. */
-export default function Payslips({ month, run, payslips, missing, expensesWaiting, runs, bonusPresets }: PayslipsProps) {
+export default function Payslips({ month, run, payslips, missing, expensesWaiting, outdated, runs, bonusPresets }: PayslipsProps) {
     const hasExpenses = payslips.some((row) => row.reimbursements > 0);
+    const hasBenefits = payslips.some((row) => row.benefits > 0);
+    const reduced = payslips.filter((row) => row.reduced).map((row) => row.name);
     const [editing, setEditing] = useState<Row | null>(null);
     const can = usePermissions();
     const { auth } = usePage<SharedData>().props;
@@ -238,6 +245,24 @@ export default function Payslips({ month, run, payslips, missing, expensesWaitin
                             </p>
                         )}
 
+                        {outdated > 0 && (
+                            <p role="status" className="rounded-md border px-4 py-3 text-sm">
+                                {t(
+                                    ':count bulletin(s) à mettre à jour : un prêt, une avance, une retraite ou une mutuelle a changé depuis le calcul. Cliquez sur « Recalculer ».',
+                                    { count: outdated },
+                                )}
+                            </p>
+                        )}
+
+                        {run.status !== 'locked' && reduced.length > 0 && (
+                            <p role="status" className="rounded-md border px-4 py-3 text-sm">
+                                {t(
+                                    'Retenue réduite, faute de salaire suffisant ce mois-ci (un dixième du net au plus pour les prêts) : :names. Pour un prêt ou une avance, le reste sera retenu les mois suivants.',
+                                    { names: reduced.join(', ') },
+                                )}
+                            </p>
+                        )}
+
                         {missing.length > 0 && (
                             <div
                                 role="status"
@@ -286,6 +311,7 @@ export default function Payslips({ month, run, payslips, missing, expensesWaitin
                                             <TableHead className="text-end">{t('Primes')}</TableHead>
                                             <TableHead className="text-end">{t('Brut')}</TableHead>
                                             <TableHead className="text-end">{t('CNSS + AMO')}</TableHead>
+                                            {hasBenefits && <TableHead className="text-end">{t('Retraite, mutuelle')}</TableHead>}
                                             <TableHead className="text-end">{t('IR')}</TableHead>
                                             {hasExpenses && <TableHead className="text-end">{t('Frais')}</TableHead>}
                                             <TableHead className="text-end">{t('Avances')}</TableHead>
@@ -330,6 +356,9 @@ export default function Payslips({ month, run, payslips, missing, expensesWaitin
                                                 </TableCell>
                                                 <TableCell className="text-end font-medium tabular-nums">{dh(row.gross)}</TableCell>
                                                 <TableCell className="text-end tabular-nums">{dh(row.cnss + row.amo)}</TableCell>
+                                                {hasBenefits && (
+                                                    <TableCell className="text-end tabular-nums">{row.benefits ? dh(row.benefits) : '—'}</TableCell>
+                                                )}
                                                 <TableCell className="text-end tabular-nums">{dh(row.ir)}</TableCell>
                                                 {hasExpenses && (
                                                     <TableCell className="text-end tabular-nums">

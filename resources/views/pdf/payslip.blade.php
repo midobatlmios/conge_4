@@ -99,6 +99,9 @@
         <tr class="sub"><td>Salaire brut</td><td></td><td></td><td class="r">{{ $dh($p['gross']) }}</td><td></td></tr>
         <tr><td>CNSS prestations sociales</td><td class="r">{{ $dh($p['cnss_base']) }}</td><td class="r">{{ $pct(\App\Support\PayrollRates::get('cnss_employee_rate', $month->year)) }}</td><td></td><td class="r">{{ $dh($p['cnss']) }}</td></tr>
         <tr><td>AMO</td><td class="r">{{ $dh($p['gross']) }}</td><td class="r">{{ $pct(\App\Support\PayrollRates::get('amo_employee_rate', $month->year)) }}</td><td></td><td class="r">{{ $dh($p['amo']) }}</td></tr>
+        @foreach (collect($p['benefit_lines'] ?? [])->where('amount', '>', 0) as $line)
+            <tr><td>{{ $line['label'] }}{{ $line['number'] ? " (n° {$line['number']})" : '' }}</td><td class="r">{{ $line['base'] === null ? '' : $dh($line['base']) }}</td><td class="r">{{ $line['rate'] === null ? '' : $pct($line['rate']) }}</td><td></td><td class="r">{{ $dh($line['amount']) }}</td></tr>
+        @endforeach
         <tr><td>Impôt sur le revenu (IR)</td><td class="r">{{ $dh($p['taxable']) }}</td><td class="r">{{ $pct($p['ir_rate']) }}</td><td></td><td class="r">{{ $dh($p['ir']) }}</td></tr>
         @foreach (collect($p['bonus_lines'] ?? [])->where('taxable', false) as $line)
             <tr><td>{{ $line['label'] }} (non imposable)</td><td></td><td></td><td class="r">{{ $dh($line['amount']) }}</td><td></td></tr>
@@ -109,10 +112,13 @@
         @foreach ($p['advance_lines'] ?? [] as $line)
             <tr><td>{{ $line['label'] }}</td><td></td><td></td><td></td><td class="r">{{ $dh($line['amount']) }}</td></tr>
         @endforeach
+        @foreach (collect($p['loan_lines'] ?? [])->where('amount', '>', 0) as $line)
+            <tr><td>{{ $line['label'] }}{{ $line['remaining'] > 0 ? ' (reste dû : ' . $dh($line['remaining']) . ' DH)' : ' (soldé)' }}</td><td></td><td></td><td></td><td class="r">{{ $dh($line['amount']) }}</td></tr>
+        @endforeach
         <tr class="sub"><td>Total</td><td></td><td></td><td class="r">{{ $dh($p['gross'] + ($p['exempt_allowances'] ?? 0) + ($p['reimbursements'] ?? 0)) }}</td><td class="r">{{ $dh($p['deductions'] + ($p['advances'] ?? 0)) }}</td></tr>
     </table>
     <p class="small">
-        Net imposable : {{ $dh($p['taxable']) }} DH (brut − frais professionnels {{ $pct($p['professional_expenses_rate']) }} soit {{ $dh($p['professional_expenses']) }} DH − CNSS − AMO).
+        Net imposable : {{ $dh($p['taxable']) }} DH (brut − frais professionnels {{ $pct($p['professional_expenses_rate']) }} soit {{ $dh($p['professional_expenses']) }} DH − CNSS − AMO{{ ($p['deductible_benefits'] ?? 0) > 0 ? ' − retraite et assurance complémentaires ' . $dh($p['deductible_benefits']) . ' DH' : '' }}).
         @if ($p['family_deduction'] > 0) Déduction pour charges de famille : {{ $dh($p['family_deduction']) }} DH. @endif
         Taux horaire : {{ $dh($p['hourly_rate']) }} DH.
     </p>
@@ -122,7 +128,7 @@
     <table class="lines" style="margin-top: 14px;">
         <tr><th>Charges patronales</th><th class="r">Taux</th><th class="r">Montant</th></tr>
         @foreach ($p['employer'] as $line)
-            <tr><td>{{ $line['label'] }}</td><td class="r">{{ $pct($line['rate']) }}</td><td class="r">{{ $dh($line['amount']) }}</td></tr>
+            <tr><td>{{ $line['label'] }}</td><td class="r">{{ $line['rate'] === null ? '' : $pct($line['rate']) }}</td><td class="r">{{ $dh($line['amount']) }}</td></tr>
         @endforeach
         <tr class="sub"><td>Total charges patronales · coût total employeur {{ $dh($p['cost']) }} DH</td><td></td><td class="r">{{ $dh($p['employer_total']) }}</td></tr>
     </table>

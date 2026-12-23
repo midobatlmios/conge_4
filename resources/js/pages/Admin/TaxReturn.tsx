@@ -64,7 +64,7 @@ const columns = [
     ['Brut versé', 'paid'],
     ['Exonéré', 'exempt'],
     ['Frais professionnels', 'professional_expenses'],
-    ['CNSS + AMO', 'contributions'],
+    ['Cotisations', 'contributions'],
     ['Net imposable', 'taxable'],
     ['IR retenu', 'ir'],
 ] as const;

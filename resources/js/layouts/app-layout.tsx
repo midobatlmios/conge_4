@@ -33,6 +33,8 @@ import {
     Gauge,
     GraduationCap,
     Grid3x3,
+    HandCoins,
+    HeartHandshake,
     HeartPulse,
     Landmark,
     Laptop,
@@ -409,6 +411,16 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                     <li>
                                         <NavLink href="/admin/payslips" onNavigate={() => setSidebarOpen(false)}>
                                             <Wallet className="h-4 w-4" /> {t('Bulletins de paie')}
+                                        </NavLink>
+                                    </li>
+                                    <li>
+                                        <NavLink href="/admin/retraite-mutuelle" onNavigate={() => setSidebarOpen(false)}>
+                                            <HeartHandshake className="h-4 w-4" /> {t('Retraite et mutuelle')}
+                                        </NavLink>
+                                    </li>
+                                    <li>
+                                        <NavLink href="/admin/prets" onNavigate={() => setSidebarOpen(false)}>
+                                            <HandCoins className="h-4 w-4" /> {t('Prêts et avances')}
                                         </NavLink>
                                     </li>
                                     <li>

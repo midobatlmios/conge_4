@@ -2,19 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BenefitMembership;
 use App\Models\ExpenseReport;
+use App\Models\Loan;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
 use App\Models\PersonalDataAccess;
 use App\Models\User;
 use App\Notifications\AppNotice;
+use App\Services\LoanSchedule;
 use App\Services\PayrollJournal;
 use App\Services\PayslipCalculator;
 use App\Support\PayrollRates;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,12 +28,12 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 /**
  * Monthly payroll. Paie (or RH / Admin) prepares the month: one payslip per
  * employee with a salary, overtime pre-filled from attendance and adjustable;
- * then sends it for validation. RH or Admin — not the person who prepared it —
+ * registered loans and advances deducted (7.9); then sends it for validation. RH or Admin — not the person who prepared it —
  * validates and locks it: payslips become final and employees see them.
  */
 class PayrollRunController extends Controller
 {
-    public function __construct(private readonly PayslipCalculator $calculator) {}
+    public function __construct(private readonly PayslipCalculator $calculator, private readonly LoanSchedule $loans) {}
 
     public function index(Request $request): Response
     {
@@ -62,14 +67,20 @@ class PayrollRunController extends Controller
                     'absent_from_attendance' => $p->inputs['absent_from_attendance'] ?? 0,
                     'bonuses' => $p->inputs['bonuses'] ?? [],
                     'advances' => $p->inputs['advances'] ?? [],
+                    'loans' => $p->inputs['loans'] ?? [],
                 ],
+                // Loans, advances and plans the salary did not allow to deduct in full (7.8, 7.9).
+                'reduced' => collect($p->figures['loan_lines'] ?? [])->contains(fn (array $line) => $line['amount'] < $line['wanted'])
+                    || collect($p->figures['benefit_lines'] ?? [])->contains(fn (array $line) => $line['amount'] < $line['due']),
                 'adjusted' => array_keys(array_filter($p->inputs['adjusted'] ?? ['overtime' => $p->inputs['overtime_adjusted'] ?? false])),
-                ...collect(['absence_deduction' => 0, 'taxable_bonuses' => 0, 'exempt_allowances' => 0, 'reimbursements' => 0, 'advances' => 0, ...$p->figures])
-                    ->only(['base', 'absence_deduction', 'seniority', 'overtime', 'taxable_bonuses', 'exempt_allowances', 'reimbursements', 'advances', 'gross', 'cnss', 'amo', 'ir', 'net', 'employer_total', 'cost', 'employed_days', 'month_days'])->all(),
+                ...collect(['absence_deduction' => 0, 'taxable_bonuses' => 0, 'exempt_allowances' => 0, 'reimbursements' => 0, 'advances' => 0, 'benefits' => 0, ...$p->figures])
+                    ->only(['base', 'absence_deduction', 'seniority', 'overtime', 'taxable_bonuses', 'exempt_allowances', 'reimbursements', 'advances', 'gross', 'cnss', 'amo', 'benefits', 'ir', 'net', 'employer_total', 'cost', 'employed_days', 'month_days'])->all(),
             ]),
             'missing' => $run && ! $run->isLocked() ? $this->withoutSalary($month) : [],
             // Expense reports approved since the payslips were calculated (7.3): "Recalculer" adds them.
             'expensesWaiting' => $run?->status === 'draft' ? ExpenseReport::awaitingPayment()->whereIn('user_id', $payslips->pluck('user_id'))->count() : 0,
+            // A loan, an advance or a plan changed since: "Recalculer" too.
+            'outdated' => $run?->status === 'draft' ? $this->outdated($run, $payslips) : 0,
             'bonusPresets' => PayrollRates::get('bonus_presets', $month->year),
             'runs' => PayrollRun::orderByDesc('month')->limit(12)->get()->map(fn (PayrollRun $r) => [
                 'month' => $r->month->format('Y-m'), 'status_label' => PayrollRun::STATUS_LABELS[$r->status],
@@ -122,10 +133,14 @@ class PayrollRunController extends Controller
             'advances' => ['array', 'max:5'],
             'advances.*.label' => ['required', 'string', 'max:60'],
             'advances.*.amount' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            // This month's deduction for registered loans and advances: 0 puts it off.
+            'loans' => ['array'],
+            'loans.*.loan_id' => ['required', 'integer'],
+            'loans.*.amount' => ['required', 'numeric', 'min:0', 'max:10000000'],
         ], [], [
             'unpaid_days' => 'jours sans solde', 'absent_days' => "jours d'absence",
             'overtime_hours.25' => 'heures à +25 %', 'overtime_hours.50' => 'heures à +50 %', 'overtime_hours.100' => 'heures à +100 %',
-            'bonuses.*.label' => 'libellé', 'bonuses.*.amount' => 'montant', 'advances.*.label' => 'libellé', 'advances.*.amount' => 'montant',
+            'bonuses.*.label' => 'libellé', 'bonuses.*.amount' => 'montant', 'advances.*.label' => 'libellé', 'advances.*.amount' => 'montant', 'loans.*.amount' => 'montant',
         ]);
 
         $inputs = $payslip->inputs;
@@ -139,11 +154,20 @@ class PayrollRunController extends Controller
         ];
         $inputs['bonuses'] = array_values($validated['bonuses'] ?? []);
         $inputs['advances'] = array_values($validated['advances'] ?? []);
+        $amounts = array_column($validated['loans'] ?? [], 'amount', 'loan_id');
+        $inputs['loans'] = array_map(fn (array $loan) => [...$loan, 'amount' => round(min((float) ($amounts[$loan['loan_id']] ?? $loan['amount']), $loan['balance']), 2)], $inputs['loans'] ?? []);
 
         // Advances cannot exceed what is left to pay.
         $figures = $this->calculator->compute($inputs, $payslip->run->month);
         if ($figures['net'] < 0) {
             return back()->withErrors(['advances' => 'Les avances dépassent le net à payer ('.number_format($figures['net_before_advances'], 2, ',', ' ').' DH).']);
+        }
+
+        // Raised by hand above what the salary allows: say so rather than deduct less silently.
+        foreach ($figures['loan_lines'] as $i => $line) {
+            if ($line['amount'] < $line['wanted'] && $line['wanted'] > $inputs['loans'][$i]['due']) {
+                return back()->withErrors(['loans' => __('« :loan » : :amount DH au plus ce mois-ci (un dixième du salaire net pour les prêts, art. 386).', ['loan' => $line['label'], 'amount' => number_format($line['amount'], 2, ',', ' ')])]);
+            }
         }
 
         $payslip->update(['inputs' => $inputs, 'figures' => [...$payslip->figures, ...$figures]]);
@@ -155,6 +179,13 @@ class PayrollRunController extends Controller
     public function submit(Request $request, PayrollRun $run): RedirectResponse
     {
         abort_unless($run->status === 'draft', 403);
+        $negative = $run->payslips()->get()->filter(fn (Payslip $p) => $p->figures['net'] < 0)->map(fn (Payslip $p) => $p->figures['employee']['name']);
+        if ($negative->isNotEmpty()) {
+            return back()->with('error', __('Net à payer négatif : corrigez les avances de :names.', ['names' => $negative->implode(', ')]));
+        }
+        if ($conflicts = $this->loans->conflicts($run)) {
+            return back()->with('error', __('Un prêt ou une avance a changé depuis le calcul (:names) : cliquez sur « Recalculer ».', ['names' => implode(', ', $conflicts)]));
+        }
         $run->update(['status' => 'ready', 'prepared_by' => $request->user()->id, 'prepared_at' => now()]);
         \Illuminate\Support\Facades\Notification::send(AppNotice::hr($request->user()), new AppNotice('La paie de :month est prête à être validée.', [
             'month' => $run->month->format('m/Y'),
@@ -182,7 +213,14 @@ class PayrollRunController extends Controller
             return back()->with('error', 'La paie doit être validée par une autre personne que celle qui l’a préparée.');
         }
 
-        $run->update(['status' => 'locked', 'locked_by' => $user->id, 'locked_at' => now()]);
+        if ($conflicts = $this->loans->conflicts($run)) {
+            return back()->with('error', __('Un prêt ou une avance a changé depuis le calcul (:names) : rouvrez la paie, puis cliquez sur « Recalculer ».', ['names' => implode(', ', $conflicts)]));
+        }
+
+        DB::transaction(function () use ($run, $user) {
+            $run->update(['status' => 'locked', 'locked_by' => $user->id, 'locked_at' => now()]);
+            $this->loans->record($run, $user);
+        });
         foreach ($run->payslips()->with('user')->get() as $payslip) {
             $payslip->user?->notify(new AppNotice('Votre bulletin de paie de :month est disponible.', ['month' => $run->month->format('m/Y')], '/settings/payslips'));
         }
@@ -224,6 +262,9 @@ class PayrollRunController extends Controller
         return Inertia::render('settings/payslips', [
             // Yearly income summaries (7.4).
             'years' => TaxReturnController::completeYears($request->user()),
+            // Their retirement and health plans (7.8), loans and advances (7.9).
+            'benefits' => $request->user()->benefitMemberships()->open()->with('plan')->get()->map(fn (BenefitMembership $membership) => $membership->summary()),
+            'loans' => $request->user()->loans()->with('payments.payslip.run')->get()->map(fn (Loan $loan) => $loan->present()),
             'payslips' => Payslip::with('run')
                 ->where('user_id', $request->user()->id)
                 ->whereHas('run', fn ($query) => $query->where('status', 'locked'))
@@ -259,12 +300,15 @@ class PayrollRunController extends Controller
             $expenses = ExpenseReport::with('items')->where('status', 'approved')->whereNull('paid_outside_on')
                 ->where(fn ($q) => $q->whereNull('payslip_id')->orWhereIn('payslip_id', $existing->pluck('id')))
                 ->oldest('decided_at')->get()->groupBy('user_id');
+            $loans = $this->loans->due($run);
 
             foreach ($this->employees($month) as $user) {
                 $inputs = $this->calculator->inputs($user, $month);
                 if ($inputs === null) {
                     continue;
                 }
+
+                $inputs['loans'] = $loans[$user->id] ?? [];
 
                 // What Paie entered or changed by hand stays as it is.
                 $previous = $existing[$user->id]->inputs ?? null;
@@ -278,6 +322,8 @@ class PayrollRunController extends Controller
                     }
                     $inputs['bonuses'] = $previous['bonuses'] ?? [];
                     $inputs['advances'] = $previous['advances'] ?? [];
+                    $changed = collect($previous['loans'] ?? [])->filter(fn (array $loan) => $loan['amount'] != $loan['due'])->pluck('amount', 'loan_id');
+                    $inputs['loans'] = array_map(fn (array $loan) => [...$loan, 'amount' => min($changed[$loan['loan_id']] ?? $loan['due'], $loan['balance'])], $inputs['loans']);
                 }
 
                 $reports = $expenses[$user->id] ?? collect();
@@ -297,12 +343,30 @@ class PayrollRunController extends Controller
         });
     }
 
+    /**
+     * Payslips whose loans, advances or plans are no longer those of the employee.
+     *
+     * @param  Collection<int, Payslip>  $payslips
+     */
+    private function outdated(PayrollRun $run, Collection $payslips): int
+    {
+        $loans = $this->loans->due($run);
+        $users = User::with('benefitMemberships.plan')->findMany($payslips->pluck('user_id'))->keyBy('id');
+        // The amount Paie chose for this month is not a change.
+        $basis = fn (array $lines) => array_map(fn (array $line) => Arr::except($line, 'amount'), $lines);
+
+        return $payslips->filter(fn (Payslip $p) => isset($users[$p->user_id]) && (
+            $basis($p->inputs['loans'] ?? []) != $basis($loans[$p->user_id] ?? [])
+            || ($p->inputs['benefits'] ?? []) != $this->calculator->benefits($users[$p->user_id], $run->month)
+        ))->count();
+    }
+
     /** Everyone employed at some point of the month. */
     private function employees(Carbon $month)
     {
         $end = $month->copy()->endOfMonth();
 
-        return User::with(['contracts', 'careerChanges', 'profile', 'department:id,name'])
+        return User::with(['contracts', 'careerChanges', 'profile', 'department:id,name', 'benefitMemberships.plan'])
             ->where(fn ($q) => $q->whereNull('deactivated_at')->orWhere('deactivated_at', '>', $month))
             ->where(fn ($q) => $q->whereNull('hire_date')->orWhereDate('hire_date', '<=', $end))
             ->orderBy('name')

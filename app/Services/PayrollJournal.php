@@ -44,6 +44,7 @@ class PayrollJournal
             'Salaire brut' => fn ($e, $f) => $f['gross'],
             'CNSS salarié' => fn ($e, $f) => $f['cnss'],
             'AMO salarié' => fn ($e, $f) => $f['amo'],
+            'Retraite et assurance salarié' => fn ($e, $f) => $f['benefits'] ?? 0,
             'Frais professionnels' => fn ($e, $f) => $f['professional_expenses'],
             'Net imposable' => fn ($e, $f) => $f['taxable'],
             'IR' => fn ($e, $f) => $f['ir'],
@@ -52,6 +53,7 @@ class PayrollJournal
             'Avances et prêts' => fn ($e, $f) => $f['advances'] ?? 0,
             'Net à payer' => fn ($e, $f) => $f['net'],
             'Charges patronales' => fn ($e, $f) => $f['employer_total'],
+            'dont retraite et assurance' => fn ($e, $f) => $f['employer_benefits'] ?? 0,
             'Coût employeur' => fn ($e, $f) => $f['cost'],
         ];
         $rows = $payslips->map(fn (Payslip $p) => array_map(fn ($value) => $value($p->figures['employee'], $p->figures), array_values($columns)))->all();
@@ -68,7 +70,8 @@ class PayrollJournal
             $p->figures['gross'],
             min($p->figures['gross'], $ceiling),
             round($p->figures['cnss'] + $p->figures['amo'], 2),
-            $p->figures['employer_total'],
+            // CNSS, family allowances, training tax and AMO: not the retirement and health plans.
+            round($p->figures['employer_total'] - ($p->figures['employer_benefits'] ?? 0), 2),
         ])->all(), totalsFrom: 3);
 
         $spreadsheet->setActiveSheetIndex(0);

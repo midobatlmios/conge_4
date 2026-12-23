@@ -90,7 +90,7 @@ test('the showcase cases are there for HR', function () {
 test('the export of a whole company leaves nothing encrypted', function () {
     // Every table with an encrypted column, as the demo fills them.
     $scrambled = fn (string $text) => str_contains($text, 'eyJpdiI6');
-    $stored = collect(['attestations', 'career_changes', 'disciplinary_cases', 'employee_profiles', 'employment_contracts', 'medical_visits', 'payslips', 'reviews', 'work_accidents'])
+    $stored = collect(['attestations', 'benefit_memberships', 'career_changes', 'disciplinary_cases', 'employee_profiles', 'employment_contracts', 'loan_payments', 'loans', 'medical_visits', 'payslips', 'reviews', 'work_accidents'])
         ->reject(fn (string $table) => $scrambled(json_encode(DB::table($table)->get())));
     expect($stored->all())->toBe([]);
 

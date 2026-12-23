@@ -22,7 +22,7 @@ use Illuminate\Support\Collection;
 class AnnualTaxReturn
 {
     /** Added up over the months, from the payslip's own figures. */
-    private const SUMS = ['gross', 'exempt_allowances', 'professional_expenses', 'cnss', 'amo', 'taxable', 'family_deduction', 'ir', 'net'];
+    private const SUMS = ['gross', 'exempt_allowances', 'professional_expenses', 'cnss', 'amo', 'deductible_benefits', 'taxable', 'family_deduction', 'ir', 'net'];
 
     /** @return Collection<int, Payslip> The year's payslips, of validated months, oldest first. */
     public function payslips(int $year, ?User $user = null): Collection
@@ -106,7 +106,8 @@ class AnnualTaxReturn
         $user = $latest->user;
         $frozen = $latest->figures['employee'];
         $sums = collect(self::SUMS)->mapWithKeys(fn (string $key) => [$key => round((float) $months->sum(fn (Payslip $p) => $p->figures[$key] ?? 0), 2)])->all();
-        $contributions = round($sums['cnss'] + $sums['amo'], 2);
+        // CNSS, AMO and the deductible shares of retirement and health plans (7.8).
+        $contributions = round($sums['cnss'] + $sums['amo'] + $sums['deductible_benefits'], 2);
         // One "name" field in the app: its first word is taken as the first name.
         $name = trim($frozen['name']);
         [$first, $last] = [...explode(' ', $name, 2), ''];

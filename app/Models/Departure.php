@@ -96,6 +96,8 @@ class Departure extends Model
             'notes' => $this->notes,
             'settlement' => $this->settlement,
             'total' => $this->total(),
+            // Loans and advances not paid back (7.9): HR settles them apart, the settlement does not deduct them.
+            'owed' => Loan::outstanding($this->user),
             'locked_at' => $this->settlement_locked_at?->toDateString(),
             'locked_by' => $this->locker?->name,
         ];

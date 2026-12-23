@@ -78,6 +78,9 @@ class EmployeeController extends Controller
             // Training sessions and skills (7.2).
             'trainings' => TrainingController::history($user),
             'skills' => TrainingController::skillsOf($user),
+            // Retirement and health plans (7.8), loans and advances (7.9).
+            'benefits' => $user->benefitMemberships()->with('plan')->get()->map->summary(),
+            'loans' => $user->loans()->with('payments.payslip.run')->get()->map->present(),
             ...$this->administration($request->user(), $user),
         ]);
     }

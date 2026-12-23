@@ -66,6 +66,8 @@ export type Departure = DepartureSummary & {
     notes: string | null;
     settlement: { lines: SettlementLine[]; warnings: string[]; computed_on: string } | null;
     total: number;
+    /** Loans and advances not paid back (7.9). */
+    owed: number;
     locked_at: string | null;
     locked_by: string | null;
 };

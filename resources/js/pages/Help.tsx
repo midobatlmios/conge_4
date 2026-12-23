@@ -121,7 +121,7 @@ const GUIDES: Guide[] = [
                 title: 'Documents, attestations, bulletins',
                 steps: [
                     'Paramètres → « Mes attestations » : demandez une attestation de travail ou de salaire, puis téléchargez-la une fois délivrée. Son QR code permet à la banque ou au consulat de vérifier qu’elle est authentique ; seules vos initiales y sont affichées.',
-                    'Paramètres → « Mes bulletins » : vos bulletins de paie, une fois la paie du mois validée, et le récapitulatif de chaque année terminée (revenus et impôt retenu).',
+                    'Paramètres → « Mes bulletins » : vos bulletins de paie, une fois la paie du mois validée, et le récapitulatif de chaque année terminée (revenus et impôt retenu). Plus bas : vos prêts et avances avec ce qu’il reste à rembourser, votre retraite et votre mutuelle.',
                     'Paramètres → « Données personnelles » et « Mes documents » : votre dossier (lecture seule ; une erreur ? signalez-la aux RH).',
                 ],
                 link: { href: '/settings/attestations', label: 'Mes attestations' },
@@ -273,6 +273,26 @@ const GUIDES: Guide[] = [
                 link: { href: '/admin/sante-travail', label: 'Santé au travail' },
             },
             {
+                title: 'Retraite (CIMR) et mutuelle',
+                steps: [
+                    '« Retraite et mutuelle » → « Ajouter un régime » : recopiez de votre contrat la part salariale et la part patronale (en % du salaire, en % de la part au-dessus du plafond CNSS, ou en montant fixe). Un régime par catégorie si les taux diffèrent.',
+                    '« Ajouter des adhérents » : cochez les employés et la date d’adhésion. Le crayon : numéro d’adhérent et date de fin.',
+                    'La paie retient la part salariale (déduite du revenu imposable) et ajoute la part patronale au coût employeur, du mois d’adhésion au mois de fin.',
+                    'Faites vérifier par votre comptable les taux et la déduction de l’impôt.',
+                ],
+                link: { href: '/admin/retraite-mutuelle', label: 'Retraite et mutuelle' },
+            },
+            {
+                title: 'Prêts et avances sur salaire',
+                steps: [
+                    '« Prêts et avances » → « Nouveau prêt ou avance ». Un prêt est retenu chaque mois jusqu’au remboursement complet ; une avance, en une fois.',
+                    'Le Code du travail (art. 386) limite les retenues pour prêt à un dixième du salaire : l’application compte tous les prêts ensemble, sur le salaire net. Si le salaire du mois baisse, la retenue baisse aussi et le reste est reporté.',
+                    'L’employé rend l’argent autrement ? « Remboursement direct ». Paie peut aussi reporter la retenue d’un mois sur le bulletin.',
+                    'Au départ d’un employé, la somme encore due est signalée sur sa fiche ; elle n’est pas retirée du solde de tout compte : convenez du remboursement par écrit.',
+                ],
+                link: { href: '/admin/prets', label: 'Prêts et avances' },
+            },
+            {
                 title: 'Chaque mois : la paie',
                 steps: [
                     'Paie prépare le mois dans « Bulletins de paie ». Vous validez ensuite (une autre personne que celle qui a préparé).',
@@ -340,7 +360,8 @@ const GUIDES: Guide[] = [
                 title: 'Préparer le mois',
                 steps: [
                     '« Bulletins de paie » → choisissez le mois → « Préparer la paie » : un bulletin par employé ayant un salaire sur son contrat.',
-                    'Le crayon sur chaque bulletin : jours sans solde et absences, heures supplémentaires (reprises du pointage), primes et indemnités (imposables ou non), avances et prêts.',
+                    'Le crayon sur chaque bulletin : jours sans solde et absences, heures supplémentaires (reprises du pointage), primes et indemnités (imposables ou non), avances.',
+                    'La CIMR, la mutuelle, les prêts et les avances enregistrés par les RH sont retenus tout seuls. Pour reporter une mensualité, mettez 0 sur le bulletin : ne ressaisissez jamais un prêt à la main.',
                     '« Recalculer » relit les dossiers sans perdre vos saisies ; puis « Envoyer pour validation ».',
                 ],
                 link: { href: '/admin/payslips', label: 'Bulletins de paie' },

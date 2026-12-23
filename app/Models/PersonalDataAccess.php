@@ -45,6 +45,8 @@ class PersonalDataAccess extends Model
         'health' => 'Santé au travail (visite médicale, accident)',
         'health_file' => 'Ouverture d\'un document de santé au travail',
         'equipment_file' => 'Ouverture d\'un document de matériel',
+        'benefit' => 'Retraite et mutuelle (adhésion)',
+        'loan' => 'Prêt ou avance sur salaire',
         'income_summary' => 'Récapitulatif annuel des revenus (PDF)',
         'export' => 'Export des données',
         // Absence patterns (10.2): the list of scores, then one employee's stops.

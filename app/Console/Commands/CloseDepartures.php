@@ -10,7 +10,7 @@ use Illuminate\Console\Command;
 /**
  * The night after an employee's last day (roadmap 7.1c): deactivates their
  * account (history kept, as with « Désactiver ») and ends their open
- * contract on that day. Scheduled daily in routes/console.php.
+ * contract and benefit memberships on that day. Scheduled daily in routes/console.php.
  */
 class CloseDepartures extends Command
 {
@@ -51,6 +51,9 @@ class CloseDepartures extends Command
             if ($contract && ($contract->end_date === null || $contract->end_date->gt($departure->last_day))) {
                 $contract->update(['end_date' => $departure->last_day->toDateString()]);
             }
+            // Their retirement and health plans stop the same day (7.8).
+            $user->benefitMemberships()->whereDate('starts_on', '<=', $departure->last_day)->overlapping($departure->last_day->copy()->addDay()->toDateString(), null)
+                ->update(['ends_on' => $departure->last_day->toDateString()]);
             $user->forceFill(['deactivated_at' => $departure->last_day->copy()->endOfDay()])->save();
             $closed++;
         }

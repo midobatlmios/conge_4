@@ -92,6 +92,9 @@ README, DEPLOY.md, Admin guide in `pages/Help.tsx`, platform `Platform/Help` at 
 - Equipment (7.6): an `EquipmentAssignment` with no `returned_on` = still out. `ChecklistTask.tied_to = 'equipment'` blocks and auto-ticks the departure task.
 - Occupational health (7.7): due visits are computed by `OccupationalHealth` (never stored); fitness result only, no diagnosis. Deadlines in `config/occupational-health.php`, unverified against loi 18-12 itself.
   Files of 7.5–7.7 go through `HasHrFiles` / `HrFileController`; deadlines shown to HR come from `HrTodo::administration()`.
+- Benefits (7.8) and loans (7.9): a payslip keeps its own copy in `inputs['benefits']` / `inputs['loans']`; figures in `benefit_lines`, `loan_lines` (`advances` = typed + registered).
+  Plans' employee share lowers `taxable` when `deductible`; `employer_total` includes them, `employer_benefits` is their part (leave it out of anything about the CNSS).
+  A loan's balance is computed from `LoanPayment` (`Loan::balance()`), written only when a month is locked (`LoanSchedule::record()`) or typed by HR; never deduct outside `LoanSchedule`. Loans: `Loan::MAX_SHARE` of the net (art. 386), advances are not capped.
 - Payroll rates by year: `PayrollRates::get($key, $year)` / `forYear()` for the current company, `legal($year)` without one; never `config('payroll…')` for a rate.
   A new law = an entry in `config/payroll.php` `years` (only what changes, source in a comment). `companies.payroll_settings` = the company's own changes by year (`PayrollRates::store()`).
 - Tax return (7.4): figures only from locked payslips (`AnnualTaxReturn`); `tax_returns` holds codes, payments, filing. `TaxReturnXml` follows

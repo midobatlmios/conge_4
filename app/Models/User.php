@@ -176,6 +176,18 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
         return $this->hasMany(AttendanceCorrection::class);
     }
 
+    /** Retirement and health insurance plans they belong to (7.8), newest first. */
+    public function benefitMemberships(): HasMany
+    {
+        return $this->hasMany(BenefitMembership::class)->orderByDesc('starts_on')->orderByDesc('id');
+    }
+
+    /** Loans and salary advances (7.9), newest first. */
+    public function loans(): HasMany
+    {
+        return $this->hasMany(Loan::class)->orderByDesc('granted_on')->orderByDesc('id');
+    }
+
     /** Career history (promotions, raises, transfers), newest first. */
     public function careerChanges(): HasMany
     {

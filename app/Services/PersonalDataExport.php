@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Attestation;
+use App\Models\BenefitMembership;
 use App\Models\CareerChange;
 use App\Models\Demande;
 use App\Models\DemandeDocument;
@@ -15,6 +16,8 @@ use App\Models\EquipmentHandover;
 use App\Models\ExpenseItem;
 use App\Models\ExpenseReport;
 use App\Models\HrFile;
+use App\Models\Loan;
+use App\Models\LoanPayment;
 use App\Models\MedicalVisit;
 use App\Models\PersonalDataAccess;
 use App\Models\User;
@@ -136,6 +139,14 @@ class PersonalDataExport
             ])->all(),
             'bulletins_de_paie' => \App\Models\Payslip::with('run')->where('user_id', $user->id)->get()->map(fn ($p) => [
                 'mois' => $p->run->month->format('Y-m'), 'statut' => $p->run->status, 'brut' => $p->figures['gross'], 'net' => $p->figures['net'],
+            ])->all(),
+            'retraite_et_mutuelle' => $user->benefitMemberships()->with('plan')->get()->map(fn (BenefitMembership $m) => [
+                'regime' => $m->plan->name, 'type' => $m->plan->kind->label(), 'numero_adherent' => $m->member_number, 'du' => $date($m->starts_on), 'au' => $date($m->ends_on),
+            ])->all(),
+            'prets_et_avances' => $user->loans()->with('payments')->get()->map(fn (Loan $loan) => [
+                'type' => $loan->kind->label(), 'motif' => $loan->reason, 'montant' => (float) $loan->amount, 'verse_le' => $date($loan->granted_on), 'retenue_mensuelle' => (float) $loan->instalment,
+                'reste_a_rembourser' => $loan->balance(),
+                'remboursements' => $loan->payments->map(fn (LoanPayment $payment) => ['le' => $date($payment->paid_on), 'montant' => (float) $payment->amount])->all(),
             ])->all(),
             'pointages' => $user->attendanceRecords()->orderBy('date')->get()->map(fn ($r) => [
                 'jour' => $date($r->date), 'arrivee' => $r->clock_in, 'depart' => $r->clock_out, 'corrige' => $r->source === 'correction',

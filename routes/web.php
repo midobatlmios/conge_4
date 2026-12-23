@@ -9,6 +9,7 @@ use App\Http\Controllers\AttendanceReportController;
 use App\Http\Controllers\AttestationController;
 use App\Http\Controllers\AttestationVerificationController;
 use App\Http\Controllers\Auth\SignUpController;
+use App\Http\Controllers\BenefitController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CalendarFeedController;
 use App\Http\Controllers\CareerChangeController;
@@ -34,6 +35,7 @@ use App\Http\Controllers\ExpenseReportController;
 use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\HrFileController;
 use App\Http\Controllers\IndicatorsController;
+use App\Http\Controllers\LoanController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OccupationalHealthController;
@@ -267,6 +269,10 @@ Route::middleware(['auth', 'verified', 'role:admin,rh,paie'])->prefix('admin')->
     Route::get('/payroll-runs/{run}/journal', [PayrollRunController::class, 'journal'])->name('payroll-runs.journal');
     Route::get('/payroll-runs/{run}/cnss', [PayrollRunController::class, 'cnssFile'])->name('payroll-runs.cnss');
 
+    // Retirement and health plans (7.8), loans and advances (7.9): Paie reads them.
+    Route::get('/retraite-mutuelle', [BenefitController::class, 'index'])->name('benefits.index');
+    Route::get('/prets', [LoanController::class, 'index'])->name('loans.index');
+
     // Yearly tax return on salaries (7.4, état 9421).
     Route::get('/declaration-ir', [TaxReturnController::class, 'index'])->name('tax-return.index');
     Route::put('/declaration-ir/{year}', [TaxReturnController::class, 'update'])->whereNumber('year')->name('tax-return.update');
@@ -443,6 +449,22 @@ Route::middleware(['auth', 'verified', 'role:admin,rh'])->prefix('admin')->name(
     // Files attached to any of the above.
     Route::get('/fichiers-rh/{file}', [HrFileController::class, 'show'])->name('hr-files.show');
     Route::delete('/fichiers-rh/{file}', [HrFileController::class, 'destroy'])->name('hr-files.destroy');
+
+    // Retirement and health plans (7.8) and their members (nobody their own membership).
+    Route::post('/retraite-mutuelle', [BenefitController::class, 'store'])->name('benefits.store');
+    Route::put('/retraite-mutuelle/{plan}', [BenefitController::class, 'update'])->name('benefits.update');
+    Route::put('/retraite-mutuelle/{plan}/fin', [BenefitController::class, 'end'])->name('benefits.end');
+    Route::delete('/retraite-mutuelle/{plan}', [BenefitController::class, 'destroy'])->name('benefits.destroy');
+    Route::post('/retraite-mutuelle/{plan}/adhesions', [BenefitController::class, 'join'])->name('benefits.join');
+    Route::put('/adhesions/{membership}', [BenefitController::class, 'updateMembership'])->name('benefit-memberships.update');
+    Route::delete('/adhesions/{membership}', [BenefitController::class, 'destroyMembership'])->name('benefit-memberships.destroy');
+
+    // Loans and salary advances (7.9), nobody their own.
+    Route::post('/prets', [LoanController::class, 'store'])->name('loans.store');
+    Route::put('/prets/{loan}', [LoanController::class, 'update'])->name('loans.update');
+    Route::delete('/prets/{loan}', [LoanController::class, 'destroy'])->name('loans.destroy');
+    Route::post('/prets/{loan}/remboursements', [LoanController::class, 'storePayment'])->name('loans.payments.store');
+    Route::delete('/prets/remboursements/{payment}', [LoanController::class, 'destroyPayment'])->name('loans.payments.destroy');
 
     // Expense categories and their ceilings (7.3).
     Route::post('/categories-de-frais', [ExpenseReportController::class, 'storeCategory'])->name('expense-categories.store');

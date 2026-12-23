@@ -1,3 +1,4 @@
+import { formatMoney } from '@/components/lifecycle/lifecycle';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -10,6 +11,8 @@ import { FormEvent } from 'react';
 export type Hours = { '25': number; '50': number; '100': number };
 export type BonusLine = { label: string; amount: number | string; taxable: boolean };
 export type AdvanceLine = { label: string; amount: number | string };
+/** A registered loan or advance (7.9): `due` is what the month normally deducts, `amount` what Paie chose. */
+export type LoanLine = { loan_id: number; label: string; balance: number; due: number; amount: number };
 export type PayslipInputs = {
     overtime_hours: Hours;
     overtime_from_attendance: Hours;
@@ -21,6 +24,7 @@ export type PayslipInputs = {
     absent_from_attendance: number;
     bonuses: BonusLine[];
     advances: AdvanceLine[];
+    loans: LoanLine[];
 };
 
 interface PayslipEditorProps {
@@ -50,6 +54,7 @@ export default function PayslipEditor({ payslipId, name, inputs, presets, onClos
         },
         bonuses: inputs.bonuses.map((b) => ({ ...b, amount: String(b.amount) })),
         advances: inputs.advances.map((a) => ({ ...a, amount: String(a.amount) })),
+        loans: inputs.loans.map((loan) => ({ loan_id: loan.loan_id, amount: String(loan.amount) })),
     });
     const { data, setData, errors, processing } = form;
     const error = (key: string) => (errors as Record<string, string>)[key];
@@ -211,9 +216,48 @@ export default function PayslipEditor({ payslipId, name, inputs, presets, onClos
                         </p>
                     </section>
 
+                    {inputs.loans.length > 0 && (
+                        <section className="space-y-3">
+                            <h3 className={sectionTitle}>{t('Prêts et avances enregistrés')}</h3>
+                            {inputs.loans.map((loan, i) => (
+                                <div key={loan.loan_id} className="grid grid-cols-[1fr_8rem] items-center gap-2">
+                                    <Label htmlFor={`loan-${loan.loan_id}`} className="block font-normal">
+                                        {loan.label}
+                                        <span className="text-muted-foreground block text-xs">
+                                            {t('Prévu : :due · reste dû avant ce mois : :balance', {
+                                                due: formatMoney(loan.due),
+                                                balance: formatMoney(loan.balance),
+                                            })}
+                                        </span>
+                                    </Label>
+                                    <Input
+                                        id={`loan-${loan.loan_id}`}
+                                        type="number"
+                                        min={0}
+                                        max={loan.balance}
+                                        step="0.01"
+                                        value={data.loans[i].amount}
+                                        onChange={(e) =>
+                                            setData(
+                                                'loans',
+                                                data.loans.map((l, j) => (j === i ? { ...l, amount: e.target.value } : l)),
+                                            )
+                                        }
+                                    />
+                                </div>
+                            ))}
+                            <p className={hint}>
+                                {t(
+                                    'Mettez 0 pour reporter la retenue : le remboursement dure alors un mois de plus. Les prêts sont limités à un dixième du salaire net.',
+                                )}
+                            </p>
+                            {error('loans') && <p className="text-sm text-red-700 dark:text-red-400">{error('loans')}</p>}
+                        </section>
+                    )}
+
                     <section className="space-y-3">
                         <div className="flex items-center justify-between gap-2">
-                            <h3 className={sectionTitle}>{t('Avances et prêts')}</h3>
+                            <h3 className={sectionTitle}>{t('Autres avances')}</h3>
                             <Button
                                 type="button"
                                 size="sm"
@@ -230,7 +274,7 @@ export default function PayslipEditor({ payslipId, name, inputs, presets, onClos
                                 <Input
                                     aria-label={t('Libellé')}
                                     value={line.label}
-                                    placeholder={t('Avance sur salaire, échéance de prêt…')}
+                                    placeholder={t('Avance sur salaire')}
                                     onChange={(e) =>
                                         setData(
                                             'advances',
@@ -268,7 +312,11 @@ export default function PayslipEditor({ payslipId, name, inputs, presets, onClos
                                 </Button>
                             </div>
                         ))}
-                        <p className={hint}>{t('Retenu sur le net à payer, après impôt.')}</p>
+                        <p className={hint}>
+                            {t(
+                                'Retenu une seule fois, sur le net à payer. Pour un prêt ou une avance à suivre, passez par « Prêts et avances » : ne le saisissez pas ici aussi.',
+                            )}
+                        </p>
                         {error('advances') && <p className="text-sm text-red-700 dark:text-red-400">{error('advances')}</p>}
                         {Object.keys(errors).some((k) => k.startsWith('bonuses.') || k.startsWith('advances.')) && (
                             <p className="text-sm text-red-700 dark:text-red-400">{t("Chaque ligne a besoin d'un libellé et d'un montant.")}</p>

@@ -63,7 +63,10 @@ export function NoticeText({ notice }: { notice: NoticeFacts }) {
                 <ul className="list-disc space-y-1 ps-5">
                     <li>identité et contact : nom, e-mail professionnel, téléphone et e-mail personnels, adresse, contact d'urgence ;</li>
                     <li>données administratives : matricule, CIN, n° CNSS, date et lieu de naissance, situation familiale, RIB ;</li>
-                    <li>vie professionnelle : poste, département, responsable, contrats, salaire, attestations ;</li>
+                    <li>
+                        vie professionnelle : poste, département, responsable, contrats, salaire, retraite et mutuelle, prêts et avances, attestations
+                        ;
+                    </li>
                     <li>congés et absences, avec leurs justificatifs ;</li>
                     <li>procédures disciplinaires : faits, entretien et décision, consultés par le seul service RH ;</li>
                     <li>

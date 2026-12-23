@@ -2,12 +2,16 @@
 
 namespace App\Services;
 
+use App\Enums\BenefitBase;
 use App\Enums\LeaveStatus;
 use App\Enums\LeaveType;
+use App\Enums\LoanKind;
 use App\Enums\MaritalStatus;
 use App\Enums\StaffCategory;
+use App\Models\BenefitMembership;
 use App\Models\Demande;
 use App\Models\DisciplinaryCase;
+use App\Models\Loan;
 use App\Models\User;
 use App\Support\PayrollRates;
 use Carbon\CarbonInterface;
@@ -25,14 +29,16 @@ use Illuminate\Support\Carbon;
  * + taxable bonuses entered by Paie
  * = gross
  * − CNSS 4.48 % (gross capped at 6 000) − AMO 2.26 %
- * − IR: (gross − frais professionnels − CNSS − AMO) through the monthly
- *   barème, minus the family deduction (spouse if married + children, max 6)
+ * − retirement and health insurance plans (7.8): the employee's shares
+ * − IR: (gross − frais professionnels − CNSS − AMO − deductible plans) through the
+ *   monthly barème, minus the family deduction (spouse if married + children, max 6)
  * + allowances that are not taxable (transport, panier… within legal caps)
  * + approved expense reports (7.3: money paid back, neither gross nor payroll cost)
- * − advances and loan instalments
+ * − advances Paie typed, then registered advances and loan instalments (7.9), as far
+ *   as the salary allows: loans take a tenth of it at most (art. 386)
  * = net to pay
  *
- * Employer contributions are computed too (payroll cost).
+ * Employer contributions, plans included, are computed too (payroll cost).
  */
 class PayslipCalculator
 {
@@ -51,8 +57,7 @@ class PayslipCalculator
     {
         $start = Carbon::parse($month)->startOfMonth();
         $end = $start->copy()->endOfMonth()->startOfDay();
-        $first = $user->hire_date ? $start->copy()->max($user->hire_date) : $start->copy();
-        $last = $user->deactivated_at ? $end->copy()->min($user->deactivated_at->copy()->startOfDay()->subDay()) : $end->copy();
+        [$first, $last] = $this->employedDays($user, $start, $end);
 
         if ($first->gt($last)) {
             return null;
@@ -97,7 +102,45 @@ class PayslipCalculator
             'advances' => [],
             // Approved expense reports paid back this month: [report_id, label, amount] (PayrollRunController).
             'reimbursements' => [],
+            'benefits' => $this->benefits($user, $start),
+            // Registered loans and advances due this month (LoanSchedule, PayrollRunController).
+            'loans' => [],
         ];
+    }
+
+    /**
+     * The retirement and health plans that cover the employee that month (7.8).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function benefits(User $user, CarbonInterface $month): array
+    {
+        $start = Carbon::parse($month)->startOfMonth();
+        [$first, $last] = $this->employedDays($user, $start, $start->copy()->endOfMonth()->startOfDay());
+
+        return $user->loadMissing('benefitMemberships.plan')->benefitMemberships
+            ->filter(fn (BenefitMembership $membership) => $membership->covers($first, $last))
+            // Retirement first; two memberships of the same plan in the month count once.
+            ->sortBy(fn (BenefitMembership $membership) => [$membership->plan->kind->value, $membership->plan->name])
+            ->unique('benefit_plan_id')
+            ->map(fn (BenefitMembership $membership) => $membership->plan->line($membership->member_number))
+            ->values()->all();
+    }
+
+    /**
+     * The net salary of an ordinary month (no absence, overtime, bonus or
+     * advance): what a loan's monthly deduction is compared to. Null without a salary.
+     */
+    public function ordinaryNet(User $user): ?float
+    {
+        $month = today()->startOfMonth();
+        $inputs = $this->inputs($user, $month);
+        if ($inputs === null) {
+            return null;
+        }
+        $figures = $this->compute([...$inputs, 'employed_days' => $inputs['month_days'], 'overtime_hours' => [], 'unpaid_days' => 0, 'absent_days' => 0], $month);
+
+        return round($figures['gross'] - $figures['deductions'], 2);
     }
 
     /**
@@ -127,7 +170,7 @@ class PayslipCalculator
         $taxableBonuses = $round(array_sum(array_column(array_filter($bonusLines, fn ($l) => $l['taxable']), 'amount')));
         $exemptAllowances = $round(array_sum(array_column(array_filter($bonusLines, fn ($l) => ! $l['taxable']), 'amount')));
         $advanceLines = array_values(array_map(fn (array $line) => ['label' => $line['label'], 'amount' => $round((float) $line['amount'])], $inputs['advances'] ?? []));
-        $advances = $round(array_sum(array_column($advanceLines, 'amount')));
+        $typedAdvances = $round(array_sum(array_column($advanceLines, 'amount')));
         $reimbursementLines = array_values(array_map(fn (array $line) => ['label' => $line['label'], 'amount' => $round((float) $line['amount'])], $inputs['reimbursements'] ?? []));
         $reimbursements = $round(array_sum(array_column($reimbursementLines, 'amount')));
 
@@ -155,10 +198,14 @@ class PayslipCalculator
         $cnss = $round(min($gross, $c['cnss_ceiling']) * $c['cnss_employee_rate']);
         $amo = $round($gross * $c['amo_employee_rate']);
 
+        [$benefitLines, $employerBenefits] = $this->benefitLines($inputs['benefits'] ?? [], $gross, (float) $c['cnss_ceiling'], $round($gross - $cnss - $amo));
+        $benefits = $round(array_sum(array_column($benefitLines, 'amount')));
+        $deductibleBenefits = $round(array_sum(array_column(array_filter($benefitLines, fn ($l) => $l['deductible']), 'amount')));
+
         $pe = $c['professional_expenses'];
         $expensesRate = $gross <= $pe['threshold_monthly'] ? $pe['low_rate'] : $pe['high_rate'];
         $expenses = $round(min($gross * $expensesRate, $pe['cap_monthly']));
-        $taxable = max(0, $round($gross - $expenses - $cnss - $amo));
+        $taxable = max(0, $round($gross - $expenses - $cnss - $amo - $deductibleBenefits));
 
         $irGross = 0.0;
         $irRate = 0.0;
@@ -173,7 +220,10 @@ class PayslipCalculator
         $ir = $round(max(0, $irGross - $familyDeduction));
 
         // Net pay: after contributions and tax, plus exempt allowances and expenses paid back, minus advances.
-        $netBeforeAdvances = $round($gross - $cnss - $amo - $ir + $exemptAllowances + $reimbursements);
+        $deductions = $round($cnss + $amo + $benefits + $ir);
+        $netBeforeAdvances = $round($gross - $deductions + $exemptAllowances + $reimbursements);
+        $loanLines = $this->loanLines($inputs['loans'] ?? [], $round($gross - $deductions), $round($gross - $deductions + $exemptAllowances - $typedAdvances));
+        $advances = $round($typedAdvances + array_sum(array_column($loanLines, 'amount')));
         $net = $round($netBeforeAdvances - $advances);
         // CNSS declared days: 26 for a full month, minus unpaid and absent days.
         $cnssDays = max(0, (int) round($c['days_per_month'] * $ratio - $unpaidDays - $absentDays));
@@ -182,6 +232,7 @@ class PayslipCalculator
         foreach ($c['employer'] as $key => $line) {
             $employer[$key] = ['label' => $line['label'], 'rate' => $line['rate'], 'amount' => $round(($line['capped'] ? min($gross, $c['cnss_ceiling']) : $gross) * $line['rate'])];
         }
+        $employer += $employerBenefits;
         $employerTotal = $round(array_sum(array_column($employer, 'amount')));
 
         return [
@@ -198,6 +249,7 @@ class PayslipCalculator
             'taxable_bonuses' => $taxableBonuses,
             'exempt_allowances' => $exemptAllowances,
             'advance_lines' => $advanceLines,
+            'loan_lines' => $loanLines,
             'advances' => $advances,
             'reimbursement_lines' => $reimbursementLines,
             'reimbursements' => $reimbursements,
@@ -213,6 +265,9 @@ class PayslipCalculator
             'cnss' => $cnss,
             'cnss_base' => $round(min($gross, $c['cnss_ceiling'])),
             'amo' => $amo,
+            'benefit_lines' => $benefitLines,
+            'benefits' => $benefits,
+            'deductible_benefits' => $deductibleBenefits,
             'professional_expenses_rate' => $expensesRate,
             'professional_expenses' => $expenses,
             'taxable' => $taxable,
@@ -220,11 +275,81 @@ class PayslipCalculator
             'dependents' => $inputs['dependents'],
             'family_deduction' => $familyDeduction,
             'ir' => $ir,
-            'deductions' => $round($cnss + $amo + $ir),
+            'deductions' => $deductions,
             'net' => $net,
             'employer' => $employer,
             'employer_total' => $employerTotal,
+            'employer_benefits' => $round(array_sum(array_column($employerBenefits, 'amount'))),
             'cost' => $round($gross + $employerTotal + $exemptAllowances),
+        ];
+    }
+
+    /**
+     * The retirement and health plans on a payslip: the employee's lines, and
+     * the employer's to add to its contributions. The employee's shares stop
+     * at what is left of the salary (a fixed amount in a month hardly worked).
+     *
+     * @param  list<array<string, mixed>>  $plans
+     * @return array{0: list<array<string, mixed>>, 1: array<string, array{label: string, rate: float|null, amount: float}>}
+     */
+    private function benefitLines(array $plans, float $gross, float $ceiling, float $left): array
+    {
+        $lines = [];
+        $employer = [];
+        foreach ($plans as $plan) {
+            $base = BenefitBase::from($plan['base'])->of($gross, $ceiling);
+            $share = fn (float $share) => round($base === null ? $share : $base * $share / 100, 2);
+            $rate = fn (float $share) => $base === null ? null : round($share / 100, 6);
+
+            $due = $share($plan['employee_share']);
+            $amount = round(max(0, min($due, $left)), 2);
+            $left -= $amount;
+            $lines[] = [
+                'kind' => $plan['kind'], 'label' => $plan['label'], 'number' => $plan['number'] ?? null, 'deductible' => (bool) $plan['deductible'],
+                'base' => $base, 'rate' => $rate($plan['employee_share']), 'due' => $due, 'amount' => $amount,
+            ];
+            if ($plan['employer_share'] > 0) {
+                $employer["benefit_{$plan['plan_id']}"] = ['label' => $plan['label'], 'rate' => $rate($plan['employer_share']), 'amount' => $share($plan['employer_share'])];
+            }
+        }
+
+        return [$lines, $employer];
+    }
+
+    /**
+     * What is really deducted for registered loans and advances: an advance as
+     * far as there is something left to pay, loans a tenth of the salary at most,
+     * all together. The rest stays due for the next months.
+     *
+     * @param  list<array<string, mixed>>  $loans
+     * @param  float  $salary  Net salary, without allowances and refunds
+     * @param  float  $left  What is left to pay, refunds of expenses aside
+     * @return list<array<string, mixed>>
+     */
+    private function loanLines(array $loans, float $salary, float $left): array
+    {
+        $loanCap = max(0, floor(round($salary * Loan::MAX_SHARE * 100, 4)) / 100);
+        $lines = [];
+        foreach ($loans as $loan) {
+            $isLoan = $loan['kind'] === LoanKind::Loan->value;
+            $amount = round(max(0, min($loan['amount'], $left, $isLoan ? $loanCap : INF)), 2);
+            $left -= $amount;
+            $loanCap -= $isLoan ? $amount : 0;
+            $lines[] = [
+                'loan_id' => $loan['loan_id'], 'kind' => $loan['kind'], 'label' => $loan['label'],
+                'wanted' => round((float) $loan['amount'], 2), 'amount' => $amount, 'remaining' => round($loan['balance'] - $amount, 2),
+            ];
+        }
+
+        return $lines;
+    }
+
+    /** @return array{0: Carbon, 1: Carbon} First and last day employed in a month (first after last: not employed). */
+    private function employedDays(User $user, Carbon $start, Carbon $end): array
+    {
+        return [
+            $user->hire_date ? $start->copy()->max($user->hire_date) : $start->copy(),
+            $user->deactivated_at ? $end->copy()->min($user->deactivated_at->copy()->startOfDay()->subDay()) : $end->copy(),
         ];
     }
 
