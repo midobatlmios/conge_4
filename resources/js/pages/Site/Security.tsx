@@ -99,7 +99,8 @@ export default function Security({ closureDays, supportDays, supportMinutes, ret
                         title={t('Une connexion protégée')}
                         points={[
                             t('Les mots de passe ne sont jamais enregistrés en clair.'),
-                            t('Après 5 essais manqués, la connexion est bloquée un moment.'),
+                            t('Après plusieurs essais manqués, la connexion est bloquée un moment.'),
+                            t('Double authentification : un code du téléphone en plus du mot de passe, que l’entreprise peut rendre obligatoire.'),
                             t('Les échanges avec l’application sont chiffrés (HTTPS).'),
                         ]}
                     />

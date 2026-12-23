@@ -23,6 +23,7 @@ const pages: Record<keyof typeof ACCOUNTS, string[]> = {
         '/settings/documents',
         '/settings/attestations',
         '/settings/calendar',
+        '/settings/two-factor',
         '/formations',
         '/notes-de-frais',
     ],
@@ -49,7 +50,7 @@ const pages: Record<keyof typeof ACCOUNTS, string[]> = {
         '/admin/sante-travail',
         '/admin/disciplinaire',
     ],
-    admin: ['/admin/privacy', '/admin/privacy/log'],
+    admin: ['/admin/privacy', '/admin/privacy/log', '/admin/securite'],
 };
 
 for (const [account, urls] of Object.entries(pages) as [keyof typeof ACCOUNTS, string[]][]) {

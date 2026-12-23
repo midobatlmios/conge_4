@@ -29,6 +29,8 @@ export type User = {
     deactivated_at: string | null;
     /** Last welcome e-mail (link to choose a password), if any. */
     invited_at?: string | null;
+    /** Signs in with a code after the password. */
+    has_two_factor?: boolean;
     matricule: string | null;
     department_id: number | null;
     site_id?: number | null;
@@ -53,6 +55,7 @@ export const columns = (
     currentUserId: number | undefined,
     can: Permissions,
     handleInvite: (user: User) => void,
+    handleResetTwoFactor: (user: User) => void,
 ): ColumnDef<User>[] => [
     {
         accessorKey: 'matricule',
@@ -194,6 +197,11 @@ export const columns = (
                                 <DropdownMenuItem onClick={() => handleResetPassword(user)} className="text-yellow-700 dark:text-yellow-400">
                                     {t('Réinitialiser le mot de passe')}
                                 </DropdownMenuItem>
+                                {user.id !== currentUserId && user.has_two_factor && (
+                                    <DropdownMenuItem onClick={() => handleResetTwoFactor(user)} className="text-yellow-700 dark:text-yellow-400">
+                                        {t('Réinitialiser la double authentification')}
+                                    </DropdownMenuItem>
+                                )}
                                 {user.id !== currentUserId && !user.deactivated_at && (
                                     <DropdownMenuItem onClick={() => handleInvite(user)}>
                                         {user.invited_at ? t("Renvoyer l'invitation") : t('Envoyer une invitation')}

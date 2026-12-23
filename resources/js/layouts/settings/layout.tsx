@@ -44,6 +44,11 @@ const sidebarNavItems: NavItem[] = [
         icon: null,
     },
     {
+        title: 'Double authentification',
+        href: '/settings/two-factor',
+        icon: null,
+    },
+    {
         title: 'Apparence',
         href: '/settings/appearance',
         icon: null,

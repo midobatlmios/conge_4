@@ -62,6 +62,15 @@ const GUIDES: Guide[] = [
                 link: { href: '/admin/privacy', label: 'Protection des données' },
             },
             {
+                title: 'Sécurité des connexions',
+                steps: [
+                    '« Sécurité des connexions » : rendez la double authentification obligatoire pour les comptes Administrateur, RH et Paie, ou pour tout le monde. Chacun la met en place à sa prochaine page, avec une application gratuite sur son téléphone.',
+                    'Vous y réglez aussi la longueur des mots de passe, leur durée de validité et le blocage après des essais manqués.',
+                    'Téléphone perdu et plus de code de récupération ? « Gérer les employés » → menu de la personne → « Réinitialiser la double authentification ». Vérifiez d’abord que la demande vient bien d’elle. Gardez deux Administrateurs : personne ne peut réinitialiser la sienne.',
+                ],
+                link: { href: '/admin/securite', label: 'Sécurité des connexions' },
+            },
+            {
                 title: 'Récupérer ses données, fermer le compte',
                 steps: [
                     '« Abonnement » → « Télécharger toutes les données (ZIP) » : un ZIP avec un fichier CSV par table et tous les documents (sans les mots de passe). Les données protégées (CIN, RIB, salaires…) y sont en clair : gardez-le dans un endroit sûr.',
@@ -99,6 +108,14 @@ const GUIDES: Guide[] = [
                 steps: [
                     'Dans « Mes demandes », « Demander l’annulation » tant que le congé n’a pas commencé. Les RH décident ; les jours vous sont rendus.',
                 ],
+            },
+            {
+                title: 'Protéger son compte',
+                steps: [
+                    'Paramètres → « Double authentification » : scannez le code QR avec une application d’authentification, puis entrez le code affiché. À chaque connexion, un code du téléphone est demandé après le mot de passe.',
+                    'Gardez les codes de récupération dans un endroit sûr : ils servent si vous perdez votre téléphone. Sinon, demandez aux RH de la réinitialiser.',
+                ],
+                link: { href: '/settings/two-factor', label: 'Double authentification' },
             },
             {
                 title: 'Pointer',

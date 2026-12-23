@@ -51,6 +51,7 @@ use App\Http\Controllers\RecruitmentController;
 use App\Http\Controllers\RecruitmentPayController;
 use App\Http\Controllers\ReviewCampaignController;
 use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\SecurityPolicyController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SkillController;
 use App\Http\Controllers\SubscriptionController;
@@ -322,6 +323,12 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin/payroll-rat
     Route::put('/', [PayrollRatesController::class, 'update'])->name('update');
 });
 
+// The company's sign-in rules (passwords, lock, two-step sign-in): Administrateur only.
+Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin/securite')->name('admin.security.')->group(function () {
+    Route::get('/', [SecurityPolicyController::class, 'edit'])->name('edit');
+    Route::put('/', [SecurityPolicyController::class, 'update'])->name('update');
+});
+
 // The company's subscription (plan, cycle, next invoices): Administrateur only.
 Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin/abonnement')->name('admin.subscription.')->group(function () {
     Route::get('/', [SubscriptionController::class, 'show'])->name('show');
@@ -350,6 +357,7 @@ Route::middleware(['auth', 'verified', 'role:admin,rh'])->prefix('admin')->name(
     Route::post('/users', [AdminController::class, 'store'])->name('users.store');
     Route::put('/users/{user}', [AdminController::class, 'update'])->name('users.update');
     Route::put('/users/{user}/reset-password', [AdminController::class, 'resetPassword'])->name('users.reset-password');
+    Route::delete('/users/{user}/two-factor', [AdminController::class, 'resetTwoFactor'])->name('users.two-factor.reset');
     Route::put('/users/{user}/deactivate', [AdminController::class, 'deactivate'])->name('users.deactivate');
     Route::put('/users/{user}/reactivate', [AdminController::class, 'reactivate'])->name('users.reactivate');
     Route::put('/users/{user}/personal-data', [EmployeeController::class, 'updateProfile'])->name('users.personal-data');

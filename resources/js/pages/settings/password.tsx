@@ -1,4 +1,5 @@
 import InputError from '@/components/input-error';
+import PasswordHint, { type PasswordRules } from '@/components/password-hint';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { t } from '@/lib/i18n';
@@ -19,7 +20,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-export default function Password() {
+export default function Password({ passwordRules, expired }: { passwordRules: PasswordRules; expired: boolean }) {
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
 
@@ -60,6 +61,12 @@ export default function Password() {
                         description={t('Assurez-vous que votre compte utilise un mot de passe long et aléatoire pour rester sécurisé')}
                     />
 
+                    {expired && (
+                        <p role="alert" className="text-sm text-orange-700 dark:text-orange-400">
+                            {t('Votre mot de passe a expiré : choisissez-en un nouveau pour continuer.')}
+                        </p>
+                    )}
+
                     <form onSubmit={updatePassword} className="space-y-6">
                         <div className="grid gap-2">
                             <Label htmlFor="current_password">{t('Mot de passe actuel')}</Label>
@@ -92,6 +99,7 @@ export default function Password() {
                                 placeholder={t('Nouveau mot de passe')}
                             />
 
+                            <PasswordHint rules={passwordRules} />
                             <InputError message={errors.password} />
                         </div>
 

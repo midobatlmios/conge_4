@@ -237,5 +237,16 @@
     "Votre journée commence à :start : vous pourrez pointer à partir de :time.": "يبدأ يومك على الساعة :start: يمكنك تسجيل الحضور ابتداءً من الساعة :time.",
     "Arrivée pointée à :time.": "تم تسجيل الوصول على الساعة :time.",
     "Départ pointé à :time. Bonne soirée !": "تم تسجيل المغادرة على الساعة :time. مساء الخير!",
-    "Départ pointé à :time. Bonne journée !": "تم تسجيل المغادرة على الساعة :time. نهارك سعيد!"
+    "Départ pointé à :time. Bonne journée !": "تم تسجيل المغادرة على الساعة :time. نهارك سعيد!",
+    "Votre mot de passe a expiré : choisissez-en un nouveau pour continuer.": "انتهت صلاحية كلمة المرور: اختر كلمة جديدة للمتابعة.",
+    "Votre entreprise demande la double authentification : activez-la pour continuer.": "تشترط شركتك المصادقة الثنائية: فعّلها للمتابعة.",
+    "Votre entreprise demande la double authentification : elle ne peut pas être désactivée.": "تشترط شركتك المصادقة الثنائية: لا يمكن تعطيلها.",
+    "Votre connexion a expiré, recommencez.": "انتهت مهلة تسجيل الدخول، أعد المحاولة.",
+    "Ce code n’est pas valable.": "هذا الرمز غير صالح.",
+    "Ce code n’est pas valable. Vérifiez l’heure de votre téléphone et réessayez.": "هذا الرمز غير صالح. تحقق من ساعة هاتفك وأعد المحاولة.",
+    "Choisissez un mot de passe différent de l’actuel.": "اختر كلمة مرور مختلفة عن الحالية.",
+    "Double authentification activée.": "فُعّلت المصادقة الثنائية.",
+    "Double authentification désactivée.": "عُطّلت المصادقة الثنائية.",
+    "Double authentification réinitialisée.": "أُعيد تعيين المصادقة الثنائية.",
+    "Règles de connexion enregistrées.": "حُفظت قواعد تسجيل الدخول."
 }

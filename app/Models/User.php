@@ -36,6 +36,13 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
                 $user->email_verified_at = now();
             }
         });
+
+        // For the company's password expiry (SecurityPolicy), however it was changed.
+        static::saving(function (self $user) {
+            if ($user->isDirty('password') && ! $user->isDirty('password_changed_at')) {
+                $user->password_changed_at = now();
+            }
+        });
     }
 
     /**
@@ -64,6 +71,11 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
     protected $hidden = [
         'password',
         'remember_token',
+        'password_changed_at',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
+        'two_factor_confirmed_at',
+        'two_factor_last_step',
     ];
 
     /**
@@ -72,6 +84,11 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
+        'password_changed_at' => 'datetime',
+        // Two-step sign-in (App\Services\TwoFactor); the recovery codes are kept hashed.
+        'two_factor_secret' => 'encrypted',
+        'two_factor_recovery_codes' => 'encrypted:array',
+        'two_factor_confirmed_at' => 'datetime',
         'role' => Role::class,
         'deactivated_at' => 'datetime',
         // Last sign-in (8.30), for the platform's counts.
@@ -363,6 +380,12 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
             // Recruitment: HR, and anyone named hiring manager on an offer.
             'recruitment' => $this->isHr() || JobOffer::where('hiring_manager_id', $this->id)->exists(),
         ];
+    }
+
+    /** Signs in with a code after the password (App\Services\TwoFactor). */
+    public function hasTwoFactor(): bool
+    {
+        return $this->two_factor_confirmed_at !== null;
     }
 
     /** A deactivated account (employee who left) cannot sign in; its history is kept. */

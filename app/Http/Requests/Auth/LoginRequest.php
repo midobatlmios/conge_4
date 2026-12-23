@@ -2,12 +2,13 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\Scopes\CompanyScope;
 use App\Models\User;
+use App\Support\CurrentCompany;
+use App\Support\LoginLock;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
@@ -34,67 +35,54 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Attempt to authenticate the request's credentials.
+     * Signs in, or returns the user when the password is right but a code is
+     * still to be asked (two-step sign-in): they are not signed in yet.
      *
      * @throws \Illuminate\Validation\ValidationException
      */
-    public function authenticate(): void
+    public function authenticate(): ?User
     {
-        $this->ensureIsNotRateLimited();
+        $lock = LoginLock::password($this->companyId(), $this->string('email')->toString());
+
+        if (! $lock->attempt()) {
+            event(new Lockout($this));
+
+            throw ValidationException::withMessages(['email' => $lock->message()]);
+        }
 
         $deactivated = false;
+        $pending = null;
 
         // The callback runs only once the password is known to be right, so the
         // "deactivated" message is never shown to someone guessing passwords.
         $attempt = Auth::attemptWhen(
             $this->only('email', 'password'),
-            function (User $user) use (&$deactivated) {
+            function (User $user) use (&$deactivated, &$pending) {
                 $deactivated = ! $user->isActive();
+                $pending = ! $deactivated && $user->hasTwoFactor() ? $user : null;
 
-                return ! $deactivated;
+                return ! $deactivated && $pending === null;
             },
             $this->boolean('remember'),
         );
 
-        if (! $attempt) {
-            RateLimiter::hit($this->throttleKey());
+        if (! $attempt && $pending === null) {
+            $lock->failed();
 
             throw ValidationException::withMessages([
                 'email' => $deactivated ? __('auth.deactivated') : __('auth.failed'),
             ]);
         }
 
-        RateLimiter::clear($this->throttleKey());
+        $lock->clear();
+
+        return $pending;
     }
 
-    /**
-     * Ensure the login request is not rate limited.
-     *
-     * @throws \Illuminate\Validation\ValidationException
-     */
-    public function ensureIsNotRateLimited(): void
+    /** Whose rules apply: the subdomain's company, or on one address the company of the e-mail typed. */
+    private function companyId(): ?int
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
-            return;
-        }
-
-        event(new Lockout($this));
-
-        $seconds = RateLimiter::availableIn($this->throttleKey());
-
-        throw ValidationException::withMessages([
-            'email' => __('auth.throttle', [
-                'seconds' => $seconds,
-                'minutes' => ceil($seconds / 60),
-            ]),
-        ]);
-    }
-
-    /**
-     * Get the rate limiting throttle key for the request.
-     */
-    public function throttleKey(): string
-    {
-        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+        return app(CurrentCompany::class)->id()
+            ?? User::query()->withoutGlobalScope(CompanyScope::class)->where('email', $this->string('email')->toString())->value('company_id');
     }
 }

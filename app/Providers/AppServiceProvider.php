@@ -10,6 +10,7 @@ use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
 use App\Support\LeaveRules;
 use App\Support\PayrollRates;
+use App\Support\SecurityPolicy;
 use App\Support\SupportSession;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Contracts\Foundation\Application;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -46,6 +48,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Auth::provider('company-eloquent', fn (Application $app, array $config) => new CompanyUserProvider($app['hash'], $config['model']));
+
+        // Every form that sets a password follows the company's rules.
+        Password::defaults(fn () => SecurityPolicy::for()->passwordRule());
 
         // Links point to the current company's subdomain, also from commands
         // and queued e-mails (which only know APP_URL).

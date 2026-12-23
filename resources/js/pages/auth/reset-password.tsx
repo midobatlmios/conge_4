@@ -4,6 +4,7 @@ import { LoaderCircle } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
 import InputError from '@/components/input-error';
+import PasswordHint, { type PasswordRules } from '@/components/password-hint';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,6 +15,8 @@ interface ResetPasswordProps {
     email: string;
     /** Opened from an invitation e-mail (account created by HR): first password. */
     invitation?: boolean;
+    /** Null when the company isn't known yet (one address for all). */
+    passwordRules: PasswordRules | null;
 }
 
 type ResetPasswordForm = {
@@ -24,7 +27,7 @@ type ResetPasswordForm = {
     password_confirmation: string;
 };
 
-export default function ResetPassword({ token, email, invitation = false }: ResetPasswordProps) {
+export default function ResetPassword({ token, email, invitation = false, passwordRules }: ResetPasswordProps) {
     const { data, setData, post, processing, errors, reset } = useForm<Required<ResetPasswordForm>>({
         invitation,
         token: token,
@@ -77,6 +80,7 @@ export default function ResetPassword({ token, email, invitation = false }: Rese
                             onChange={(e) => setData('password', e.target.value)}
                             placeholder={t('Mot de passe')}
                         />
+                        <PasswordHint rules={passwordRules} />
                         <InputError message={errors.password} />
                     </div>
 

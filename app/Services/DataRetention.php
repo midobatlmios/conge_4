@@ -128,6 +128,9 @@ class DataRetention
                 'manager_id' => null,
                 'password' => Str::random(40),
                 'remember_token' => null,
+                'two_factor_secret' => null,
+                'two_factor_recovery_codes' => null,
+                'two_factor_confirmed_at' => null,
                 'anonymized_at' => now(),
             ])->save();
         });

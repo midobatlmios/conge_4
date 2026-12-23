@@ -25,6 +25,7 @@ use App\Services\FinalSettlement;
 use App\Services\LeaveCalculator;
 use App\Services\OccupationalHealth;
 use App\Services\WorkPlanning;
+use App\Support\SecurityPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -68,6 +69,7 @@ class EmployeeController extends Controller
             'departments' => Department::orderBy('name')->get(['id', 'name']),
             'managers' => User::active()->orderBy('name')->get(['id', 'name']),
             'roles' => AdminController::roleOptions($request->user()),
+            'passwordRules' => SecurityPolicy::for()->passwordHint(),
             'documents' => EmployeeDocumentController::folder($user),
             'contracts' => $user->contracts->map(EmploymentContractController::present(...))->all(),
             'contractAlerts' => EmploymentContractController::alerts(collect([$user])),

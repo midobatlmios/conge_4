@@ -7,6 +7,7 @@ use App\Http\Controllers\EmployeeDocumentController;
 use App\Http\Controllers\PayrollRunController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\Settings\ProfileController;
+use App\Http\Controllers\Settings\TwoFactorController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -19,6 +20,14 @@ Route::middleware('auth')->group(function () {
 
     Route::get('settings/password', [PasswordController::class, 'edit'])->name('password.edit');
     Route::put('settings/password', [PasswordController::class, 'update'])->name('password.update');
+
+    Route::get('settings/two-factor', [TwoFactorController::class, 'show'])->name('two-factor.show');
+    Route::middleware('throttle:10,1')->group(function () {
+        Route::post('settings/two-factor', [TwoFactorController::class, 'start'])->name('two-factor.start');
+        Route::post('settings/two-factor/confirm', [TwoFactorController::class, 'confirm'])->name('two-factor.confirm');
+        Route::post('settings/two-factor/recovery-codes', [TwoFactorController::class, 'recoveryCodes'])->name('two-factor.recovery-codes');
+        Route::delete('settings/two-factor', [TwoFactorController::class, 'destroy'])->name('two-factor.destroy');
+    });
 
     // The employee's own personal data, read-only (HR edits it on the employee page).
     Route::get('settings/personal-data', [EmployeeController::class, 'own'])->name('personal-data');

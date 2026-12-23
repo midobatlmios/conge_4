@@ -93,6 +93,19 @@ const Users = ({ users: initialUsers, departments, managers, roles }: UsersProps
         if (ok) router.post('/admin/users/invite', { ids: [user.id] }, { preserveScroll: true, onError: toastErrors });
     };
 
+    /** Phone lost, no recovery code left. */
+    const handleResetTwoFactor = async (user: User) => {
+        const ok = await confirmAction({
+            title: t('Réinitialiser la double authentification de :p0 ?', { p0: user.name }),
+            description: t(
+                'Son mot de passe suffira pour se connecter, jusqu’à ce qu’il la réactive. Vérifiez d’abord que la demande vient bien de lui.',
+            ),
+            confirmLabel: t('Réinitialiser'),
+            destructive: true,
+        });
+        if (ok) router.delete(`/admin/users/${user.id}/two-factor`, { preserveScroll: true, onError: toastErrors });
+    };
+
     if (!users) {
         return <div>{t('Chargement...')}</div>;
     }
@@ -128,6 +141,7 @@ const Users = ({ users: initialUsers, departments, managers, roles }: UsersProps
                         auth.user?.id,
                         can,
                         handleInvite,
+                        handleResetTwoFactor,
                     )}
                     data={users}
                 />

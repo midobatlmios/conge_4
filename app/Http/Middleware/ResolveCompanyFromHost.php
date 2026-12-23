@@ -42,7 +42,7 @@ class ResolveCompanyFromHost
     private const SITE_ROUTES = ['terms', 'security', 'contact', 'contact.send', 'guides.show', 'sitemap', 'signup', 'signup.check', 'signup.store', 'workspace.find', 'calendar.feed'];
 
     /** One address: before signing in, so before a company is known. */
-    private const GUEST_ROUTES = [...self::PASSWORD_ROUTES, 'locale.update', 'pwa.manifest', 'pwa.icon'];
+    private const GUEST_ROUTES = [...self::PASSWORD_ROUTES, 'two-factor.challenge', 'two-factor.verify', 'locale.update', 'pwa.manifest', 'pwa.icon'];
 
     /** A forgotten password, or the first one (invitation). */
     private const PASSWORD_ROUTES = ['password.request', 'password.email', 'password.reset', 'password.store'];

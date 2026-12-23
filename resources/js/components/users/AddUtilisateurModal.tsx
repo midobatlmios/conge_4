@@ -1,3 +1,4 @@
+import PasswordHint, { type PasswordRules } from '@/components/password-hint';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -6,7 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import EmployeeRecordFields, { emptyEmployeeRecord, Option } from '@/components/users/EmployeeRecordFields';
 import { t } from '@/lib/i18n';
 import { RoleOption } from '@/lib/roles';
-import { useForm } from '@inertiajs/react';
+import { type SharedData } from '@/types';
+import { useForm, usePage } from '@inertiajs/react';
 
 interface AddUtilisateurModalProps {
     isOpen: boolean;
@@ -19,6 +21,7 @@ interface AddUtilisateurModalProps {
 }
 
 export default function AddUtilisateurModal({ isOpen, onClose, onSuccess, departments, managers, roles }: AddUtilisateurModalProps) {
+    const { passwordRules } = usePage<SharedData & { passwordRules: PasswordRules }>().props;
     const { data, setData, post, processing, errors, reset, clearErrors } = useForm({
         name: '',
         email: '',
@@ -65,6 +68,7 @@ export default function AddUtilisateurModal({ isOpen, onClose, onSuccess, depart
                     <div className="space-y-2">
                         <Label htmlFor="password">{t('Mot de passe')}</Label>
                         <Input id="password" type="password" value={data.password} onChange={(e) => setData('password', e.target.value)} required />
+                        <PasswordHint rules={passwordRules} />
                         {errors.password && <p className="text-sm text-red-700 dark:text-red-400">{errors.password}</p>}
                     </div>
                     <div className="space-y-2">

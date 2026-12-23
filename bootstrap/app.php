@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnforceAccountSecurity;
 use App\Http\Middleware\EnforceDemoReadOnly;
 use App\Http\Middleware\EnforceSupportSession;
 use App\Http\Middleware\EnforceUnpaidReadOnly;
@@ -38,6 +39,8 @@ return Application::configure(basePath: dirname(__DIR__))
             SetLocale::class,
             EnsureUserIsActive::class,
             EnsurePrivacyAcknowledged::class,
+            // Expired password, two-step sign-in to set up: the company's rules.
+            EnforceAccountSecurity::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

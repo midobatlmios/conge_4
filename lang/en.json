@@ -226,5 +226,16 @@
     "Votre journée commence à :start : vous pourrez pointer à partir de :time.": "Your day starts at :start: you can clock in from :time.",
     "Arrivée pointée à :time.": "Clocked in at :time.",
     "Départ pointé à :time. Bonne soirée !": "Clocked out at :time. Have a good evening!",
-    "Départ pointé à :time. Bonne journée !": "Clocked out at :time. Have a good day!"
+    "Départ pointé à :time. Bonne journée !": "Clocked out at :time. Have a good day!",
+    "Votre mot de passe a expiré : choisissez-en un nouveau pour continuer.": "Your password has expired: choose a new one to continue.",
+    "Votre entreprise demande la double authentification : activez-la pour continuer.": "Your company requires two-step sign-in: turn it on to continue.",
+    "Votre entreprise demande la double authentification : elle ne peut pas être désactivée.": "Your company requires two-step sign-in: it can’t be turned off.",
+    "Votre connexion a expiré, recommencez.": "Your sign-in has expired, start again.",
+    "Ce code n’est pas valable.": "This code is not valid.",
+    "Ce code n’est pas valable. Vérifiez l’heure de votre téléphone et réessayez.": "This code is not valid. Check the time on your phone and try again.",
+    "Choisissez un mot de passe différent de l’actuel.": "Choose a password different from the current one.",
+    "Double authentification activée.": "Two-step sign-in is on.",
+    "Double authentification désactivée.": "Two-step sign-in is off.",
+    "Double authentification réinitialisée.": "Two-step sign-in reset.",
+    "Règles de connexion enregistrées.": "Sign-in rules saved."
 }

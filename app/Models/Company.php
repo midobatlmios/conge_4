@@ -88,6 +88,8 @@ class Company extends Model
         'leave_settings' => 'array',
         // Only the payroll rates this company changed, by the year they apply from (App\Support\PayrollRates).
         'payroll_settings' => 'array',
+        // Only the sign-in rules this company changed (App\Support\SecurityPolicy).
+        'security_settings' => 'array',
     ];
 
     protected static function booted(): void

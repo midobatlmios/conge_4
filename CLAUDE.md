@@ -99,6 +99,10 @@ README, DEPLOY.md, Admin guide in `pages/Help.tsx`, platform `Platform/Help` at 
   day, else the period (`WorkPeriod`) of their team that started last, else the one for people without a team, else the company's hours. Never read `work_start` or `isWeekday()` for a
   person; leave days: `LeaveCalculator::forUser()`; in the frontend `useLeaveRulesOf()`. A period keeps dated `versions` of its cycle: after editing a shift or a cycle, `applyFrom($date)`, never rewrite the
   past. A night belongs to the day it starts (minutes over 1440 in `ShiftTimes`). Planned work on a public holiday → `inputs['holiday_hours']` × `holiday_work_rate`; an `extra` day is overtime.
+- Sign-in security (T2): `App\Support\SecurityPolicy::for($companyId)` = the company's rules (`companies.security_settings`, page `admin/securite`, Admin only). `Password::defaults()` reads them: use it
+  for every password field, never `min:8`. `LoginLock` locks by account, not IP. 2FA: `App\Services\TwoFactor` + `App\Support\Totp`; after the password the person stays a guest until
+  `two-factor-challenge`. `EnforceAccountSecurity` sends expired passwords and missing required 2FA to where they are fixed (not support visits, not the demo). Never show a user's secret or
+  codes to a support visit; `two_factor_*` stay in `User::$hidden`. Platform admins have no 2FA yet.
 - Payroll rates by year: `PayrollRates::get($key, $year)` / `forYear()` for the current company, `legal($year)` without one; never `config('payroll…')` for a rate.
   A new law = an entry in `config/payroll.php` `years` (only what changes, source in a comment). `companies.payroll_settings` = the company's own changes by year (`PayrollRates::store()`).
 - Tax return (7.4): figures only from locked payslips (`AnnualTaxReturn`); `tax_returns` holds codes, payments, filing. `TaxReturnXml` follows

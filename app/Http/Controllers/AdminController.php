@@ -7,7 +7,11 @@ use App\Http\Requests\Admin\ResetUserPasswordRequest;
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\Department;
+use App\Models\PersonalDataAccess;
 use App\Models\User;
+use App\Services\TwoFactor;
+use App\Support\LoginLock;
+use App\Support\SecurityPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -32,7 +36,9 @@ class AdminController extends Controller
                     $contract = $user->currentContract();
                     $user->setAttribute('contract', $contract ? EmploymentContractController::present($contract) : null);
                     $user->unsetRelation('contracts');
+                    $user->setAttribute('has_two_factor', $user->hasTwoFactor());
                 }),
+            'passwordRules' => SecurityPolicy::for()->passwordHint(),
             'departments' => Department::orderBy('name')->get(['id', 'name']),
             // People who can be picked as someone's manager.
             'managers' => User::active()->orderBy('name')->get(['id', 'name']),
@@ -74,6 +80,10 @@ class AdminController extends Controller
 
         $user->save();
 
+        if ($request->filled('password')) {
+            LoginLock::release($user);
+        }
+
         return back()->with('success', 'Utilisateur modifié avec succès');
     }
 
@@ -112,7 +122,21 @@ class AdminController extends Controller
     public function resetPassword(ResetUserPasswordRequest $request, User $user): RedirectResponse
     {
         $user->update(['password' => $request->validated('password')]);
+        LoginLock::release($user);
 
         return back()->with('success', 'Mot de passe réinitialisé avec succès');
+    }
+
+    /** Phone lost and no recovery code left: they sign in with the password, then set it up again if required. */
+    public function resetTwoFactor(Request $request, User $user, TwoFactor $twoFactor): RedirectResponse
+    {
+        // One's own is turned off in the settings, with the password.
+        abort_unless($request->user()->canManageAccount($user) && ! $user->is($request->user()), 403);
+
+        $twoFactor->disable($user);
+        LoginLock::release($user);
+        PersonalDataAccess::record($request->user(), $user, 'two_factor_reset');
+
+        return back()->with('success', 'Double authentification réinitialisée.');
     }
 }

@@ -52,6 +52,9 @@ class PersonalDataAccess extends Model
         // Absence patterns (10.2): the list of scores, then one employee's stops.
         'absence_patterns' => 'Consultation des absences répétées',
         'absence_pattern_detail' => 'Consultation des arrêts d\'un employé (absences répétées)',
+        // Sign-in security.
+        'security_policy' => 'Modification des règles de connexion',
+        'two_factor_reset' => 'Réinitialisation de la double authentification',
         'retention' => 'Application de la durée de conservation',
         // Leaving the platform (8.36).
         'company_export' => 'Export complet des données de l\'entreprise',

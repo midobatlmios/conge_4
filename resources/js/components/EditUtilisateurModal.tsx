@@ -1,3 +1,4 @@
+import PasswordHint, { type PasswordRules } from '@/components/password-hint';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -5,7 +6,8 @@ import { User } from '@/components/users/columns';
 import EmployeeRecordFields, { Option } from '@/components/users/EmployeeRecordFields';
 import { t } from '@/lib/i18n';
 import { RoleOption } from '@/lib/roles';
-import { useForm } from '@inertiajs/react';
+import { type SharedData } from '@/types';
+import { useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 interface EditUtilisateurModalProps {
@@ -19,6 +21,7 @@ interface EditUtilisateurModalProps {
 }
 
 const EditUtilisateurModal: React.FC<EditUtilisateurModalProps> = ({ isOpen, onClose, user, departments, managers, roles }) => {
+    const { passwordRules } = usePage<SharedData & { passwordRules: PasswordRules }>().props;
     const { data, setData, put, processing, errors, setError, clearErrors, transform } = useForm({
         name: user.name,
         email: user.email,
@@ -115,7 +118,7 @@ const EditUtilisateurModal: React.FC<EditUtilisateurModalProps> = ({ isOpen, onC
                                     value={data.password}
                                     onChange={handleChange}
                                     className={`w-full ${errors.password ? 'border-red-500' : ''}`}
-                                    minLength={8}
+                                    minLength={passwordRules.min}
                                 />
                                 <Button
                                     type="button"
@@ -127,6 +130,7 @@ const EditUtilisateurModal: React.FC<EditUtilisateurModalProps> = ({ isOpen, onC
                                     {showPassword ? t('Masquer') : t('Afficher')}
                                 </Button>
                             </div>
+                            <PasswordHint rules={passwordRules} />
                             {errors.password && <p className="text-sm text-red-700 dark:text-red-400">{errors.password}</p>}
                         </div>
 
@@ -139,7 +143,7 @@ const EditUtilisateurModal: React.FC<EditUtilisateurModalProps> = ({ isOpen, onC
                                 value={data.password_confirmation}
                                 onChange={handleChange}
                                 className={`w-full ${errors.password_confirmation ? 'border-red-500' : ''}`}
-                                minLength={8}
+                                minLength={passwordRules.min}
                             />
                             {errors.password_confirmation && <p className="text-sm text-red-700 dark:text-red-400">{errors.password_confirmation}</p>}
                         </div>

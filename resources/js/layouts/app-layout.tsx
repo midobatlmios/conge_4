@@ -38,6 +38,7 @@ import {
     HandCoins,
     HeartHandshake,
     HeartPulse,
+    KeyRound,
     Landmark,
     Laptop,
     LayoutDashboard,
@@ -472,6 +473,13 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                         <li>
                                             <NavLink href="/admin/privacy" onNavigate={() => setSidebarOpen(false)}>
                                                 <ShieldCheck className="h-4 w-4" /> {t('Protection des données')}
+                                            </NavLink>
+                                        </li>
+                                    )}
+                                    {can.manage_roles && (
+                                        <li>
+                                            <NavLink href="/admin/securite" onNavigate={() => setSidebarOpen(false)}>
+                                                <KeyRound className="h-4 w-4" /> {t('Sécurité des connexions')}
                                             </NavLink>
                                         </li>
                                     )}

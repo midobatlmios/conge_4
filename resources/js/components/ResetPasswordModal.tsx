@@ -1,9 +1,11 @@
+import PasswordHint, { type PasswordRules } from '@/components/password-hint';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { User } from '@/components/users/columns';
 import { t } from '@/lib/i18n';
-import { useForm } from '@inertiajs/react';
+import { type SharedData } from '@/types';
+import { useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 interface ResetPasswordModalProps {
@@ -19,6 +21,7 @@ const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({ isOpen, onClose
         password_confirmation: '',
     });
     const [showPassword, setShowPassword] = useState(false);
+    const { passwordRules } = usePage<SharedData & { passwordRules: PasswordRules }>().props;
 
     const handleSubmit = (event: React.FormEvent) => {
         event.preventDefault();
@@ -56,7 +59,7 @@ const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({ isOpen, onClose
                                 value={data.password}
                                 onChange={(e) => setData('password', e.target.value)}
                                 className={`w-full ${errors.password ? 'border-red-500' : ''}`}
-                                minLength={8}
+                                minLength={passwordRules.min}
                                 required
                             />
                             <Button
@@ -69,6 +72,7 @@ const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({ isOpen, onClose
                                 {showPassword ? t('Masquer') : t('Afficher')}
                             </Button>
                         </div>
+                        <PasswordHint rules={passwordRules} />
                         {errors.password && <p className="text-sm text-red-700 dark:text-red-400">{errors.password}</p>}
                     </div>
 
@@ -80,7 +84,7 @@ const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({ isOpen, onClose
                             value={data.password_confirmation}
                             onChange={(e) => setData('password_confirmation', e.target.value)}
                             className={`w-full ${errors.password_confirmation ? 'border-red-500' : ''}`}
-                            minLength={8}
+                            minLength={passwordRules.min}
                             required
                         />
                         {errors.password_confirmation && <p className="text-sm text-red-700 dark:text-red-400">{errors.password_confirmation}</p>}
