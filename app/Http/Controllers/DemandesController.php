@@ -9,12 +9,14 @@ use App\Http\Requests\Demandes\StoreDemandeRequest;
 use App\Http\Requests\Demandes\UpdateDemandeRequest;
 use App\Models\Demande;
 use App\Models\DemandeEvent;
+use App\Models\Holiday;
 use App\Models\User;
 use App\Notifications\DemandeStatusChanged;
 use App\Notifications\LeaveRequestAwaitingDecision;
 use App\Notifications\SickLeaveDeclared;
 use App\Services\Analytics\TeamCoverage;
 use App\Services\LeaveCalculator;
+use App\Services\WorkPlanning;
 use App\Support\LeaveRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -237,6 +239,14 @@ class DemandesController extends Controller
         $this->notifyEmployee($demande, cancellationKept: true);
 
         return back()->with('success', 'Congé maintenu.');
+    }
+
+    /** An employee's working days, for HR filing or changing a request of theirs. */
+    public function calendar(User $user, WorkPlanning $planning): JsonResponse
+    {
+        Gate::authorize('createForOthers', Demande::class);
+
+        return response()->json(['holidays' => Holiday::keys($user->site_id), 'planning' => $planning->calendarOf($user)]);
     }
 
     /** Audit trail of one request: who did what, and when. */

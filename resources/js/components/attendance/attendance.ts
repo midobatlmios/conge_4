@@ -1,10 +1,18 @@
-import { intlLocale, translated } from '@/lib/i18n';
-/** Today's clocking, as AttendanceController::todayState() sends it. */
+import type { ShiftInfo } from '@/components/planning/planning';
+import { intlLocale, t, translated } from '@/lib/i18n';
+
+/** What the clock button shows now, as AttendanceController::todayState() sends it. */
 export type TodayState = {
     tracking: boolean;
     working_day: boolean;
+    /** Their planned hours, when they are not the company's usual ones. */
+    shift: ShiftInfo | null;
     clock_in: string | null;
     clock_out: string | null;
+    /** The next thing to clock; null: nothing now. */
+    action: 'in' | 'out' | null;
+    /** Too early to clock in: from this time. */
+    opens_at: string | null;
 };
 
 export type Schedule = {
@@ -24,6 +32,8 @@ export type DayStatus = 'present' | 'in_progress' | 'missing_out' | 'absent' | '
 export type AttendanceDay = {
     date: string;
     working_day: boolean;
+    /** Their planned hours, when they are not the company's usual ones. */
+    shift: ShiftInfo | null;
     leave: string | null;
     leave_part: 'full' | 'morning_off' | 'afternoon_off' | null;
     clock_in: string | null;
@@ -33,6 +43,8 @@ export type AttendanceDay = {
     worked: number;
     late: number;
     overtime: { '25': number; '50': number; '100': number };
+    /** Minutes of planned work on a public holiday. */
+    holiday: number;
     missing_out: boolean;
     status: DayStatus;
 };
@@ -48,6 +60,7 @@ export type Totals = {
     overtime_25: number;
     overtime_50: number;
     overtime_100: number;
+    holiday: number;
 };
 
 export type Correction = {
@@ -90,6 +103,10 @@ export function hours(minutes: number): string {
     const m = minutes % 60;
     return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
 }
+
+/** A departure, with "+1 j" when it was the next morning (a night shift). */
+export const departure = (clockIn: string | null, clockOut: string | null) =>
+    clockOut && clockIn && clockOut < clockIn ? t(':time (+1 j)', { time: clockOut }) : clockOut;
 
 export const overtimeTotal = (t: Pick<Totals, 'overtime_25' | 'overtime_50' | 'overtime_100'>) => t.overtime_25 + t.overtime_50 + t.overtime_100;
 

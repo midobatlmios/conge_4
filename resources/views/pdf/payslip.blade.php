@@ -93,6 +93,9 @@
         @foreach ($p['overtime_lines'] as $line)
             <tr><td>{{ $line['label'] }}</td><td class="r">{{ $dh($line['hours']) }} h</td><td class="r">{{ $dh($line['rate']) }}</td><td class="r">{{ $dh($line['amount']) }}</td><td></td></tr>
         @endforeach
+        @if (($p['holiday_work'] ?? 0) > 0)
+            <tr><td>Jour férié travaillé</td><td class="r">{{ $dh($p['holiday_hours']) }} h</td><td class="r">{{ $dh($p['holiday_rate']) }}</td><td class="r">{{ $dh($p['holiday_work']) }}</td><td></td></tr>
+        @endif
         @foreach (collect($p['bonus_lines'] ?? [])->where('taxable', true) as $line)
             <tr><td>{{ $line['label'] }}</td><td></td><td></td><td class="r">{{ $dh($line['amount']) }}</td><td></td></tr>
         @endforeach

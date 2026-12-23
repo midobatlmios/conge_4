@@ -8,6 +8,7 @@ use App\Models\Concerns\BelongsToCompany;
 use App\Services\LeaveCalculator;
 use App\Support\LeaveRules;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -109,6 +110,39 @@ class Demande extends Model
     public function cnssDeadline(): Carbon
     {
         return Carbon::parse($this->date_debut)->addDays(config('conge.cnss_filing_days'));
+    }
+
+    /**
+     * Leave that keeps someone away between two days: booked, and sick leave
+     * as soon as it is declared, until HR refuses it.
+     */
+    public function scopeAwayBetween(Builder $query, CarbonInterface|string $from, CarbonInterface|string $to): Builder
+    {
+        return $query
+            ->whereDate('date_debut', '<=', $to)
+            ->whereDate('date_fin', '>=', $from)
+            ->where(fn ($query) => $query->whereIn('etat', LeaveStatus::booked())
+                ->orWhere(fn ($query) => $query->where('type_conge', LeaveType::Sick)->whereNotIn('etat', LeaveStatus::inactive())));
+    }
+
+    /**
+     * The part of a day this leave takes: 'full', 'morning_off' (works the
+     * afternoon), 'afternoon_off' (works the morning); null: another day.
+     */
+    public function partOn(CarbonInterface $day): ?string
+    {
+        $start = Carbon::parse($this->date_debut)->startOfDay();
+        $end = Carbon::parse($this->date_fin)->startOfDay();
+        if ($day->lt($start) || $day->gt($end)) {
+            return null;
+        }
+
+        // start_half: the leave starts in the afternoon; end_half: it ends at noon.
+        return match (true) {
+            $this->start_half && $day->isSameDay($start) && ! ($this->end_half && $day->isSameDay($end)) => 'afternoon_off',
+            $this->end_half && $day->isSameDay($end) && ! ($this->start_half && $day->isSameDay($start)) => 'morning_off',
+            default => 'full',
+        };
     }
 
     /** Requests of a user that are not refused or cancelled and share at least one day with the period. */

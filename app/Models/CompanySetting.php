@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Services\WorkPlanning;
 use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
 use Illuminate\Database\Eloquent\Model;
@@ -102,6 +103,12 @@ class CompanySetting extends Model
             // The version makes browsers fetch a new logo after an upload.
             'logo' => $this->logo_path ? route('brand.logo', [...app(CompanyHost::class)->spaceQuery($this->company_id), 'v' => $this->updated_at?->timestamp]) : null,
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // The usual hours are part of everyone's planning.
+        static::saved(fn () => app(WorkPlanning::class)->flush());
     }
 
     /** The logo as a data URI for the PDF, or null. */

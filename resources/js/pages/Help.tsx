@@ -103,10 +103,18 @@ const GUIDES: Guide[] = [
             {
                 title: 'Pointer',
                 steps: [
-                    'Sur votre espace : « Pointer l’arrivée » le matin, « Pointer le départ » le soir. L’heure est celle du serveur.',
+                    'Sur votre espace : « Pointer l’arrivée » en commençant, « Pointer le départ » en partant (le lendemain matin après une nuit). L’heure est celle du serveur.',
                     'Un oubli ou une erreur ? « Mes pointages » → « Corriger » sur le jour concerné, avec le motif. Votre responsable valide.',
                 ],
                 link: { href: '/pointage', label: 'Mes pointages' },
+            },
+            {
+                title: 'Voir ses heures de travail',
+                steps: [
+                    '« Planning », si votre entreprise travaille en équipes : vos deux prochaines semaines, puis la semaine de votre équipe et de votre département. Une notification vous prévient de chaque changement.',
+                    'Une journée à échanger ? Demandez à votre responsable ou au service RH : personne ne change ses propres jours.',
+                ],
+                link: { href: '/planning', label: 'Planning' },
             },
             {
                 title: 'Entretien annuel',
@@ -178,6 +186,14 @@ const GUIDES: Guide[] = [
                 ],
             },
             {
+                title: 'Planning de l’équipe',
+                steps: [
+                    '« Planning » : cliquez sur un jour, à partir d’aujourd’hui, pour donner à un membre de votre équipe d’autres heures, un repos ou un jour en plus (payé en heures supplémentaires). Il est prévenu.',
+                    'Un jour de congé accepté ne se change pas ici. Un jour passé se corrige par le service RH.',
+                ],
+                link: { href: '/planning', label: 'Planning' },
+            },
+            {
                 title: 'Corrections de pointage',
                 steps: ['« Corrections de pointage » : acceptez (le pointage du jour est remplacé) ou refusez avec un motif.'],
                 link: { href: '/pointage/corrections', label: 'Corrections de pointage' },
@@ -218,7 +234,7 @@ const GUIDES: Guide[] = [
                     '« Gérer les employés » → « Importer depuis Excel » avec le modèle fourni, puis envoyez les invitations.',
                     'Vous démarrez en cours d’année ? Remplissez aussi dans le fichier « Report année précédente » et « Congés déjà pris cette année » : l’application y ajoute les jours acquis depuis le 1er janvier. Ces deux colonnes ne servent que l’année du passage.',
                     'Dans chaque fiche : contrat (type, salaire, période d’essai), données personnelles (CIN, CNSS, RIB…).',
-                    '« Pointage » → Horaires : choisissez la date de début du pointage.',
+                    '« Pointage » → Horaires : les heures de l’entreprise et la date de début du pointage. Vous travaillez en équipes ? Voir « Horaires, équipes et planning » ci-dessous.',
                     '« Protection des données » : suivez la liste CNDP (déclaration, notice, conservation).',
                 ],
                 link: { href: '/admin/company', label: 'Entreprise' },
@@ -231,6 +247,19 @@ const GUIDES: Guide[] = [
                     '« Attestations » : délivrez ou refusez les demandes. Une erreur dans une attestation délivrée ? « Révoquer » : la page de vérification de son QR code indique alors qu’elle n’est plus valable.',
                 ],
                 link: { href: '/admin/overview', label: 'Vue d’ensemble' },
+            },
+            {
+                title: 'Horaires, équipes et planning',
+                steps: [
+                    '« Horaires et équipes » sert à ceux qui n’ont pas les heures de l’entreprise : un horaire donne les heures d’une journée (de nuit aussi), un cycle les répète, une équipe suit un cycle. Une équipe peut être une seule personne : un gardien de nuit, un temps partiel.',
+                    'Pour commencer vite : « Utiliser 2×8 », « 3×8 » ou « 3×8 continu ». Adaptez les horaires, puis « Ajouter des employés » dans chaque équipe.',
+                    'Une période particulière, comme le Ramadan : créez un cycle avec ces heures, puis « Donner un cycle » avec un premier et un dernier jour. Ensuite, les heures d’avant reprennent.',
+                    '« Planning » : cliquez sur un jour pour donner d’autres heures, un repos ou un jour en plus (payé en heures supplémentaires). L’employé est prévenu. Affichez la semaine sur le lieu de travail avec « PDF à afficher ».',
+                    'Un changement s’applique à partir du jour choisi : les jours d’avant gardent leurs heures. Une date passée recalcule les pointages, jamais un bulletin validé.',
+                    'Une équipe qui travaille les jours fériés : ces heures sont payées en plus du salaire du mois (art. 223 et 224 du Code du travail), au taux de « Taux de paie ». Faites vérifier ce calcul par votre comptable.',
+                    'La page rappelle les limites du Code du travail (44 h par semaine, 10 h par jour, 8 h en équipes successives, un repos de 24 h par semaine) sans empêcher d’enregistrer.',
+                ],
+                link: { href: '/admin/horaires', label: 'Horaires et équipes' },
             },
             {
                 title: 'Arrivées et départs',
@@ -360,7 +389,7 @@ const GUIDES: Guide[] = [
                 title: 'Préparer le mois',
                 steps: [
                     '« Bulletins de paie » → choisissez le mois → « Préparer la paie » : un bulletin par employé ayant un salaire sur son contrat.',
-                    'Le crayon sur chaque bulletin : jours sans solde et absences, heures supplémentaires (reprises du pointage), primes et indemnités (imposables ou non), avances.',
+                    'Le crayon sur chaque bulletin : jours sans solde et absences, heures supplémentaires et jours fériés travaillés (repris du pointage), primes et indemnités (imposables ou non), avances.',
                     'La CIMR, la mutuelle, les prêts et les avances enregistrés par les RH sont retenus tout seuls. Pour reporter une mensualité, mettez 0 sur le bulletin : ne ressaisissez jamais un prêt à la main.',
                     '« Recalculer » relit les dossiers sans perdre vos saisies ; puis « Envoyer pour validation ».',
                 ],

@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import { intlLocale, t } from '@/lib/i18n';
-import { TYPE_CONGE_LABELS, TypeConge, isWorkingDay, toISODate, todayISO, useLeaveRules } from '@/lib/leave';
+import { TYPE_CONGE_LABELS, TypeConge, WorkPlan, isWorkingDay, toISODate, todayISO, useLeaveRules } from '@/lib/leave';
 import { usePermissions } from '@/lib/roles';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
@@ -25,6 +25,7 @@ interface Person {
     job_title: string | null;
     department: string | null;
     leaves: Leave[];
+    planning?: WorkPlan | null; // only for those whose days differ from the company's
 }
 
 interface CalendarProps {
@@ -32,6 +33,7 @@ interface CalendarProps {
     departmentId: number | null;
     departments: { id: number; name: string }[]; // admins only
     departmentName: string | null; // the employee's own department
+    planning: WorkPlan | null; // days of those without a team
     people: Person[];
 }
 
@@ -49,8 +51,10 @@ const shiftMonth = (month: string, delta: number) => {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 };
 
-export default function Calendar({ month, departmentId, departments, departmentName, people }: CalendarProps) {
-    const rules = useLeaveRules();
+export default function Calendar({ month, departmentId, departments, departmentName, people, planning }: CalendarProps) {
+    // The company's days, not those of whoever looks at the page.
+    const rules = { ...useLeaveRules(), planning };
+    const rulesOf = (person: Person) => (person.planning === undefined ? rules : { ...rules, planning: person.planning });
     const [year, monthNumber] = month.split('-').map(Number);
     const days = Array.from({ length: new Date(year, monthNumber, 0).getDate() }, (_, i) => new Date(year, monthNumber - 1, i + 1));
     const today = todayISO();
@@ -75,7 +79,8 @@ export default function Calendar({ month, departmentId, departments, departmentN
     };
 
     // People with accepted leave on each working day, to spot days when too many are away.
-    const awayCount = (iso: string) => people.filter((person) => leavesOn(person, iso).some((leave) => !leave.pending)).length;
+    const awayCount = (day: Date) =>
+        people.filter((person) => isWorkingDay(day, rulesOf(person)) && leavesOn(person, toISODate(day)).some((leave) => !leave.pending)).length;
 
     const title = new Date(year, monthNumber - 1, 1).toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' });
 
@@ -137,7 +142,7 @@ export default function Calendar({ month, departmentId, departments, departmentN
                         {t('En attente')}
                     </span>
                     <span className="flex items-center gap-1.5">
-                        <span className="bg-muted inline-block h-3 w-5 rounded-sm" /> {t('Week-end ou jour férié')}
+                        <span className="bg-muted inline-block h-3 w-5 rounded-sm" /> {t('Jour non travaillé')}
                     </span>
                 </div>
 
@@ -180,7 +185,7 @@ export default function Calendar({ month, departmentId, departments, departmentN
                                         </td>
                                         {days.map((day) => {
                                             const iso = toISODate(day);
-                                            const working = isWorkingDay(day, rules);
+                                            const working = isWorkingDay(day, rulesOf(person));
                                             // Up to two leaves on one day: a morning and an afternoon.
                                             const dayLeaves = working ? leavesOn(person, iso) : [];
                                             const labels = dayLeaves.map((leave) => {
@@ -232,7 +237,7 @@ export default function Calendar({ month, departmentId, departments, departmentN
                                     <td className="bg-background text-muted-foreground sticky start-0 z-10 px-3 py-1.5 text-xs">{t('Absents')}</td>
                                     {days.map((day) => {
                                         const iso = toISODate(day);
-                                        const count = isWorkingDay(day, rules) ? awayCount(iso) : 0;
+                                        const count = awayCount(day);
                                         return (
                                             <td key={iso} className={`text-center text-xs ${isWorkingDay(day, rules) ? '' : 'bg-muted'}`}>
                                                 {count > 0 && (

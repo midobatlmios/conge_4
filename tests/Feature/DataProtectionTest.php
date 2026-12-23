@@ -6,6 +6,7 @@ use App\Models\Demande;
 use App\Models\DemandeEvent;
 use App\Models\EmployeeProfile;
 use App\Models\PersonalDataAccess;
+use App\Models\ShiftChange;
 use App\Models\User;
 use App\Services\DataRetention;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -142,6 +143,7 @@ test('5 years after departure personal data goes; 10 years after, the person is 
         Attestation::create(['user_id' => $person->id, 'type' => 'travail', 'status' => 'demandee', 'requested_by' => $person->id]);
     }
     $leave = Demande::create(['user_id' => $leftLongAgo->id, 'type_conge' => 'annuel', 'date_debut' => now()->subYears(12)->toDateString(), 'date_fin' => now()->subYears(12)->toDateString(), 'date_demande' => now()->subYears(12)->toDateString(), 'etat' => 'acceptée', 'comment' => 'Voyage à Fès avec ma famille']);
+    $change = ShiftChange::create(['user_id' => $leftLongAgo->id, 'date' => now()->subYears(12)->toDateString(), 'shift' => null, 'reason' => 'Rendez-vous de sa fille']);
 
     $this->actingAs(withRoleDp(Role::Admin))->post('/admin/privacy/retention')->assertSessionHasNoErrors();
 
@@ -152,6 +154,8 @@ test('5 years after departure personal data goes; 10 years after, the person is 
         ->and($leftLongAgo->profile)->toBeNull()
         ->and($leave->fresh())->not->toBeNull()
         ->and($leave->fresh()->comment)->toBeNull()
+        ->and($change->fresh())->not->toBeNull()
+        ->and($change->fresh()->reason)->toBeNull()
         ->and(DemandeEvent::where('employee_id', $leftLongAgo->id)->whereNotNull('changes')->exists())->toBeFalse();
 
     expect($leftRecently->fresh()->profile)->toBeNull()

@@ -34,6 +34,11 @@ return [
     // Overtime premiums (Code du travail, art. 201): +25 % day, +50 % night or rest day, +100 % rest-day night.
     'overtime_rates' => ['25' => 1.25, '50' => 1.50, '100' => 2.00],
 
+    // Work planned on a public holiday (art. 224): its hours are paid once more, on top of the
+    // monthly salary, which already covers the day. 0 when the company gives a paid day of rest
+    // instead (art. 225).
+    'holiday_work_rate' => 1.00,
+
     // Prime d'ancienneté (art. 350): rate from completed years of service.
     'seniority' => [25 => 0.25, 20 => 0.20, 12 => 0.15, 5 => 0.10, 2 => 0.05],
 

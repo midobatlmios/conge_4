@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\CompanySetting;
 use App\Models\Holiday;
 use App\Services\LeaveCalculator;
+use App\Services\WorkPlanning;
 use App\Support\CompanyHost;
 use App\Support\LeaveRules;
 use App\Support\SupportSession;
@@ -131,7 +132,11 @@ class HandleInertiaRequests extends Middleware
                 // Only signed-in pages count leave days; skip the query for guests.
                 // The signed-in person's site: national holidays plus its local ones.
                 'holidays' => $request->user() ? Holiday::keys($request->user()->site_id) : [],
+                // Their own working days (7.10); null: the usual week above.
+                'planning' => $request->user() ? app(WorkPlanning::class)->calendarOf($request->user()) : null,
             ],
+            // Whether the company plans shifts (7.10): the menu then has « Planning ».
+            'plansShifts' => fn (): bool => $request->user() && app(WorkPlanning::class)->used(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

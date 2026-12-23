@@ -7,6 +7,7 @@ use App\Models\AttendanceRecord;
 use App\Models\CompanySetting;
 use App\Models\User;
 use App\Services\AttendanceCalculator;
+use App\Services\WorkPlanning;
 use App\Support\CurrentCompany;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -14,7 +15,7 @@ use Illuminate\Support\Carbon;
 /**
  * Demo clocking for the Atlas Distribution employees: tracking starts on the
  * first day of last month, then everyone clocks in and out on their working
- * days (leave left out), with a few late arrivals, evenings of overtime,
+ * days, at their own hours (7.10; leave left out), with a few late arrivals, evenings of overtime,
  * Saturday mornings in the warehouse, forgotten departures, an unjustified
  * absence now and then, and corrections waiting for the manager.
  *
@@ -24,7 +25,7 @@ use Illuminate\Support\Carbon;
  */
 class DemoAttendanceSeeder extends Seeder
 {
-    public function run(): void
+    public function run(WorkPlanning $planning): void
     {
         // Seeded data belongs to company #1.
         app(CurrentCompany::class)->set(DemoSeeder::$companyId);
@@ -41,7 +42,6 @@ class DemoAttendanceSeeder extends Seeder
 
         $calculator = app(AttendanceCalculator::class);
         $calculator->refresh();
-        $s = $calculator->schedule();
 
         $people = User::active()->with('department:id,name')->where('email', 'like', '%@'.DemoSeeder::$domain)->get();
         $days = $calculator->days($people, $since, today());
@@ -71,10 +71,11 @@ class DemoAttendanceSeeder extends Seeder
                     continue;
                 }
 
+                $shift = $planning->dayOf($person, $date)->shift;
                 [$from, $to] = match ($day['leave_part']) {
-                    'morning_off' => [$s['lunch_end'], $s['end']],
-                    'afternoon_off' => [$s['start'], $s['lunch_start']],
-                    default => [$s['start'], $s['end']],
+                    'morning_off' => [$shift->breakEnd, $shift->end],
+                    'afternoon_off' => [$shift->start, $shift->breakStart],
+                    default => [$shift->start, $shift->end],
                 };
                 $in = $from + (mt_rand(1, 100) <= 8 ? mt_rand(12, 40) : mt_rand(-15, 6));
 

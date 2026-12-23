@@ -124,7 +124,7 @@ See also 4.5 (installable on phone) and 4.6 (Arabic / English).
 ## 7. Complete SIRH: remaining modules
 
 What a full SIRH still has that this app does not yet. Each item is new;
-7.1 to 7.9 are built so far.
+7.1 to 7.10 are built so far.
 
 ### Whole employee lifecycle (do first)
 
@@ -157,7 +157,7 @@ What a full SIRH still has that this app does not yet. Each item is new;
 
 | # | Item | Why | Size |
 |---|------|-----|------|
-| 7.10 | **Shift planning**: several work schedules and rotating shifts per team; attendance and overtime use the employee's schedule (today one company schedule) | Needed for factories, shops, call centres | L |
+| 7.10 | ✅ (done: « Planning » and « Horaires et équipes », `WorkShift` / `WorkCycle` / `WorkTeam` / `WorkPeriod` / `ShiftChange`, read through `App\Services\WorkPlanning`; ready-made 2×8, 3×8 and continuous rotations; a change applies from a day on, days before keep their hours; planned work on a public holiday paid once more on top of the salary, Code du travail art. 223–224; legal limits are reminders, never blocking) **Shift planning**: several work schedules and rotating shifts per team; attendance and overtime use the employee's schedule (today one company schedule) | Needed for factories, shops, call centres | L |
 | 7.11 | **Electronic signature**: employees sign contracts, attestations, handover and disciplinary PDFs in the app (simple signature + timestamp + audit trail) | Removes printing and scanning | M |
 | 7.12 | **Announcements and HR library**: company news, internal rules, policies, with read receipts | Internal communication in one place | S |
 | 7.13 | **Integrations**: REST API with tokens, sign-in with Google / Microsoft (SSO), accounting export of the payroll journal | Fits into the company's other tools | M |
@@ -269,7 +269,7 @@ the trait, turn app-wide unique indexes into `(company_id, …)`, fix any raw
 4. **1.3, 1.4, 3.2** — robustness.
 5. **1.5** when it's time to deploy; **section 5** before showing it to anyone.
 6. **6.1 → 6.2 → 6.3 → 6.16 + 6.15** — sick leave, attestations, contracts, then demo data and branding: the shortest path to being seen as an HR application.
-7. **7.1 → 7.2 → 7.3 → 7.4** — offboarding, training, expense reports and the yearly tax filing: the whole employee lifecycle, hire to exit. 7.5 to 7.9 are done too. Then the rest.
+7. **7.1 → 7.2 → 7.3 → 7.4** — offboarding, training, expense reports and the yearly tax filing: the whole employee lifecycle, hire to exit. 7.5 to 7.10 are done too. Then the rest.
 8. **Section 8 strictly in order, one task at a time** (8.1 → 8.39): foundations, then one module at a time with isolation tests, then subdomains, super-admin and billing. Deploy after each phase.
 9. **Section 9**: 9.1 → 9.4 (front-end only, real facts), then 9.5 (public demo), 9.6 (mid-year import) before selling to companies that switch mid-year; 9.7+ once there are real clients.
 

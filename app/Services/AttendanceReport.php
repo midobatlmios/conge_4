@@ -28,17 +28,18 @@ class AttendanceReport
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
         $sheet->getStyle('A2')->getFont()->setItalic(true);
 
-        $headings = ['Employé', 'Département', 'Heures prévues', 'Heures travaillées', 'Jours présents', 'Absences non justifiées', 'Retards', 'Minutes de retard', 'Départs non pointés', 'H. sup. +25 %', 'H. sup. +50 %', 'H. sup. +100 %'];
+        $headings = ['Employé', 'Département', 'Heures prévues', 'Heures travaillées', 'Jours présents', 'Absences non justifiées', 'Retards', 'Minutes de retard', 'Départs non pointés', 'H. sup. +25 %', 'H. sup. +50 %', 'H. sup. +100 %', 'Jours fériés travaillés'];
+        $last = chr(ord('A') + count($headings) - 1);
         $sheet->fromArray($headings, null, 'A4');
-        $sheet->getStyle('A4:L4')->getFont()->setBold(true);
-        $sheet->getStyle('A4:L4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E5E7EB');
+        $sheet->getStyle("A4:{$last}4")->getFont()->setBold(true);
+        $sheet->getStyle("A4:{$last}4")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E5E7EB');
 
         $sheet->fromArray(array_map(fn (array $r) => [
             $r['name'], $r['department'] ?? '', $hours($r['expected']), $hours($r['worked']), $r['present_days'], $r['absent_days'],
-            $r['late_days'], $r['late_minutes'], $r['missing_out'], $hours($r['overtime_25']), $hours($r['overtime_50']), $hours($r['overtime_100']),
+            $r['late_days'], $r['late_minutes'], $r['missing_out'], $hours($r['overtime_25']), $hours($r['overtime_50']), $hours($r['overtime_100']), $hours($r['holiday']),
         ], $rows), null, 'A5', true);
 
-        foreach (range('A', 'L') as $column) {
+        foreach (range('A', $last) as $column) {
             $sheet->getColumnDimension($column)->setAutoSize(true);
         }
         $sheet->freezePane('A5');

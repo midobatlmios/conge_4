@@ -72,7 +72,7 @@ class AttendanceReportController extends Controller
 
     /**
      * Today: who clocked in, who is late, who has not clocked yet (working
-     * employees not on leave).
+     * employees not on leave, whose shift has started).
      *
      * @return array<string, mixed>|null Null while tracking has not started.
      */
@@ -85,7 +85,7 @@ class AttendanceReportController extends Controller
         $people = User::active()->get();
         $days = collect($calculator->days($people, today(), today()))->map(fn (array $days) => $days[0]);
         $byId = $people->keyBy('id');
-        $list = fn (string $status) => $days->filter(fn (array $day) => $day['status'] === $status)
+        $list = fn (string $status, callable $also) => $days->filter(fn (array $day) => $day['status'] === $status && $also($day))
             ->map(fn (array $day, int $id) => ['id' => $id, 'name' => $byId[$id]->name, 'clock_in' => $day['clock_in'], 'late' => $day['late']])
             ->sortBy('name')->values()->all();
 
@@ -96,7 +96,7 @@ class AttendanceReportController extends Controller
             'late' => $days->filter(fn (array $day) => $day['late'] > 0)->count(),
             'on_leave' => $days->where('status', 'leave')->count(),
             'expected' => $days->filter(fn (array $day) => $day['expected'] > 0)->count(),
-            'not_yet' => $list('not_yet'),
+            'not_yet' => $list('not_yet', fn (array $day) => $day['shift'] === null || ($day['starts'] !== null && $day['starts'] <= now()->format('H:i'))),
             'late_list' => $days->filter(fn (array $day) => $day['late'] > 0)
                 ->map(fn (array $day, int $id) => ['id' => $id, 'name' => $byId[$id]->name, 'clock_in' => $day['clock_in'], 'late' => $day['late']])
                 ->sortByDesc('late')->values()->all(),

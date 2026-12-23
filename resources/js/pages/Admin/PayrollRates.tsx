@@ -43,6 +43,7 @@ type Rates = {
     family_deduction_max_persons: Num;
     seniority: { years: Num; rate: Num }[];
     overtime: { majoration: string; factor: Num }[];
+    holiday_work_factor: Num;
 };
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -316,7 +317,12 @@ function RatesForm({ years, rates }: PayrollRatesProps) {
                     </div>
                 </Section>
 
-                <Section title={t('Heures et heures supplémentaires')}>
+                <Section
+                    title={t('Heures et heures supplémentaires')}
+                    description={t(
+                        'Jour férié travaillé par une équipe : part ajoutée au salaire du mois. ×1 paie ces heures en double, comme le prévoit l’art. 224 du Code du travail.',
+                    )}
+                >
                     <div className="grid gap-4 sm:grid-cols-3">
                         <Field
                             id="monthly_hours"
@@ -345,6 +351,14 @@ function RatesForm({ years, rates }: PayrollRatesProps) {
                                 onChange={(value) => setRow('overtime', i, 'factor', value)}
                             />
                         ))}
+                        <Field
+                            id="holiday_work_factor"
+                            label={t('Jour férié travaillé')}
+                            unit="×"
+                            value={form.data.holiday_work_factor}
+                            error={errors.holiday_work_factor}
+                            onChange={set('holiday_work_factor')}
+                        />
                     </div>
                 </Section>
 

@@ -16,7 +16,7 @@ import {
     parseISODate,
     toISODate,
     todayISO,
-    useLeaveRules,
+    useLeaveRulesOf,
 } from '@/lib/leave';
 import { useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
@@ -43,7 +43,6 @@ export const AddDemandeModal = ({
     isAdmin?: boolean;
     users?: { id: number; name: string }[];
 }) => {
-    const rules = useLeaveRules();
     const form = useForm<AddDemandeForm>({
         user_id: '',
         date_debut: '',
@@ -55,6 +54,8 @@ export const AddDemandeModal = ({
         document: null,
     });
     const { data, setData, errors, processing } = form;
+    // HR files for someone else: their working days, not one's own.
+    const rules = useLeaveRulesOf(isAdmin ? data.user_id : null);
     const [succeeded, setSucceeded] = useState(false);
 
     // Fixed-length leave types (mariage, naissance, décès) get their end date computed.
@@ -287,7 +288,11 @@ export const AddDemandeModal = ({
                                     {t('Nombre de jours')}
                                 </label>
                                 <Input id="nbr_jours" type="text" name="nbr_jours" value={formatDays(nbr_jours)} className="w-full" readOnly />
-                                <p className="text-muted-foreground text-xs">{t('Jours ouvrés, hors week-ends et jours fériés')}</p>
+                                <p className="text-muted-foreground text-xs">
+                                    {rules.planning
+                                        ? t('Jours de travail du planning, hors jours fériés')
+                                        : t('Jours ouvrés, hors week-ends et jours fériés')}
+                                </p>
                                 {beforeEligibility && balance?.eligibleFrom && (
                                     <p className="text-xs text-amber-700 dark:text-amber-400">
                                         {t("Le congé annuel n'est dû qu'après 6 mois de service, soit à partir du")}{' '}

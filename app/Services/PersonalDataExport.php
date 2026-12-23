@@ -20,8 +20,10 @@ use App\Models\Loan;
 use App\Models\LoanPayment;
 use App\Models\MedicalVisit;
 use App\Models\PersonalDataAccess;
+use App\Models\ShiftChange;
 use App\Models\User;
 use App\Models\WorkAccident;
+use App\Models\WorkTeamMember;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
@@ -147,6 +149,12 @@ class PersonalDataExport
                 'type' => $loan->kind->label(), 'motif' => $loan->reason, 'montant' => (float) $loan->amount, 'verse_le' => $date($loan->granted_on), 'retenue_mensuelle' => (float) $loan->instalment,
                 'reste_a_rembourser' => $loan->balance(),
                 'remboursements' => $loan->payments->map(fn (LoanPayment $payment) => ['le' => $date($payment->paid_on), 'montant' => (float) $payment->amount])->all(),
+            ])->all(),
+            'equipes' => $user->workTeams()->with('team')->get()->map(fn (WorkTeamMember $m) => [
+                'equipe' => $m->team->name, 'du' => $date($m->starts_on), 'au' => $date($m->ends_on),
+            ])->all(),
+            'changements_de_planning' => $user->shiftChanges()->get()->map(fn (ShiftChange $c) => [
+                'jour' => $date($c->date), 'horaire' => $c->times() === null ? 'Repos' : $c->times()->name.' '.$c->times()->hours(), 'en_plus' => $c->extra, 'motif' => $c->reason,
             ])->all(),
             'pointages' => $user->attendanceRecords()->orderBy('date')->get()->map(fn ($r) => [
                 'jour' => $date($r->date), 'arrivee' => $r->clock_in, 'depart' => $r->clock_out, 'corrige' => $r->source === 'correction',

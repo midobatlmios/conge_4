@@ -68,9 +68,7 @@ function ScheduleForm({ schedule }: { schedule: Schedule }) {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-muted-foreground text-xs">
-                    {t(
-                        "Jours travaillés : du lundi au vendredi, hors jours fériés. Les absences ne sont comptées qu'à partir de la date de début du pointage ; sans date, le pointage est désactivé.",
-                    )}
+                    {t("Les absences ne sont comptées qu'à partir de la date de début du pointage ; sans date, le pointage est désactivé.")}
                 </p>
                 <Button type="submit" disabled={form.processing}>
                     {t('Enregistrer')}
@@ -94,6 +92,8 @@ export default function Attendance({ month, departmentId, departmentOptions, sit
     };
     const exportUrl = `/admin/attendance/export?month=${month}${departmentId ? `&department=${departmentId}` : ''}${siteId ? `&site=${siteId}` : ''}`;
     const sum = (key: keyof Totals) => rows.reduce((total, row) => total + row[key], 0);
+    // Only where a team works on public holidays.
+    const hasHolidays = sum('holiday') > 0;
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -223,6 +223,7 @@ export default function Attendance({ month, departmentId, departmentOptions, sit
                                         <TableHead className="text-end">{t('H. sup. +25 %')}</TableHead>
                                         <TableHead className="text-end">+50 %</TableHead>
                                         <TableHead className="text-end">+100 %</TableHead>
+                                        {hasHolidays && <TableHead className="text-end">{t('Jours fériés travaillés')}</TableHead>}
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -246,6 +247,7 @@ export default function Attendance({ month, departmentId, departmentOptions, sit
                                             <TableCell className="text-end tabular-nums">{hours(row.overtime_25)}</TableCell>
                                             <TableCell className="text-end tabular-nums">{hours(row.overtime_50)}</TableCell>
                                             <TableCell className="text-end tabular-nums">{hours(row.overtime_100)}</TableCell>
+                                            {hasHolidays && <TableCell className="text-end tabular-nums">{hours(row.holiday)}</TableCell>}
                                         </TableRow>
                                     ))}
                                     <TableRow className="font-semibold">
@@ -264,6 +266,7 @@ export default function Attendance({ month, departmentId, departmentOptions, sit
                                                 }),
                                             )}
                                         </TableCell>
+                                        {hasHolidays && <TableCell className="text-end tabular-nums">{hours(sum('holiday'))}</TableCell>}
                                     </TableRow>
                                 </TableBody>
                             </Table>
@@ -276,7 +279,10 @@ export default function Attendance({ month, departmentId, departmentOptions, sit
                         <CardHeader>
                             <CardTitle>{t('Horaires')}</CardTitle>
                             <CardDescription>
-                                {t("Un horaire pour toute l'entreprise : il sert à compter les retards et les heures supplémentaires.")}
+                                {t('Les heures des employés sans équipe : elles servent à compter les retards et les heures supplémentaires.')}{' '}
+                                <Link href="/admin/horaires" className="underline">
+                                    {t('Donner d’autres heures à une équipe')}
+                                </Link>
                             </CardDescription>
                         </CardHeader>
                         <CardContent>

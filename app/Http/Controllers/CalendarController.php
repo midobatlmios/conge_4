@@ -6,6 +6,7 @@ use App\Enums\LeaveStatus;
 use App\Models\Demande;
 use App\Models\Department;
 use App\Models\User;
+use App\Services\WorkPlanning;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ use Inertia\Response;
  */
 class CalendarController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, WorkPlanning $planning): Response
     {
         $viewer = $request->user();
         $seesAll = $viewer->canViewHr();
@@ -39,7 +40,7 @@ class CalendarController extends Controller
                 ? $q->where('department_id', $viewer->department_id)
                 : $q->whereKey($viewer->id))
             ->orderBy('name')
-            ->get(['id', 'name', 'job_title', 'department_id']);
+            ->get(['id', 'name', 'job_title', 'department_id', 'site_id']);
 
         $leaves = Demande::query()
             ->whereIn('user_id', $people->modelKeys())
@@ -55,11 +56,13 @@ class CalendarController extends Controller
             'departmentId' => $departmentId,
             'departments' => $seesAll ? Department::orderBy('name')->get(['id', 'name']) : [],
             'departmentName' => $seesAll ? null : $viewer->department?->name,
+            'planning' => $planning->calendarOf(),
             'people' => $people->map(fn (User $person) => [
                 'id' => $person->id,
                 'name' => $person->name,
                 'job_title' => $person->job_title,
                 'department' => $person->department?->name,
+                ...($planning->hasOwnDays($person->id) ? ['planning' => $planning->calendarOf($person)] : []),
                 'leaves' => ($leaves[$person->id] ?? collect())->map(fn (Demande $leave) => [
                     'id' => $leave->id,
                     'start' => Carbon::parse($leave->date_debut)->toDateString(),

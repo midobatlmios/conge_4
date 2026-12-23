@@ -35,12 +35,18 @@ use App\Models\PayrollRun;
 use App\Models\Payslip;
 use App\Models\Review;
 use App\Models\ReviewCampaign;
+use App\Models\ShiftChange;
 use App\Models\Site;
 use App\Models\Skill;
 use App\Models\Training;
 use App\Models\TrainingSession;
 use App\Models\User;
 use App\Models\WorkAccident;
+use App\Models\WorkCycle;
+use App\Models\WorkPeriod;
+use App\Models\WorkShift;
+use App\Models\WorkTeam;
+use App\Models\WorkTeamMember;
 use App\Support\CurrentCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -84,6 +90,10 @@ function companyARecords(CompanyPeople $a): array
     $plan = BenefitPlan::create(['kind' => 'retraite', 'name' => 'CIMR A', 'base' => 'brut', 'employee_share' => 6, 'employer_share' => 7.8]);
     $loan = Loan::create(['user_id' => $employee->id, 'kind' => 'pret', 'amount' => 1000, 'instalment' => 100, 'granted_on' => '2026-06-01', 'first_month' => '2026-06-01']);
 
+    $morning = WorkShift::create(['name' => 'Matin A', 'color' => 'sky', 'starts_at' => '06:00', 'ends_at' => '14:00']);
+    $cycle = WorkCycle::create(['name' => 'Cycle A', 'weekly' => true, 'days' => [$morning->id, null, null, null, null, null, null]]);
+    $team = WorkTeam::create(['name' => 'Équipe A']);
+
     $records = [
         User::class => $employee,
         Demande::class => $demande,
@@ -119,6 +129,12 @@ function companyARecords(CompanyPeople $a): array
         BenefitMembership::class => $plan->memberships()->create(['user_id' => $employee->id, 'starts_on' => '2026-01-01']),
         Loan::class => $loan,
         LoanPayment::class => $loan->payments()->create(['amount' => 100, 'paid_on' => '2026-06-01']),
+        WorkShift::class => $morning,
+        WorkCycle::class => $cycle,
+        WorkTeam::class => $team,
+        WorkTeamMember::class => $team->members()->create(['user_id' => $employee->id, 'starts_on' => '2026-06-01']),
+        WorkPeriod::class => $cycle->assign($team, '2026-06-01'),
+        ShiftChange::class => ShiftChange::create(['user_id' => $employee->id, 'date' => '2026-06-02', 'shift' => null]),
         ExpenseReport::class => $expenses,
         ExpenseItem::class => $expenses->items()->create(['category' => 'Repas', 'spent_on' => '2026-06-01', 'amount' => 10, 'approved_amount' => 10, 'receipt_path' => 'companies/1/expenses/a.pdf', 'receipt_name' => 'a.pdf', 'mime_type' => 'application/pdf', 'size' => 1]),
         ExpenseCategory::class => ExpenseCategory::create(['name' => 'Catégorie A']),

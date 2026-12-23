@@ -90,6 +90,8 @@ interface EmployeeProps {
     isManager: boolean;
     delegations: Delegation[];
     nextLeave: { start: string; end: string } | null;
+    /** Their work team today and the cycle it follows (7.10). */
+    workTeam: { id: number; name: string; cycle: string | null } | null;
     /** Arrival / departure checklists (7.1a), the departure and its settlement (7.1b). */
     checklists: Checklist[];
     checklistKinds: KindOption[];
@@ -141,6 +143,7 @@ export default function Employee({
     isManager,
     delegations,
     nextLeave,
+    workTeam,
     checklists,
     checklistKinds,
     departure,
@@ -273,6 +276,13 @@ export default function Employee({
                             <Row label={t('Département')}>{employee.department?.name}</Row>
                             {employee.site && <Row label={t('Site')}>{employee.site.name}</Row>}
                             <Row label={t('Responsable')}>{employee.manager?.name}</Row>
+                            {workTeam && (
+                                <Row label={t('Équipe de travail')}>
+                                    <Link href={`/planning?equipe=${workTeam.id}`} className="underline">
+                                        {[workTeam.name, workTeam.cycle].filter(Boolean).join(' · ')}
+                                    </Link>
+                                </Row>
+                            )}
                             <Row label={t("Date d'embauche")}>{formatDate(employee.hire_date)}</Row>
                             <Row label={t('Rôle')}>{ROLE_LABELS[employee.role]}</Row>
                             <Row label={t('Congé maladie :p0', { p0: sickDays.year })}>

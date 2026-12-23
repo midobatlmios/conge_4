@@ -14,7 +14,8 @@ use Inertia\Response;
 
 /**
  * The company's payroll rates (Administrateur only): CNSS, AMO, employer
- * contributions, frais professionnels, IR brackets, seniority and overtime.
+ * contributions, frais professionnels, IR brackets, seniority, overtime and
+ * work on public holidays.
  *
  * Shown as the law states them (percentages, annual IR amounts) and stored as
  * PayslipCalculator uses them (fractions, monthly amounts). One page per year:
@@ -60,6 +61,7 @@ class PayrollRatesController extends Controller
                 'family_deduction_max_persons' => $r['family_deduction_max_persons'],
                 'seniority' => collect($r['seniority'])->map(fn (float $rate, int|string $years) => ['years' => (int) $years, 'rate' => self::percent($rate)])
                     ->sortBy('years')->values()->all(),
+                'holiday_work_factor' => $r['holiday_work_rate'],
                 'overtime' => collect($r['overtime_rates'])->map(fn (float $factor, int|string $majoration) => ['majoration' => (string) $majoration, 'factor' => $factor])
                     ->values()->all(),
             ],
@@ -96,9 +98,11 @@ class PayrollRatesController extends Controller
             'overtime' => ['required', 'array'],
             'overtime.*.majoration' => ['required', 'in:25,50,100'],
             'overtime.*.factor' => ['required', 'numeric', 'min:1', 'max:5'],
+            'holiday_work_factor' => ['required', 'numeric', 'min:0', 'max:5'],
         ], [], [
             'cnss_employee_rate' => 'taux CNSS salarié', 'cnss_ceiling' => 'plafond CNSS', 'amo_employee_rate' => 'taux AMO salarié',
             'ir_brackets' => 'barème IR', 'seniority' => 'prime d\'ancienneté',
+            'holiday_work_factor' => 'jour férié travaillé',
         ]);
 
         $brackets = array_values($request->input('ir_brackets'));
@@ -147,6 +151,7 @@ class PayrollRatesController extends Controller
                 ->mapWithKeys(fn (array $s) => [(int) $s['years'] => self::fraction($s['rate'])])->all(),
             'overtime_rates' => collect($request->input('overtime'))
                 ->mapWithKeys(fn (array $o) => [(string) $o['majoration'] => (float) $o['factor']])->all(),
+            'holiday_work_rate' => (float) $request->input('holiday_work_factor'),
         ]);
 
         return back()->with('success', __('Taux de paie :year enregistrés. Les bulletins préparés ou recalculés à partir de maintenant les utilisent.', ['year' => $year]));

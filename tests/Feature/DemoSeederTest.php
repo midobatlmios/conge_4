@@ -71,6 +71,20 @@ test('demo leave follows the app rules: no overlap, annual leave within what is 
     }
 });
 
+test('the warehouse works in two shifts, each clocked at their own hours', function () {
+    $teams = App\Models\WorkTeam::with('members')->orderBy('name')->get();
+    expect($teams->pluck('name')->all())->toBe(['Équipe A', 'Équipe B'])
+        ->and($teams->map(fn ($team) => $team->members->count())->all())->toBe([2, 2])
+        // The demo shows an example that needs no reminder of the Labour Code.
+        ->and(app(App\Services\WorkingTimeChecks::class)->of(App\Models\WorkCycle::sole()))->toBe([])
+        ->and(App\Models\ShiftChange::where('extra', true)->count())->toBeLessThanOrEqual(1)
+        ->and(App\Models\ShiftChange::count())->toBeGreaterThan(0);
+
+    $arrivals = App\Models\AttendanceRecord::whereIn('user_id', $teams->flatMap->members->pluck('user_id'))->pluck('clock_in');
+    expect($arrivals->filter(fn (string $time) => $time < '07:00')->count())->toBeGreaterThan(10)
+        ->and($arrivals->filter(fn (string $time) => $time > '13:30')->count())->toBeGreaterThan(10);
+});
+
 test('the showcase cases are there for HR', function () {
     $rh = User::where('email', 'rh@'.DemoSeeder::DOMAIN)->sole();
 

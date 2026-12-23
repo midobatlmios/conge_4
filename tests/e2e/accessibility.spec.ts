@@ -1,37 +1,10 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, Page, test } from '@playwright/test';
-import { ACCOUNTS, signIn } from './helpers';
+import { test } from '@playwright/test';
+import { ACCOUNTS, expectAccessible, signIn } from './helpers';
 
-// Each test scans several pages in a row (up to 11 for HR, about 3 s each):
-// more than the default 30 s, without anything being wrong.
-test.describe.configure({ timeout: 90_000 });
-
-/**
- * Accessibility (WCAG 2.1 A and AA) of every page, checked with axe-core in a
- * real browser, as each kind of user sees it. Fails on any violation, with
- * the list of what to fix.
- */
-async function expectAccessible(page: Page, url: string): Promise<void> {
-    await page.goto(url);
-    await page.waitForLoadState('networkidle');
-
-    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-    const problems = results.violations.map(
-        (violation) =>
-            `${violation.id} (${violation.impact}): ${violation.help}\n` +
-            violation.nodes
-                .slice(0, 5)
-                .map((node) => {
-                    // For contrast, the measured ratio ("…contrast of 3.2 (foreground #…)…").
-                    const detail = violation.id === 'color-contrast' ? `  → ${(node.failureSummary ?? '').split('\n').pop()}` : '';
-                    return `    ${node.target.join(' ')}  ${node.html.slice(0, 140)}${detail}`;
-                })
-                .join('\n'),
-    );
-
-    // Soft: one run lists the problems of every page, not only the first one.
-    expect.soft(problems, `${url}\n${problems.join('\n')}`).toEqual([]);
-}
+// Accessibility of every page, as each kind of user sees it (expectAccessible in helpers.ts).
+// Each test scans several pages in a row (20 for HR, about 3 s each): more
+// than the default 30 s, without anything being wrong.
+test.describe.configure({ timeout: 120_000 });
 
 test('the sign-in page is accessible', async ({ page }) => {
     await expectAccessible(page, '/login');
@@ -42,6 +15,7 @@ const pages: Record<keyof typeof ACCOUNTS, string[]> = {
     employee: [
         '/dashboard',
         '/calendrier',
+        '/planning',
         '/organigramme',
         '/protection-des-donnees',
         '/settings/profile',
@@ -68,6 +42,7 @@ const pages: Record<keyof typeof ACCOUNTS, string[]> = {
         '/admin/competences',
         '/admin/notes-de-frais',
         '/admin/declaration-ir',
+        '/admin/horaires',
         '/admin/materiel',
         '/admin/retraite-mutuelle',
         '/admin/prets',

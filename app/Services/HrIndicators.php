@@ -16,7 +16,8 @@ use Illuminate\Support\Collection;
  * Definitions:
  * - Employed on a day: hired on or before it (no hire date: since always) and
  *   not deactivated yet. A departure is the day the account was deactivated.
- * - Theoretical working days: each employee's working days while employed.
+ * - Theoretical working days: each employee's working days while employed
+ *   (those of their own planning when they have one, 7.10).
  * - Absenteeism (unplanned): sick + unpaid leave days ÷ theoretical working days.
  *   Planned leave (annual, recovery, family events) is reported apart.
  * - Turnover: departures ÷ average month-end headcount.
@@ -38,7 +39,10 @@ class HrIndicators
     /** How many employees with the most unused days are listed. */
     private const TOP_BALANCES = 10;
 
-    public function __construct(private readonly LeaveCalculator $calculator) {}
+    /** @var array<int, array<string, true>> Working days of the period for those with a planning of their own, by user id. */
+    private array $ownDays = [];
+
+    public function __construct(private readonly LeaveCalculator $calculator, private readonly WorkPlanning $planning) {}
 
     /** @return array<string, mixed> */
     public function compute(int $year, ?int $departmentId = null, ?int $siteId = null): array
@@ -51,7 +55,9 @@ class HrIndicators
             ->when($siteId, fn ($query) => $query->where('site_id', $siteId))
             ->get();
 
-        $workingDays = $this->workingDaysOf($start, $end);
+        $workingDays = $this->workingDaysOf($this->calculator, $start, $end);
+        $this->ownDays = $people->filter(fn (User $user) => $this->planning->hasOwnDays($user->id))
+            ->mapWithKeys(fn (User $user) => [$user->id => $this->workingDaysOf($this->calculator->forUser($user), $start, $end)])->all();
         $leaves = Demande::query()
             ->whereIn('user_id', $people->modelKeys())
             ->whereIn('etat', LeaveStatus::booked())
@@ -221,11 +227,11 @@ class HrIndicators
     }
 
     /** @return array<string, true> Working days of the period, as Y-m-d keys. */
-    private function workingDaysOf(Carbon $start, Carbon $end): array
+    private function workingDaysOf(LeaveCalculator $calendar, Carbon $start, Carbon $end): array
     {
         $days = [];
         for ($day = $start->copy(); $day->lte($end); $day->addDay()) {
-            if ($this->calculator->isWorkingDay($day)) {
+            if ($calendar->isWorkingDay($day)) {
                 $days[$day->toDateString()] = true;
             }
         }
@@ -244,6 +250,7 @@ class HrIndicators
     {
         $first = $user->hire_date ? $from->copy()->max($user->hire_date) : $from->copy();
         $last = $user->deactivated_at ? $to->copy()->min($user->deactivated_at->copy()->startOfDay()->subDay()) : $to->copy();
+        $workingDays = $this->ownDays[$user->id] ?? $workingDays;
         $count = 0;
 
         for ($day = $first->copy()->startOfDay(); $day->lte($last); $day->addDay()) {

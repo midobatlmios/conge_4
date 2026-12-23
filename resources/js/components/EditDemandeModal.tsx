@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { coverageWarningText } from '@/lib/coverage';
 import { t } from '@/lib/i18n';
-import { TypeConge, endAfterWorkingDays, formatDays, leaveDays, useLeaveRules } from '@/lib/leave';
+import { TypeConge, endAfterWorkingDays, formatDays, leaveDays, useLeaveRulesOf } from '@/lib/leave';
 import { Demande } from '@/types';
 import { useForm } from '@inertiajs/react';
 import { TriangleAlert } from 'lucide-react';
@@ -60,7 +60,8 @@ const EditDemandeModal: React.FC<EditDemandeModalProps> = ({ isOpen, onClose, de
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [demande]);
 
-    const rules = useLeaveRules();
+    // HR changes someone else's request: their working days, not one's own.
+    const rules = useLeaveRulesOf(isAdmin ? demande?.user_id : null);
     const fixedLength = rules.typeLimits[data.type_conge];
     // Exceptional leave is taken in whole days only.
     const halfDays = rules.halfDayTypes.includes(data.type_conge);
@@ -175,7 +176,11 @@ const EditDemandeModal: React.FC<EditDemandeModalProps> = ({ isOpen, onClose, de
                                     {t('Nombre de jours')}
                                 </label>
                                 <Input id="nbr_jours" type="text" name="nbr_jours" value={formatDays(nbrJours)} className="w-full" readOnly />
-                                <p className="text-muted-foreground text-xs">{t('Jours ouvrés, hors week-ends et jours fériés')}</p>
+                                <p className="text-muted-foreground text-xs">
+                                    {rules.planning
+                                        ? t('Jours de travail du planning, hors jours fériés')
+                                        : t('Jours ouvrés, hors week-ends et jours fériés')}
+                                </p>
                             </div>
                         </div>
 

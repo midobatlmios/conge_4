@@ -40,6 +40,7 @@ class PayrollJournal
             'Retenue absences' => fn ($e, $f) => $f['absence_deduction'] ?? 0,
             'Prime d\'ancienneté' => fn ($e, $f) => $f['seniority'],
             'Heures supplémentaires' => fn ($e, $f) => $f['overtime'],
+            'Jours fériés travaillés' => fn ($e, $f) => $f['holiday_work'] ?? 0,
             'Primes imposables' => fn ($e, $f) => $f['taxable_bonuses'] ?? 0,
             'Salaire brut' => fn ($e, $f) => $f['gross'],
             'CNSS salarié' => fn ($e, $f) => $f['cnss'],

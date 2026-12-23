@@ -1,5 +1,7 @@
 import { intlLocale, translated } from '@/lib/i18n';
 import { usePage } from '@inertiajs/react';
+import axios from 'axios';
+import { useEffect, useMemo, useState } from 'react';
 
 export type TypeConge = 'annuel' | 'mariage' | 'naissance' | 'deces' | 'sans_solde' | 'recuperation' | 'maladie';
 
@@ -49,6 +51,15 @@ export interface LeaveBalance {
     eligibleFrom: string | null; // YYYY-MM-DD, 6 months after hiring
 }
 
+/**
+ * Someone's own working days (App\Services\WorkPlanning::calendarOf), for people whose hours are planned.
+ * Each cycle repeats from its first day (1 = at work, 0 = off); the first one covering a day applies.
+ */
+export interface WorkPlan {
+    cycles: { from: string; to: string | null; days: string }[];
+    changes: Record<string, boolean>; // days changed for them: at work or not
+}
+
 /** Leave rules shared by the server from config/conge.php (holidays from the admin-managed holidays table). */
 export interface LeaveRules {
     maxDaysPerYear: number;
@@ -65,6 +76,7 @@ export interface LeaveRules {
     documentMaxKb: number;
     workingDays: number[]; // ISO weekdays, 1 = Monday … 7 = Sunday
     holidays: string[]; // "MM-DD" (every year) or "YYYY-MM-DD"
+    planning: WorkPlan | null; // null: the usual week (workingDays)
 }
 
 /**
@@ -107,6 +119,31 @@ export function useLeaveRules(): LeaveRules {
     return usePage<{ leaveRules: LeaveRules }>().props.leaveRules;
 }
 
+/** The same rules with someone else's working days and holidays, for HR filing their leave; null: one's own. */
+export function useLeaveRulesOf(userId: string | number | null | undefined): LeaveRules {
+    const rules = useLeaveRules();
+    const id = userId ? String(userId) : null;
+    const [loaded, setLoaded] = useState<{ id: string; calendar: Pick<LeaveRules, 'holidays' | 'planning'> } | null>(null);
+
+    useEffect(() => {
+        if (!id) return;
+        let current = true;
+        axios
+            .get<Pick<LeaveRules, 'holidays' | 'planning'>>(`/demandes/calendrier/${id}`)
+            .then((response) => current && setLoaded({ id, calendar: response.data }))
+            // Without it the usual week is shown; the server counts the days again anyway.
+            .catch(() => undefined);
+        return () => {
+            current = false;
+        };
+    }, [id]);
+
+    return useMemo(() => {
+        if (!id) return rules;
+        return loaded?.id === id ? { ...rules, ...loaded.calendar } : { ...rules, planning: null };
+    }, [id, rules, loaded]);
+}
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Formats a date as YYYY-MM-DD in the browser's local time zone (toISOString() would use UTC). */
@@ -124,10 +161,18 @@ export function todayISO(): string {
     return toISODate(new Date());
 }
 
-export function isWorkingDay(date: Date, rules: LeaveRules): boolean {
-    const isoWeekday = date.getDay() === 0 ? 7 : date.getDay();
+/** Mirrors PlannedDay::isWorkingDay(): their planning when they have one, the usual week otherwise; a public holiday never counts. */
+export function isWorkingDay(date: Date, rules: Pick<LeaveRules, 'workingDays' | 'holidays' | 'planning'>): boolean {
     const iso = toISODate(date);
-    return rules.workingDays.includes(isoWeekday) && !rules.holidays.includes(iso.slice(5)) && !rules.holidays.includes(iso);
+    if (rules.holidays.includes(iso.slice(5)) || rules.holidays.includes(iso)) return false;
+
+    const changed = rules.planning?.changes[iso];
+    if (changed !== undefined) return changed;
+
+    const cycle = rules.planning?.cycles.find((c) => c.from <= iso && (c.to === null || iso <= c.to));
+    if (cycle) return cycle.days[((Date.parse(iso) - Date.parse(cycle.from)) / 86_400_000) % cycle.days.length] === '1';
+
+    return rules.workingDays.includes(date.getDay() || 7);
 }
 
 /** Working days between two YYYY-MM-DD dates, both included. Mirrors Demande::countWorkingDays(). */
@@ -166,10 +211,13 @@ export function allowanceDays(type: TypeConge, workingDays: number, rules: Leave
     return deduction ? Math.min(deduction, workingDays) : 0;
 }
 
+/** How far a working day is looked for: a planning without any must not freeze the page. */
+const LOOK_AHEAD_DAYS = 400;
+
 /** First working day on or after the given date. */
 export function nextWorkingDay(from: Date, rules: LeaveRules): Date {
     const day = new Date(from);
-    while (!isWorkingDay(day, rules)) day.setDate(day.getDate() + 1);
+    for (let i = 0; i < LOOK_AHEAD_DAYS && !isWorkingDay(day, rules); i++) day.setDate(day.getDate() + 1);
     return day;
 }
 
@@ -179,7 +227,7 @@ export function endAfterWorkingDays(start: string, days: number, rules: LeaveRul
     if (!first) return '';
 
     const day = nextWorkingDay(first, rules);
-    for (let counted = 1; counted < days; ) {
+    for (let counted = 1, i = 0; counted < days && i < LOOK_AHEAD_DAYS; i++) {
         day.setDate(day.getDate() + 1);
         if (isWorkingDay(day, rules)) counted++;
     }

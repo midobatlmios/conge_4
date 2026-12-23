@@ -2,36 +2,49 @@
 
 namespace App\Services;
 
-use App\Enums\LeaveStatus;
-use App\Enums\LeaveType;
 use App\Models\AttendanceRecord;
 use App\Models\CompanySetting;
 use App\Models\Demande;
 use App\Models\User;
 use App\Support\CurrentCompany;
+use App\Support\ShiftTimes;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
  * Turns clock-in / clock-out records into worked time, lateness, absences and
- * overtime, against the one company schedule (Pointage page).
+ * overtime, against the hours planned for each person (WorkPlanning): those of
+ * their team, or the company's usual hours (Pointage page).
  *
  * Rules (decided with HR):
- * - Working days are those of the leave rules (Mon–Fri, minus public holidays).
- *   The lunch break of the schedule is not worked time.
+ * - A shift belongs to the day it starts on: a night from 22:00 to 06:00, its
+ *   arrival and its departure the next morning are one day's record.
+ *   The planned break is not worked time.
  * - Late: arrival more than the tolerance (10 min by default) after the start;
  *   the whole delay counts (08:41 for 08:30 = 11 min).
  * - Absent: a past working day, while employed and after tracking started,
  *   with no clocking and no leave covering it (sick leave declared counts).
- *   A half day of leave halves the expected time.
- * - Overtime, counted per day for information (Labour Code rates, no pay
- *   computed): on a working day, time worked beyond the expected time, at
- *   +25 % by day and +50 % at night (21:00–06:00); on a rest day or public
- *   holiday, all time worked, at +50 % by day and +100 % at night.
+ *   Half a day of leave takes the shift before or after its break.
+ * - Overtime, counted per day (Labour Code, art. 201): on a working day, time
+ *   worked beyond the planned time, at +25 % by day and +50 % at night
+ *   (21:00–06:00); on a day off, or for a shift asked on top of the week, all
+ *   time worked, at +50 % by day and +100 % at night.
+ * - Planned work on a public holiday (a team that works on them): the time
+ *   worked is also counted apart ("holiday"), paid once more (art. 224).
+ *   Staying away that day is not an absence.
+ *
+ * Times are the server's: the app runs in UTC, which is Morocco's legal time
+ * all year since 20 September 2026 (decree 2-26-530).
  */
 class AttendanceCalculator
 {
+    /** A departure is clocked at most this long after the arrival; later, it was forgotten. */
+    public const LONGEST = 16 * 60;
+
+    /** How long before a shift someone may clock in for it. */
+    public const EARLIEST = 4 * 60;
+
     private const NIGHT_START = 21 * 60;
 
     private const NIGHT_END = 6 * 60;
@@ -40,10 +53,10 @@ class AttendanceCalculator
 
     private ?int $scheduleCompanyId = null;
 
-    public function __construct(private readonly LeaveCalculator $leaves) {}
+    public function __construct(private readonly WorkPlanning $planning) {}
 
     /**
-     * The schedule in minutes after midnight.
+     * The company's usual hours in minutes after midnight, and its rules.
      *
      * @return array{start: int, lunch_start: int, lunch_end: int, end: int, tolerance: int, since: ?Carbon, expected: int}
      */
@@ -57,19 +70,16 @@ class AttendanceCalculator
 
         $this->scheduleCompanyId = $companyId;
         $company = CompanySetting::current();
-        $start = self::minutes($company->work_start ?: '08:30');
-        $lunchStart = self::minutes($company->lunch_start ?: '12:30');
-        $lunchEnd = self::minutes($company->lunch_end ?: '14:00');
-        $end = self::minutes($company->work_end ?: '18:00');
+        $usual = $this->planning->usual();
 
         return $this->schedule = [
-            'start' => $start,
-            'lunch_start' => $lunchStart,
-            'lunch_end' => $lunchEnd,
-            'end' => $end,
+            'start' => $usual->start,
+            'lunch_start' => $usual->breakStart,
+            'lunch_end' => $usual->breakEnd,
+            'end' => $usual->end,
             'tolerance' => $company->late_tolerance_minutes ?? 10,
             'since' => $company->attendance_started_on ? Carbon::parse($company->attendance_started_on)->startOfDay() : null,
-            'expected' => ($lunchStart - $start) + ($end - $lunchEnd),
+            'expected' => $usual->length(),
         ];
     }
 
@@ -87,11 +97,39 @@ class AttendanceCalculator
         return $since !== null && $since->lte($on ?? today());
     }
 
-    public static function minutes(string $time): int
+    /**
+     * An arrival, in minutes from the midnight its shift's day starts at: after
+     * the next midnight for someone very late for a night, before this one for
+     * someone early for a shift that starts at 00:00.
+     */
+    public static function arrival(string $clockIn, ?ShiftTimes $shift): int
     {
-        [$hours, $minutes] = array_map('intval', explode(':', $time));
+        $in = ShiftTimes::minutes($clockIn);
 
-        return $hours * 60 + $minutes;
+        return match (true) {
+            $shift === null => $in,
+            $in < $shift->end - ShiftTimes::DAY => $in + ShiftTimes::DAY,
+            $in - ShiftTimes::DAY >= $shift->start - self::EARLIEST => $in - ShiftTimes::DAY,
+            default => $in,
+        };
+    }
+
+    /** The first moment a clock shows this time after an arrival. */
+    public static function departure(string $clockOut, int $in): int
+    {
+        $after = (ShiftTimes::minutes($clockOut) - $in) % ShiftTimes::DAY;
+
+        return $in + ($after < 0 ? $after + ShiftTimes::DAY : $after);
+    }
+
+    /**
+     * Whether a departure earlier on the clock than the arrival can be the next
+     * day's: not long after the planned end, or before 06:00 on a day off.
+     */
+    public static function endsNextDay(string $clockIn, string $clockOut, ?ShiftTimes $shift): bool
+    {
+        return ShiftTimes::minutes($clockOut) < ShiftTimes::minutes($clockIn)
+            && ShiftTimes::minutes($clockOut) + ShiftTimes::DAY <= ($shift?->end ?? ShiftTimes::DAY) + 6 * 60;
     }
 
     /**
@@ -112,14 +150,7 @@ class AttendanceCalculator
             ->groupBy('user_id')
             ->map(fn (Collection $rows) => $rows->keyBy(fn (AttendanceRecord $r) => $r->date->toDateString()));
 
-        $leaves = Demande::whereIn('user_id', $ids)
-            ->whereDate('date_debut', '<=', $to)
-            ->whereDate('date_fin', '>=', $from)
-            ->where(fn ($query) => $query->whereIn('etat', LeaveStatus::booked())
-                // Declared sick leave counts until HR refuses it.
-                ->orWhere(fn ($query) => $query->where('type_conge', LeaveType::Sick)->whereNotIn('etat', LeaveStatus::inactive())))
-            ->get()
-            ->groupBy('user_id');
+        $leaves = Demande::whereIn('user_id', $ids)->awayBetween($from, $to)->get()->groupBy('user_id');
 
         $result = [];
         foreach ($people as $person) {
@@ -146,25 +177,32 @@ class AttendanceCalculator
     {
         $s = $this->schedule();
         $today = today();
-        $working = $this->leaves->forUser($person)->isWorkingDay($day);
+        $planned = $this->planning->dayOf($person, $day);
+        $shift = $planned->shift;
+        $working = $planned->isWorkingDay();
         $tracked = $s['since'] !== null && $day->gte($s['since'])
             && (! $person->hire_date || $person->hire_date->lte($day))
             && (! $person->deactivated_at || $person->deactivated_at->copy()->startOfDay()->gt($day));
 
         [$leave, $part] = $this->leaveOn($leaves, $day);
-        // The part of the day expected at work: null when none.
+        // The part of the shift expected at work: null when none.
         $window = match (true) {
-            ! $working => null,
-            $part === 'full' => null,
-            $part === 'morning_off' => [$s['lunch_end'], $s['end']],
-            $part === 'afternoon_off' => [$s['start'], $s['lunch_start']],
-            default => [$s['start'], $s['end']],
+            $shift === null, $planned->extra, $part === 'full' => null,
+            $part === 'morning_off' => [$shift->breakEnd, $shift->end],
+            $part === 'afternoon_off' => [$shift->start, $shift->breakStart],
+            default => [$shift->start, $shift->end],
         };
-        $expected = $window === null ? 0 : $this->minusLunch($window[0], $window[1]);
+        // A public holiday only counts for those who came.
+        $expected = $window === null || (! $working && ! $record) ? 0 : $shift->between($window[0], $window[1]);
 
         $row = [
             'date' => $day->toDateString(),
-            'working_day' => $working,
+            'working_day' => $shift !== null,
+            // The hours planned, when they are not the company's usual ones.
+            'shift' => $planned->usual ? null : $shift?->present(),
+            // When they were or are expected.
+            'starts' => $window === null ? null : ShiftTimes::time($window[0]),
+            'extra' => $planned->extra,
             'tracked' => $tracked,
             'leave' => $leave?->type_conge->value,
             'leave_part' => $part,
@@ -175,6 +213,7 @@ class AttendanceCalculator
             'worked' => 0,
             'late' => 0,
             'overtime' => ['25' => 0, '50' => 0, '100' => 0],
+            'holiday' => 0,
             'missing_out' => false,
             'status' => 'not_tracked',
         ];
@@ -185,45 +224,52 @@ class AttendanceCalculator
 
         if (! $record) {
             $row['status'] = match (true) {
-                ! $working => 'rest',
-                $part === 'full' => 'leave',
+                $shift === null => 'rest',
+                $part === 'full' => $working ? 'leave' : 'rest',
                 $day->gt($today) => 'future',
-                $day->isSameDay($today) => 'not_yet',
-                default => 'absent',
+                // Last night's shift is not over before this morning.
+                $day->isSameDay($today), now()->lt($day->copy()->addMinutes($shift->end)) => 'not_yet',
+                $working => 'absent',
+                default => 'rest',
             };
 
             return $row;
         }
 
-        $in = self::minutes($record->clock_in);
+        $in = self::arrival($record->clock_in, $shift);
         if ($window !== null && $in - $window[0] > $s['tolerance']) {
             $row['late'] = $in - $window[0];
         }
 
         if ($record->clock_out === null) {
-            // Still at work today; a past day without departure is an anomaly to correct.
-            $row['missing_out'] = ! $day->isSameDay($today);
+            // Still at work, or since last evening; otherwise a departure is missing, to correct.
+            $row['missing_out'] = ! $day->isSameDay($today) && now()->gte($day->copy()->addMinutes($in + self::LONGEST));
             $row['status'] = $row['missing_out'] ? 'missing_out' : 'in_progress';
 
             return $row;
         }
 
-        $out = self::minutes($record->clock_out);
+        $out = self::departure($record->clock_out, $in);
         $row['status'] = 'present';
+        $row['worked'] = $shift?->between($in, $out) ?? $out - $in;
 
-        if (! $working) {
-            $row['worked'] = max(0, $out - $in);
-            $night = $this->nightMinutes($in, $out);
+        // A day off, a shift on top of the week, or a public holiday worked during a leave.
+        if ($shift === null || $planned->extra || ($planned->holiday && $window === null)) {
+            $night = min($row['worked'], $this->nightMinutes($in, $out));
             $row['overtime'] = ['25' => 0, '50' => $row['worked'] - $night, '100' => $night];
 
             return $row;
         }
 
-        $row['worked'] = $this->minusLunch($in, $out);
+        if ($planned->holiday) {
+            $row['holiday'] = $row['worked'];
+        }
         $extra = max(0, $row['worked'] - $expected);
         if ($extra > 0) {
-            // The extra time is the end of the day (or its start, for an early arrival before 06:00).
-            $night = $this->nightMinutes(max($in, $out - $extra), $out);
+            // The time after the shift first, then the time before it.
+            $after = min($extra, max(0, $out - ($window[1] ?? $in)));
+            $before = $extra - $after;
+            $night = $this->nightMinutes($out - $after, $out) + $this->nightMinutes($in, $in + $before);
             $row['overtime'] = ['25' => $extra - $night, '50' => $night, '100' => 0];
         }
 
@@ -251,49 +297,34 @@ class AttendanceCalculator
             'overtime_25' => $days->sum('overtime.25'),
             'overtime_50' => $days->sum('overtime.50'),
             'overtime_100' => $days->sum('overtime.100'),
+            'holiday' => $days->sum('holiday'),
         ];
     }
 
     /**
-     * The leave covering a day and which part of it: 'full', 'morning_off'
-     * (works the afternoon) or 'afternoon_off' (works the morning).
+     * The leave covering a day and which part of it (Demande::partOn()).
      *
      * @return array{0: ?Demande, 1: ?string}
      */
     private function leaveOn(Collection $leaves, Carbon $day): array
     {
         foreach ($leaves as $leave) {
-            $start = Carbon::parse($leave->date_debut)->startOfDay();
-            $end = Carbon::parse($leave->date_fin)->startOfDay();
-            if ($day->lt($start) || $day->gt($end)) {
-                continue;
+            if (($part = $leave->partOn($day)) !== null) {
+                return [$leave, $part];
             }
-
-            // start_half: the leave starts in the afternoon; end_half: it ends at noon.
-            $part = match (true) {
-                $leave->start_half && $day->isSameDay($start) && ! ($leave->end_half && $day->isSameDay($end)) => 'afternoon_off',
-                $leave->end_half && $day->isSameDay($end) && ! ($leave->start_half && $day->isSameDay($start)) => 'morning_off',
-                default => 'full',
-            };
-
-            return [$leave, $part];
         }
 
         return [null, null];
     }
 
-    /** Minutes between two times, minus the lunch break they overlap. */
-    private function minusLunch(int $from, int $to): int
-    {
-        $s = $this->schedule();
-        $lunch = max(0, min($to, $s['lunch_end']) - max($from, $s['lunch_start']));
-
-        return max(0, $to - $from - $lunch);
-    }
-
-    /** Minutes between two times that fall at night (before 06:00 or from 21:00). */
+    /** Minutes between two times that fall at night (21:00–06:00), from the night before to the one after. */
     private function nightMinutes(int $from, int $to): int
     {
-        return max(0, min($to, self::NIGHT_END) - $from) + max(0, $to - max($from, self::NIGHT_START));
+        $minutes = 0;
+        for ($day = -ShiftTimes::DAY; $day <= ShiftTimes::DAY; $day += ShiftTimes::DAY) {
+            $minutes += max(0, min($to, $day + ShiftTimes::DAY + self::NIGHT_END) - max($from, $day + self::NIGHT_START));
+        }
+
+        return $minutes;
     }
 }

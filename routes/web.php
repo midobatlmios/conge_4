@@ -44,6 +44,7 @@ use App\Http\Controllers\OverviewController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\PayrollRatesController;
 use App\Http\Controllers\PayrollRunController;
+use App\Http\Controllers\PlanningController;
 use App\Http\Controllers\PrivacyController;
 use App\Http\Controllers\PublicSiteController;
 use App\Http\Controllers\RecruitmentController;
@@ -57,6 +58,8 @@ use App\Http\Controllers\SupportAccessController;
 use App\Http\Controllers\TaxReturnController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TrainingController;
+use App\Http\Controllers\WorkScheduleController;
+use App\Http\Controllers\WorkTeamController;
 use Illuminate\Support\Facades\Route;
 
 // The platform administration, on admin.{domain} (8.28): first, so its
@@ -121,6 +124,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/demandes/{demande}', [DemandesController::class, 'update'])->name('demandes.update');
     Route::delete('/demandes/{demande}', [DemandesController::class, 'destroy'])->name('demandes.destroy');
     Route::get('/demandes/{demande}/history', [DemandesController::class, 'history'])->name('demandes.history');
+    Route::get('/demandes/calendrier/{user}', [DemandesController::class, 'calendar'])->name('demandes.calendar');
 
     // Supporting documents (certificates): access checked by DemandePolicy.
     Route::post('/demandes/{demande}/documents', [DemandeDocumentController::class, 'store'])->name('documents.store');
@@ -156,6 +160,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Attendance: clock in / out, own month, corrections (asked by the employee,
     // decided by their manager, the delegate or HR).
+    // Planning of the week (7.10): everyone sees theirs and their colleagues', HR and managers change days.
+    Route::get('/planning', [PlanningController::class, 'index'])->name('planning.index');
+    Route::get('/planning/pdf', [PlanningController::class, 'pdf'])->name('planning.pdf');
+    Route::post('/planning/changements', [PlanningController::class, 'store'])->name('planning.changes.store');
+    Route::delete('/planning/changements/{change}', [PlanningController::class, 'destroy'])->name('planning.changes.destroy');
+
     Route::get('/pointage', [AttendanceController::class, 'index'])->name('attendance.index');
     Route::post('/pointage/arrivee', [AttendanceController::class, 'clockIn'])->name('attendance.clock-in');
     Route::post('/pointage/depart', [AttendanceController::class, 'clockOut'])->name('attendance.clock-out');
@@ -268,6 +278,9 @@ Route::middleware(['auth', 'verified', 'role:admin,rh,paie'])->prefix('admin')->
     Route::put('/payslips/{payslip}/inputs', [PayrollRunController::class, 'updateInputs'])->name('payslips.inputs');
     Route::get('/payroll-runs/{run}/journal', [PayrollRunController::class, 'journal'])->name('payroll-runs.journal');
     Route::get('/payroll-runs/{run}/cnss', [PayrollRunController::class, 'cnssFile'])->name('payroll-runs.cnss');
+
+    // Shifts, cycles and teams (7.10): Paie reads them.
+    Route::get('/horaires', [WorkScheduleController::class, 'index'])->name('work-schedules.index');
 
     // Retirement and health plans (7.8), loans and advances (7.9): Paie reads them.
     Route::get('/retraite-mutuelle', [BenefitController::class, 'index'])->name('benefits.index');
@@ -449,6 +462,22 @@ Route::middleware(['auth', 'verified', 'role:admin,rh'])->prefix('admin')->name(
     // Files attached to any of the above.
     Route::get('/fichiers-rh/{file}', [HrFileController::class, 'show'])->name('hr-files.show');
     Route::delete('/fichiers-rh/{file}', [HrFileController::class, 'destroy'])->name('hr-files.destroy');
+
+    // Shift planning (7.10): shifts, cycles, teams with their members and the cycle they follow.
+    Route::post('/horaires', [WorkScheduleController::class, 'storeShift'])->name('work-shifts.store');
+    Route::put('/horaires/{shift}', [WorkScheduleController::class, 'updateShift'])->name('work-shifts.update');
+    Route::delete('/horaires/{shift}', [WorkScheduleController::class, 'destroyShift'])->name('work-shifts.destroy');
+    Route::post('/cycles', [WorkScheduleController::class, 'storeCycle'])->name('work-cycles.store');
+    Route::post('/cycles/modeles', [WorkScheduleController::class, 'storeModel'])->name('work-cycles.model');
+    Route::put('/cycles/{cycle}', [WorkScheduleController::class, 'updateCycle'])->name('work-cycles.update');
+    Route::delete('/cycles/{cycle}', [WorkScheduleController::class, 'destroyCycle'])->name('work-cycles.destroy');
+    Route::post('/equipes', [WorkTeamController::class, 'store'])->name('work-teams.store');
+    Route::put('/equipes/{team}', [WorkTeamController::class, 'update'])->name('work-teams.update');
+    Route::delete('/equipes/{team}', [WorkTeamController::class, 'destroy'])->name('work-teams.destroy');
+    Route::post('/equipes/{team}/membres', [WorkTeamController::class, 'join'])->name('work-teams.join');
+    Route::delete('/equipes/membres/{member}', [WorkTeamController::class, 'leave'])->name('work-teams.leave');
+    Route::post('/periodes', [WorkTeamController::class, 'assign'])->name('work-periods.store');
+    Route::delete('/periodes/{period}', [WorkTeamController::class, 'stop'])->name('work-periods.destroy');
 
     // Retirement and health plans (7.8) and their members (nobody their own membership).
     Route::post('/retraite-mutuelle', [BenefitController::class, 'store'])->name('benefits.store');

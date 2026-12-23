@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Enums\LeaveStatus;
 use App\Enums\LeaveType;
 use App\Models\Demande;
-use App\Models\Holiday;
 use App\Models\User;
 use App\Support\CurrentCompany;
 use App\Support\LeaveRules;
@@ -23,6 +22,9 @@ class LeaveCalculator
     /** The site whose local holidays count (null: national holidays only). */
     private ?int $siteId = null;
 
+    /** Whose planning gives the working days (null: the company's usual week). */
+    private ?int $userId = null;
+
     /** Already set to a site (forSite / forUser). */
     private bool $scoped = false;
 
@@ -34,24 +36,31 @@ class LeaveCalculator
     {
         $copy = clone $this;
         $copy->siteId = $siteId;
+        $copy->userId = null;
         $copy->scoped = true;
 
         return $copy;
     }
 
-    /** The same calculator, counting the holidays of a user's site. */
+    /** The same calculator, counting the working days of a user: their planning (7.10) and their site's holidays. */
     public function forUser(User|int|null $user): static
     {
-        if ($user instanceof User) {
-            return $this->forSite($user->site_id);
-        }
         if ($user === null) {
             return $this->forSite(null);
+        }
+        if ($user instanceof User) {
+            $copy = $this->forSite($user->site_id);
+            $copy->userId = $user->id;
+
+            return $copy;
         }
         // Per company: the map only holds the current company's people.
         $sites = self::$userSites[app(CurrentCompany::class)->idOrFail()] ??= User::pluck('site_id', 'id')->all();
 
-        return $this->forSite($sites[$user] ?? null);
+        $copy = $this->forSite($sites[$user] ?? null);
+        $copy->userId = $user;
+
+        return $copy;
     }
 
     /** Forget the cached user → site map (after a site change, and in tests). */
@@ -156,15 +165,10 @@ class LeaveCalculator
         return $count;
     }
 
-    /** A working weekday that is not a public holiday. */
+    /** A day planned at work (WorkPlanning) that is not a public holiday. */
     public function isWorkingDay(CarbonInterface|string $day): bool
     {
-        $day = Carbon::parse($day);
-        $holidays = Holiday::keys($this->siteId);
-
-        return in_array($day->isoWeekday(), LeaveRules::get('working_days'), true)
-            && ! in_array($day->format('m-d'), $holidays, true)
-            && ! in_array($day->format('Y-m-d'), $holidays, true);
+        return app(WorkPlanning::class)->day(Carbon::parse($day), $this->userId, $this->siteId)->isWorkingDay();
     }
 
     /** Whether a leave type can start in the afternoon or end at noon. */

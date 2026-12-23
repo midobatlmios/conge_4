@@ -1,5 +1,5 @@
 import { toastErrors } from '@/components/app-toaster';
-import { Correction } from '@/components/attendance/attendance';
+import { Correction, departure } from '@/components/attendance/attendance';
 import { promptValue } from '@/components/confirm-dialog';
 import EmptyState from '@/components/empty-state';
 import { Badge } from '@/components/ui/badge';
@@ -17,7 +17,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 const frDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
-const times = (c: Correction) => `${c.clock_in}${c.clock_out ? ` → ${c.clock_out}` : ' (départ non indiqué)'}`;
+const times = (c: Correction) => `${c.clock_in} ${c.clock_out ? `→ ${departure(c.clock_in, c.clock_out)}` : t('(départ non indiqué)')}`;
 
 /** Corrections of clocking waiting for the manager (or HR), and the latest decided. */
 export default function AttendanceCorrections({ pending, recent }: { pending: Correction[]; recent: Correction[] }) {

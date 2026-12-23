@@ -15,8 +15,10 @@ import { Link, router, usePage } from '@inertiajs/react';
 import {
     Briefcase,
     Building2,
+    CalendarClock,
     CalendarDays,
     CalendarRange,
+    CalendarSync,
     CalendarX,
     ChartColumn,
     ChevronDown,
@@ -159,6 +161,8 @@ function UnpaidBanner() {
 export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
     // @ts-expect-error: InertiaJS props typing is not strict, so we access user from props.auth.user
     const user = usePage().props.auth?.user || { name: 'Utilisateur' };
+    // The company has teams or changed days (7.10): everyone gets « Planning ».
+    const plansShifts = usePage<{ plansShifts?: boolean }>().props.plansShifts;
     const initials = user.name
         ? user.name
               .split(' ')
@@ -244,6 +248,13 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                     <CalendarRange className="h-4 w-4" /> {t('Calendrier')}
                                 </NavLink>
                             </li>
+                            {plansShifts && (
+                                <li>
+                                    <NavLink href="/planning" onNavigate={() => setSidebarOpen(false)}>
+                                        <CalendarClock className="h-4 w-4" /> {t('Planning')}
+                                    </NavLink>
+                                </li>
+                            )}
                             <li>
                                 <NavLink href="/organigramme" onNavigate={() => setSidebarOpen(false)}>
                                     <Network className="h-4 w-4" /> {t('Organigramme')}
@@ -406,6 +417,11 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                     <li>
                                         <NavLink href="/admin/attendance" onNavigate={() => setSidebarOpen(false)}>
                                             <Clock className="h-4 w-4" /> {t('Pointage')}
+                                        </NavLink>
+                                    </li>
+                                    <li>
+                                        <NavLink href="/admin/horaires" onNavigate={() => setSidebarOpen(false)}>
+                                            <CalendarSync className="h-4 w-4" /> {t('Horaires et équipes')}
                                         </NavLink>
                                     </li>
                                     <li>

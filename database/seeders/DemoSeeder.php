@@ -81,6 +81,7 @@ class DemoSeeder extends Seeder
         $this->showcaseCases();
         $this->attestations();
         $this->careerChanges();
+        $this->call(DemoPlanningSeeder::class);
         $this->call(DemoAttendanceSeeder::class);
         $this->call(DemoReviewSeeder::class);
         $this->call(DemoRecruitmentSeeder::class);

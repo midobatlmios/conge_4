@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { Browser, expect, Page } from '@playwright/test';
 
 /** Accounts created by database/seeders/E2eSeeder.php (password "password"). */
@@ -45,4 +46,30 @@ export async function requestLeave(page: Page, period: { start: string; end: str
     await dialog.getByRole('button', { name: 'Soumettre la demande' }).click();
     await expect(dialog.getByText('Demande ajoutée avec succès')).toBeVisible();
     await expect(dialog).toBeHidden();
+}
+
+/**
+ * Accessibility (WCAG 2.1 A and AA) of a page, checked with axe-core in a real
+ * browser. Fails on any violation, with the list of what to fix.
+ */
+export async function expectAccessible(page: Page, url: string): Promise<void> {
+    await page.goto(url);
+    await page.waitForLoadState('networkidle');
+
+    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const problems = results.violations.map(
+        (violation) =>
+            `${violation.id} (${violation.impact}): ${violation.help}\n` +
+            violation.nodes
+                .slice(0, 5)
+                .map((node) => {
+                    // For contrast, the measured ratio ("…contrast of 3.2 (foreground #…)…").
+                    const detail = violation.id === 'color-contrast' ? `  → ${(node.failureSummary ?? '').split('\n').pop()}` : '';
+                    return `    ${node.target.join(' ')}  ${node.html.slice(0, 140)}${detail}`;
+                })
+                .join('\n'),
+    );
+
+    // Soft: one run lists the problems of every page, not only the first one.
+    expect.soft(problems, `${url}\n${problems.join('\n')}`).toEqual([]);
 }

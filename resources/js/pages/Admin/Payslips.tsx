@@ -20,7 +20,7 @@ type Row = {
     user_id: number;
     name: string;
     inputs: PayslipInputs;
-    /** What Paie changed by hand: 'overtime', 'unpaid', 'absent'. */
+    /** What Paie changed by hand: 'overtime', 'holiday', 'unpaid', 'absent'. */
     adjusted: string[];
     /** A loan, an advance or a contribution could not be deducted in full. */
     reduced: boolean;
@@ -28,6 +28,7 @@ type Row = {
     absence_deduction: number;
     seniority: number;
     overtime: number;
+    holiday_work: number;
     taxable_bonuses: number;
     exempt_allowances: number;
     reimbursements: number;
@@ -347,6 +348,11 @@ export default function Payslips({ month, run, payslips, missing, expensesWaitin
                                                         <Badge variant="outline" className="ms-1" title={t('Modifié à la main')}>
                                                             {t('modifié')}
                                                         </Badge>
+                                                    )}
+                                                    {row.holiday_work > 0 && (
+                                                        <span className="text-muted-foreground block text-xs">
+                                                            {t('jours fériés : :amount', { amount: dh(row.holiday_work) })}
+                                                        </span>
                                                     )}
                                                 </TableCell>
                                                 <TableCell className="text-end tabular-nums">

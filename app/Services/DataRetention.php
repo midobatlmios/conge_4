@@ -117,6 +117,7 @@ class DataRetention
             DemandeEvent::where('employee_id', $person->id)->update(['changes' => null]);
             $person->contracts()->update(['notes' => null, 'job_title' => null, 'gross_salary' => null]);
             $person->careerChanges()->update(['notes' => null, 'previous_job_title' => null, 'job_title' => null, 'previous_gross_salary' => null, 'gross_salary' => null]);
+            $person->shiftChanges()->update(['reason' => null]);
             $person->notifications()->delete();
 
             $person->forceFill([

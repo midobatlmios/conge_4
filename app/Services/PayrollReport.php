@@ -37,6 +37,7 @@ class PayrollReport
         'overtime_25' => 'H. sup. +25 % (h)',
         'overtime_50' => 'H. sup. +50 % (h)',
         'overtime_100' => 'H. sup. +100 % (h)',
+        'holiday_hours' => 'Jours fériés travaillés (h)',
     ];
 
     /** Which column each leave type is counted in. */
@@ -117,7 +118,7 @@ class PayrollReport
     private function attendanceColumns(?array $days): array
     {
         if ($days === null) {
-            return ['absent_days' => null, 'overtime_25' => null, 'overtime_50' => null, 'overtime_100' => null];
+            return ['absent_days' => null, 'overtime_25' => null, 'overtime_50' => null, 'overtime_100' => null, 'holiday_hours' => null];
         }
 
         $totals = $this->attendance->totals($days);
@@ -127,6 +128,7 @@ class PayrollReport
             'overtime_25' => round($totals['overtime_25'] / 60, 2),
             'overtime_50' => round($totals['overtime_50'] / 60, 2),
             'overtime_100' => round($totals['overtime_100'] / 60, 2),
+            'holiday_hours' => round($totals['holiday'] / 60, 2),
         ];
     }
 

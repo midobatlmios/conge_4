@@ -71,9 +71,15 @@ class PayslipCalculator
         $leaves = $this->leaves->forUser($user);
         $monthDays = $leaves->workingDays($start, $end);
         $employedDays = $leaves->workingDays($first, $last);
+        if ($monthDays === 0) {
+            // A planning (7.10) with no day of work this month: the salary is still due, by calendar days.
+            [$monthDays, $employedDays] = [$start->daysInMonth, (int) $first->diffInDays($last) + 1];
+        }
+        [$overtime, $holidayHours] = $this->clockedHours($user, $start, $last);
         // Cadres are not paid overtime from clocking (Paie may still enter hours).
-        $executive = $user->currentContract()?->category === StaffCategory::Executive;
-        $overtime = $executive ? ['25' => 0.0, '50' => 0.0, '100' => 0.0] : $this->overtimeHours($user, $start, $last);
+        if ($user->currentContract()?->category === StaffCategory::Executive) {
+            $overtime = ['25' => 0.0, '50' => 0.0, '100' => 0.0];
+        }
         // A disciplinary suspension (7.5) is unpaid too; attendance would also count those days as absent.
         $suspended = array_values(array_filter(DisciplinaryCase::suspendedDates($user, $first, $last), fn (string $day) => $leaves->isWorkingDay(Carbon::parse($day))));
         $unpaidLeave = $this->unpaidDays($user, $first, $last);
@@ -90,6 +96,9 @@ class PayslipCalculator
             'dependents' => min($dependents, (int) PayrollRates::get('family_deduction_max_persons', $start->year)),
             'overtime_hours' => $overtime,
             'overtime_from_attendance' => $overtime,
+            // Worked on public holidays the planning (7.10) includes.
+            'holiday_hours' => $holidayHours,
+            'holiday_from_attendance' => $holidayHours,
             'unpaid_days' => $unpaid,
             'unpaid_from_leave' => $unpaidLeave,
             // Other unpaid days HR decided: Paie sees how many, not why.
@@ -97,7 +106,7 @@ class PayslipCalculator
             'absent_days' => $absent,
             'absent_from_attendance' => $absent,
             // Which of the values above Paie changed by hand (kept on "Recalculer").
-            'adjusted' => ['overtime' => false, 'unpaid' => false, 'absent' => false],
+            'adjusted' => ['overtime' => false, 'holiday' => false, 'unpaid' => false, 'absent' => false],
             'bonuses' => [],
             'advances' => [],
             // Approved expense reports paid back this month: [report_id, label, amount] (PayrollRunController).
@@ -138,7 +147,7 @@ class PayslipCalculator
         if ($inputs === null) {
             return null;
         }
-        $figures = $this->compute([...$inputs, 'employed_days' => $inputs['month_days'], 'overtime_hours' => [], 'unpaid_days' => 0, 'absent_days' => 0], $month);
+        $figures = $this->compute([...$inputs, 'employed_days' => $inputs['month_days'], 'overtime_hours' => [], 'holiday_hours' => 0, 'unpaid_days' => 0, 'absent_days' => 0], $month);
 
         return round($figures['gross'] - $figures['deductions'], 2);
     }
@@ -193,8 +202,10 @@ class PayslipCalculator
             }
         }
         $overtime = $round(array_sum(array_column($overtimeLines, 'amount')));
+        $holidayHours = (float) ($inputs['holiday_hours'] ?? 0);
+        $holidayWork = $round($holidayHours * $hourly * $c['holiday_work_rate']);
 
-        $gross = $round($base + $seniority + $overtime + $taxableBonuses);
+        $gross = $round($base + $seniority + $overtime + $holidayWork + $taxableBonuses);
         $cnss = $round(min($gross, $c['cnss_ceiling']) * $c['cnss_employee_rate']);
         $amo = $round($gross * $c['amo_employee_rate']);
 
@@ -261,6 +272,9 @@ class PayslipCalculator
             'hourly_rate' => $round($hourly),
             'overtime_lines' => $overtimeLines,
             'overtime' => $overtime,
+            'holiday_hours' => $holidayHours,
+            'holiday_rate' => $round($hourly * $c['holiday_work_rate']),
+            'holiday_work' => $holidayWork,
             'gross' => $gross,
             'cnss' => $cnss,
             'cnss_base' => $round(min($gross, $c['cnss_ceiling'])),
@@ -399,20 +413,21 @@ class PayslipCalculator
         return (float) $this->attendance->totals($days)['absent_days'];
     }
 
-    /** @return array{25: float, 50: float, 100: float} Overtime hours clocked in the month (0 when attendance is not tracked). */
-    private function overtimeHours(User $user, Carbon $from, Carbon $to): array
+    /**
+     * Hours clocked in the month that are paid on top of the salary (0 when attendance is not tracked).
+     *
+     * @return array{0: array{25: float, 50: float, 100: float}, 1: float} Overtime by rate, and planned work on public holidays
+     */
+    private function clockedHours(User $user, Carbon $from, Carbon $to): array
     {
         $to = $to->copy()->min(today());
         if (! $this->attendance->isTracking($to) || $from->gt($to)) {
-            return ['25' => 0.0, '50' => 0.0, '100' => 0.0];
+            return [['25' => 0.0, '50' => 0.0, '100' => 0.0], 0.0];
         }
 
         $totals = $this->attendance->totals($this->attendance->days(collect([$user]), $from, $to)[$user->id] ?? []);
+        $hours = fn (string $key) => round($totals[$key] / 60, 2);
 
-        return [
-            '25' => round($totals['overtime_25'] / 60, 2),
-            '50' => round($totals['overtime_50'] / 60, 2),
-            '100' => round($totals['overtime_100'] / 60, 2),
-        ];
+        return [['25' => $hours('overtime_25'), '50' => $hours('overtime_50'), '100' => $hours('overtime_100')], $hours('holiday')];
     }
 }

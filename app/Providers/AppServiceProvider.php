@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Auth\CompanyUserProvider;
 use App\Models\Company;
 use App\Models\User;
+use App\Services\WorkPlanning;
 use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
 use App\Support\LeaveRules;
@@ -36,6 +37,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(LeaveRules::class);
         $this->app->scoped(PayrollRates::class);
         $this->app->scoped(CompanyHost::class);
+        $this->app->scoped(WorkPlanning::class);
     }
 
     /**

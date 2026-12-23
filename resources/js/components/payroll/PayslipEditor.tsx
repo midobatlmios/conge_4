@@ -16,6 +16,9 @@ export type LoanLine = { loan_id: number; label: string; balance: number; due: n
 export type PayslipInputs = {
     overtime_hours: Hours;
     overtime_from_attendance: Hours;
+    /** Hours worked on public holidays that the planning includes (7.10). */
+    holiday_hours: number;
+    holiday_from_attendance: number;
     unpaid_days: number;
     unpaid_from_leave: number;
     /** Unpaid days HR decided for another reason (none is given here). */
@@ -52,6 +55,7 @@ export default function PayslipEditor({ payslipId, name, inputs, presets, onClos
             '50': String(inputs.overtime_hours['50']),
             '100': String(inputs.overtime_hours['100']),
         },
+        holiday_hours: String(inputs.holiday_hours),
         bonuses: inputs.bonuses.map((b) => ({ ...b, amount: String(b.amount) })),
         advances: inputs.advances.map((a) => ({ ...a, amount: String(a.amount) })),
         loans: inputs.loans.map((loan) => ({ loan_id: loan.loan_id, amount: String(loan.amount) })),
@@ -112,8 +116,8 @@ export default function PayslipEditor({ payslipId, name, inputs, presets, onClos
                     </section>
 
                     <section className="space-y-3">
-                        <h3 className={sectionTitle}>{t('Heures supplémentaires')}</h3>
-                        <div className="grid grid-cols-3 gap-3">
+                        <h3 className={sectionTitle}>{t('Heures supplémentaires et jours fériés')}</h3>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                             {(['25', '50', '100'] as const).map((k) => (
                                 <div key={k} className="space-y-1">
                                     <Label htmlFor={`ot-${k}`}>+{k} % (h)</Label>
@@ -130,6 +134,21 @@ export default function PayslipEditor({ payslipId, name, inputs, presets, onClos
                                     </p>
                                 </div>
                             ))}
+                            <div className="space-y-1">
+                                <Label htmlFor="holiday-hours">{t('Férié travaillé (h)')}</Label>
+                                <Input
+                                    id="holiday-hours"
+                                    type="number"
+                                    min={0}
+                                    step="0.25"
+                                    value={data.holiday_hours}
+                                    onChange={(e) => setData('holiday_hours', e.target.value)}
+                                />
+                                <p className={hint}>
+                                    {t('Pointage :')} {inputs.holiday_from_attendance} h
+                                </p>
+                                {error('holiday_hours') && <p className="text-sm text-red-700 dark:text-red-400">{error('holiday_hours')}</p>}
+                            </div>
                         </div>
                     </section>
 

@@ -20,9 +20,11 @@ use App\Models\MedicalVisit;
 use App\Models\PersonalDataAccess;
 use App\Models\User;
 use App\Models\WorkAccident;
+use App\Models\WorkTeam;
 use App\Services\FinalSettlement;
 use App\Services\LeaveCalculator;
 use App\Services\OccupationalHealth;
+use App\Services\WorkPlanning;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -37,6 +39,20 @@ use Inertia\Response;
  */
 class EmployeeController extends Controller
 {
+    /** @return array{id: int, name: string, cycle: string|null}|null Their work team today (7.10) */
+    private function workTeam(User $user): ?array
+    {
+        $planning = app(WorkPlanning::class);
+        $team = WorkTeam::find($planning->teamOn($user->id, today()->toDateString()));
+        $current = $team === null ? null : ($planning->timeline($team->id, today()->toDateString())[0] ?? null);
+
+        return $team === null ? null : [
+            'id' => $team->id,
+            'name' => $team->name,
+            'cycle' => $current !== null && $current['from'] === today()->toDateString() ? $current['cycle'] : null,
+        ];
+    }
+
     public function show(Request $request, User $user): Response
     {
         PersonalDataAccess::record($request->user(), $user, 'view_file');
@@ -65,6 +81,7 @@ class EmployeeController extends Controller
             'isManager' => $user->isManager(),
             'delegations' => $user->delegationsGiven()->notOver()->with('delegate:id,name')->get()->map->present(),
             'nextLeave' => $this->nextLeave($user),
+            'workTeam' => $this->workTeam($user),
             'attestations' => $user->attestations()->with(['handler:id,name', 'revoker:id,name'])->latest()->get()->map->present(),
             'attestationTypes' => AttestationType::options(),
             'documentCategories' => DocumentCategory::options(),

@@ -6,6 +6,7 @@ use App\Enums\LeaveStatus;
 use App\Models\Demande;
 use App\Models\User;
 use App\Services\LeaveCalculator;
+use App\Services\WorkPlanning;
 use App\Support\LeaveRules;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -16,7 +17,8 @@ use Illuminate\Support\Collection;
  *
  * Definitions:
  * - Members of a department on a day: active employees in it, hired on or
- *   before that day. Employees without a department form their own group.
+ *   before that day; with a planning of their own (7.10), only when they are
+ *   to work that day. Employees without a department form their own group.
  * - Away: covered by leave of any type; a half day counts 0.5.
  * - Heatmap: accepted and pending leave (what is planned and asked for).
  *   Departments under 5 people are merged into « Autres ».
@@ -31,7 +33,7 @@ class TeamCoverage
 
     public const MONTHS = 3;
 
-    public function __construct(private readonly LeaveCalculator $calculator) {}
+    public function __construct(private readonly LeaveCalculator $calculator, private readonly WorkPlanning $planning) {}
 
     public function threshold(): int
     {
@@ -49,7 +51,7 @@ class TeamCoverage
         $to = $from->copy()->addMonthsNoOverflow(self::MONTHS)->subDay();
         $people = User::active()->with('department:id,name')->get();
         $leaves = $this->leaves($people, $from, $to, [...LeaveStatus::booked(), ...LeaveStatus::awaiting()]);
-        $days = $this->workingDays($from, $to);
+        [$days, $usual] = $this->workingDays($people, $from, $to);
 
         // Departments under MIN_GROUP people go into one « Autres » group.
         $groups = $people->groupBy(fn (User $user) => $user->department_id ?? 0)
@@ -72,10 +74,10 @@ class TeamCoverage
             'to' => $to->toDateString(),
             'threshold' => $threshold,
             'days' => array_map(fn (Carbon $day) => $day->toDateString(), $days),
-            'groups' => $groups->map(function (array $group) use ($days, $leaves, $threshold) {
+            'groups' => $groups->map(function (array $group) use ($days, $usual, $leaves, $threshold) {
                 $cells = [];
-                foreach ($days as $day) {
-                    $members = $group['members']->filter(fn (User $user) => $this->employedOn($user, $day));
+                foreach ($days as $i => $day) {
+                    $members = $group['members']->filter(fn (User $user) => $this->worksOn($user, $day, $usual[$i]));
                     $accepted = 0.0;
                     $pending = 0.0;
                     foreach ($members as $member) {
@@ -149,7 +151,7 @@ class TeamCoverage
                 if (! $calendar->isWorkingDay($day)) {
                     continue;
                 }
-                $present = $members->filter(fn (User $user) => $this->employedOn($user, $day));
+                $present = $members->filter(fn (User $user) => $this->worksOn($user, $day, true));
                 // The requester counts even before their hire date or when deactivated.
                 $total = $present->count() + ($present->contains('id', $owner?->id) ? 0 : 1);
                 $away = $this->weight($demande, $day);
@@ -205,18 +207,36 @@ class TeamCoverage
             - (($leave->end_half && $day->isSameDay($end)) ? 0.5 : 0.0);
     }
 
-    /** @return list<Carbon> Working days of the company calendar. */
-    private function workingDays(Carbon $from, Carbon $to): array
+    /**
+     * Working days of the company calendar, and the other days a team works on.
+     *
+     * @return array{0: list<Carbon>, 1: list<bool>} The days, and whether each is in the company calendar
+     */
+    private function workingDays(Collection $people, Carbon $from, Carbon $to): array
     {
         $calendar = $this->calculator->forSite(null);
-        $days = [];
+        $planned = $people->filter(fn (User $user) => $this->planning->hasOwnDays($user->id));
+        $days = $usual = [];
         for ($day = $from->copy(); $day->lte($to); $day->addDay()) {
-            if ($calendar->isWorkingDay($day)) {
+            $works = $calendar->isWorkingDay($day);
+            if ($works || $planned->contains(fn (User $user) => $this->worksOn($user, $day, false))) {
                 $days[] = $day->copy();
+                $usual[] = $works;
             }
         }
 
-        return $days;
+        return [$days, $usual];
+    }
+
+    /**
+     * Whether someone is to work that day.
+     *
+     * @param  bool  $usual  what holds for those without a planning of their own
+     */
+    private function worksOn(User $user, Carbon $day, bool $usual): bool
+    {
+        return $this->employedOn($user, $day)
+            && ($this->planning->hasOwnDays($user->id) ? $this->calculator->forUser($user)->isWorkingDay($day) : $usual);
     }
 
     private function employedOn(User $user, Carbon $day): bool

@@ -60,6 +60,8 @@ class PayrollRunController extends Controller
                 'inputs' => [
                     'overtime_hours' => $p->inputs['overtime_hours'],
                     'overtime_from_attendance' => $p->inputs['overtime_from_attendance'],
+                    'holiday_hours' => $p->inputs['holiday_hours'] ?? 0,
+                    'holiday_from_attendance' => $p->inputs['holiday_from_attendance'] ?? 0,
                     'unpaid_days' => $p->inputs['unpaid_days'] ?? 0,
                     'unpaid_from_leave' => $p->inputs['unpaid_from_leave'] ?? 0,
                     'unpaid_from_hr' => $p->inputs['unpaid_from_hr'] ?? 0,
@@ -73,8 +75,8 @@ class PayrollRunController extends Controller
                 'reduced' => collect($p->figures['loan_lines'] ?? [])->contains(fn (array $line) => $line['amount'] < $line['wanted'])
                     || collect($p->figures['benefit_lines'] ?? [])->contains(fn (array $line) => $line['amount'] < $line['due']),
                 'adjusted' => array_keys(array_filter($p->inputs['adjusted'] ?? ['overtime' => $p->inputs['overtime_adjusted'] ?? false])),
-                ...collect(['absence_deduction' => 0, 'taxable_bonuses' => 0, 'exempt_allowances' => 0, 'reimbursements' => 0, 'advances' => 0, 'benefits' => 0, ...$p->figures])
-                    ->only(['base', 'absence_deduction', 'seniority', 'overtime', 'taxable_bonuses', 'exempt_allowances', 'reimbursements', 'advances', 'gross', 'cnss', 'amo', 'benefits', 'ir', 'net', 'employer_total', 'cost', 'employed_days', 'month_days'])->all(),
+                ...collect(['absence_deduction' => 0, 'holiday_work' => 0, 'taxable_bonuses' => 0, 'exempt_allowances' => 0, 'reimbursements' => 0, 'advances' => 0, 'benefits' => 0, ...$p->figures])
+                    ->only(['base', 'absence_deduction', 'seniority', 'overtime', 'holiday_work', 'taxable_bonuses', 'exempt_allowances', 'reimbursements', 'advances', 'gross', 'cnss', 'amo', 'benefits', 'ir', 'net', 'employer_total', 'cost', 'employed_days', 'month_days'])->all(),
             ]),
             'missing' => $run && ! $run->isLocked() ? $this->withoutSalary($month) : [],
             // Expense reports approved since the payslips were calculated (7.3): "Recalculer" adds them.
@@ -126,6 +128,7 @@ class PayrollRunController extends Controller
             'overtime_hours.25' => ['required', 'numeric', 'min:0', 'max:300'],
             'overtime_hours.50' => ['required', 'numeric', 'min:0', 'max:300'],
             'overtime_hours.100' => ['required', 'numeric', 'min:0', 'max:300'],
+            'holiday_hours' => ['nullable', 'numeric', 'min:0', 'max:300'],
             'bonuses' => ['array', 'max:10'],
             'bonuses.*.label' => ['required', 'string', 'max:60'],
             'bonuses.*.amount' => ['required', 'numeric', 'min:0', 'max:1000000'],
@@ -139,16 +142,18 @@ class PayrollRunController extends Controller
             'loans.*.amount' => ['required', 'numeric', 'min:0', 'max:10000000'],
         ], [], [
             'unpaid_days' => 'jours sans solde', 'absent_days' => "jours d'absence",
-            'overtime_hours.25' => 'heures à +25 %', 'overtime_hours.50' => 'heures à +50 %', 'overtime_hours.100' => 'heures à +100 %',
+            'overtime_hours.25' => 'heures à +25 %', 'overtime_hours.50' => 'heures à +50 %', 'overtime_hours.100' => 'heures à +100 %', 'holiday_hours' => 'heures de jour férié',
             'bonuses.*.label' => 'libellé', 'bonuses.*.amount' => 'montant', 'advances.*.label' => 'libellé', 'advances.*.amount' => 'montant', 'loans.*.amount' => 'montant',
         ]);
 
         $inputs = $payslip->inputs;
         $inputs['overtime_hours'] = array_map(fn ($hours) => round((float) $hours, 2), $validated['overtime_hours']);
+        $inputs['holiday_hours'] = round((float) ($validated['holiday_hours'] ?? $inputs['holiday_hours'] ?? 0), 2);
         $inputs['unpaid_days'] = round((float) $validated['unpaid_days'], 1);
         $inputs['absent_days'] = round((float) $validated['absent_days'], 1);
         $inputs['adjusted'] = [
             'overtime' => $inputs['overtime_hours'] != ($inputs['overtime_from_attendance'] ?? []),
+            'holiday' => $inputs['holiday_hours'] != ($inputs['holiday_from_attendance'] ?? 0),
             'unpaid' => $inputs['unpaid_days'] != ($inputs['unpaid_from_leave'] ?? 0) + ($inputs['unpaid_from_hr'] ?? 0),
             'absent' => $inputs['absent_days'] != ($inputs['absent_from_attendance'] ?? 0),
         ];
@@ -314,7 +319,7 @@ class PayrollRunController extends Controller
                 $previous = $existing[$user->id]->inputs ?? null;
                 if ($previous) {
                     $adjusted = $previous['adjusted'] ?? ['overtime' => $previous['overtime_adjusted'] ?? false];
-                    foreach (['overtime' => 'overtime_hours', 'unpaid' => 'unpaid_days', 'absent' => 'absent_days'] as $flag => $key) {
+                    foreach (['overtime' => 'overtime_hours', 'holiday' => 'holiday_hours', 'unpaid' => 'unpaid_days', 'absent' => 'absent_days'] as $flag => $key) {
                         if (($adjusted[$flag] ?? false) && array_key_exists($key, $previous)) {
                             $inputs[$key] = $previous[$key];
                             $inputs['adjusted'][$flag] = true;

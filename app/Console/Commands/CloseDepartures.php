@@ -4,13 +4,14 @@ namespace App\Console\Commands;
 
 use App\Models\Company;
 use App\Models\Departure;
+use App\Models\WorkTeamMember;
 use App\Support\CurrentCompany;
 use Illuminate\Console\Command;
 
 /**
  * The night after an employee's last day (roadmap 7.1c): deactivates their
  * account (history kept, as with « Désactiver ») and ends their open
- * contract and benefit memberships on that day. Scheduled daily in routes/console.php.
+ * contract, benefit memberships and team on that day. Scheduled daily in routes/console.php.
  */
 class CloseDepartures extends Command
 {
@@ -54,6 +55,10 @@ class CloseDepartures extends Command
             // Their retirement and health plans stop the same day (7.8).
             $user->benefitMemberships()->whereDate('starts_on', '<=', $departure->last_day)->overlapping($departure->last_day->copy()->addDay()->toDateString(), null)
                 ->update(['ends_on' => $departure->last_day->toDateString()]);
+            // They leave their team, and nothing is planned for them any more (7.10).
+            $after = $departure->last_day->copy()->addDay()->toDateString();
+            WorkTeamMember::endFrom($user->id, $after);
+            $user->shiftChanges()->whereDate('date', '>=', $after)->get()->each->delete();
             $user->forceFill(['deactivated_at' => $departure->last_day->copy()->endOfDay()])->save();
             $closed++;
         }

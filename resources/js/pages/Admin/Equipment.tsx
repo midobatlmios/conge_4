@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { t } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArchiveRestore, ArchiveX, Handshake, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -420,7 +421,7 @@ function HandOverForm({
                                     </label>
                                     {chosen(item) && (
                                         <select
-                                            className={`${selectClass} w-auto`}
+                                            className={cn(selectClass, 'w-auto')}
                                             aria-label={t('État de :name', { name: item.name })}
                                             value={chosen(item)?.condition}
                                             onChange={(event) =>

@@ -1,6 +1,7 @@
 import {
     AttendanceDay,
     Correction,
+    departure,
     hours,
     overtimeTotal,
     Schedule,
@@ -20,9 +21,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import { intlLocale, t } from '@/lib/i18n';
-import { TYPE_CONGE_LABELS, TypeConge } from '@/lib/leave';
+import { TYPE_CONGE_LABELS, TypeConge, useLeaveRules } from '@/lib/leave';
 import { type BreadcrumbItem } from '@/types';
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { FormEvent, useState } from 'react';
 
 interface AttendanceProps {
@@ -109,6 +110,8 @@ function CorrectionForm({ day, onDone }: { day: AttendanceDay; onDone: () => voi
 export default function Attendance({ month, today, days, totals, schedule, corrections }: AttendanceProps) {
     const [fixing, setFixing] = useState<AttendanceDay | null>(null);
     const overtime = overtimeTotal(totals);
+    // Their own hours (a team, a changed day) instead of the company's.
+    const planned = useLeaveRules().planning !== null;
     // Days before tracking started (or after today) are left out.
     const visibleDays = days.filter((d) => d.status !== 'not_tracked' && d.status !== 'future');
     const pendingDates = new Set(corrections.filter((c) => c.status === 'pending').map((c) => c.date));
@@ -121,7 +124,15 @@ export default function Attendance({ month, today, days, totals, schedule, corre
                     <div>
                         <h1 className="text-2xl font-bold">{t('Mes pointages')}</h1>
                         <p className="text-muted-foreground mt-1 text-sm">
-                            {t('Horaires :')} {schedule.start}–{schedule.lunch_start} {t('et')} {schedule.lunch_end}–{schedule.end}
+                            {planned ? (
+                                <Link href="/planning" className="underline">
+                                    {t('Vos heures sont celles de votre planning')}
+                                </Link>
+                            ) : (
+                                <>
+                                    {t('Horaires :')} {schedule.start}–{schedule.lunch_start} {t('et')} {schedule.lunch_end}–{schedule.end}
+                                </>
+                            )}
                             {t('. Retard compté après')} {schedule.tolerance} {t('min.')}
                         </p>
                     </div>
@@ -202,16 +213,26 @@ export default function Attendance({ month, today, days, totals, schedule, corre
                                                     ? `${TYPE_CONGE_LABELS[day.leave as TypeConge] ?? t('Congé')}${day.leave_part && day.leave_part !== 'full' ? ' (demi-journée)' : ''}`
                                                     : null,
                                                 day.late ? t('Retard :minutes min', { minutes: day.late }) : null,
-                                                ot ? `H. sup. ${hours(ot)}` : null,
+                                                ot ? `${t('H. sup.')} ${hours(ot)}` : null,
+                                                day.holiday ? t('Jour férié travaillé : :hours', { hours: hours(day.holiday) }) : null,
                                                 day.source === 'correction' ? 'Corrigé' : null,
                                             ].filter(Boolean);
                                             const canFix =
                                                 !pendingDates.has(day.date) && ['absent', 'missing_out', 'present', 'not_yet'].includes(day.status);
                                             return (
                                                 <TableRow key={day.date} className={day.working_day ? '' : 'text-muted-foreground'}>
-                                                    <TableCell className="whitespace-nowrap first-letter:uppercase">{shortDay(day.date)}</TableCell>
+                                                    <TableCell className="whitespace-nowrap">
+                                                        <span className="block first-letter:uppercase">{shortDay(day.date)}</span>
+                                                        {day.shift && (
+                                                            <span className="text-muted-foreground block text-xs">
+                                                                {day.shift.name} <span dir="ltr">{day.shift.hours}</span>
+                                                            </span>
+                                                        )}
+                                                    </TableCell>
                                                     <TableCell className="tabular-nums">{day.clock_in ?? '—'}</TableCell>
-                                                    <TableCell className="tabular-nums">{day.clock_out ?? '—'}</TableCell>
+                                                    <TableCell className="whitespace-nowrap tabular-nums">
+                                                        {departure(day.clock_in, day.clock_out) ?? '—'}
+                                                    </TableCell>
                                                     <TableCell className="text-end tabular-nums">{hours(day.worked)}</TableCell>
                                                     <TableCell className="text-sm">
                                                         {STATUS_LABELS[day.status] && day.status !== 'present' && day.status !== 'leave' && (
@@ -254,7 +275,8 @@ export default function Attendance({ month, today, days, totals, schedule, corre
                                     <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                                         <span>
                                             <span className="font-medium">{frDate(c.date)}</span> · {c.clock_in}
-                                            {c.clock_out ? `–${c.clock_out}` : ''} · <span className="text-muted-foreground">{c.reason}</span>
+                                            {c.clock_out ? `–${departure(c.clock_in, c.clock_out)}` : ''} ·{' '}
+                                            <span className="text-muted-foreground">{c.reason}</span>
                                             {c.refusal_reason && (
                                                 <span className="block text-xs text-red-700 dark:text-red-400">
                                                     {t('Motif du refus :')} {c.refusal_reason}
