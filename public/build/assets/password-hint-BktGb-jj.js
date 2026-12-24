@@ -1,0 +1,1 @@
+import{j as t,t as e}from"./app-MD6Bt77K.js";function r({rules:n,id:i}){return n?t.jsx("p",{id:i,className:"text-muted-foreground text-xs",children:n.mixed?e("Au moins :min caractères, avec une majuscule, une minuscule et un chiffre.",{min:n.min}):e("Au moins :min caractères.",{min:n.min})}):null}export{r as P};

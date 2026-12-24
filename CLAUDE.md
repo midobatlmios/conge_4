@@ -108,6 +108,9 @@ README, DEPLOY.md, Admin guide in `pages/Help.tsx`, platform `Platform/Help` at 
   for every password field, never `min:8`. `LoginLock` locks by account, not IP. 2FA: `App\Services\TwoFactor` + `App\Support\Totp`; after the password the person stays a guest until
   `two-factor-challenge`. `EnforceAccountSecurity` sends expired passwords and missing required 2FA to where they are fixed (not support visits, not the demo). Never show a user's secret or
   codes to a support visit; `two_factor_*` stay in `User::$hidden`. Platform admins have no 2FA yet.
+- Excel import (T10): `EmployeeImport::check()` is the dry run and the only place that decides a row's `outcome` (create, update, unchanged, rejected); `import()` saves exactly that. A new check goes in `check()`
+  as a `problem(column, …)`, never in `import()`. An unchanged row writes nothing (no access log entry): compare values with `same()`, not `isDirty()` (encrypted fields always look dirty with
+  `APP_PREVIOUS_KEYS`). History: `EmployeeImportRun` (counts only); rejects files are personal data, deleted by `imports:prune`.
 - Access log (T3): `PersonalDataAccess::record()` is the only way to write it; `App\Services\AuditChain` numbers and chains entries per company (HMAC, key from `APP_KEY`),
   `audit_chains` holds each log's end. Never update or delete an entry (retention included), and never change what `AuditChain::hash()` / `seal()` cover: every existing log would look broken.
   `audit:verify` nightly; page and Excel (`AuditLogWorkbook`) for the Admin. `demande_events` is not chained (anonymization erases its contents).

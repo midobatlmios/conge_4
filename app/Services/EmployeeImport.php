@@ -10,30 +10,42 @@ use App\Enums\StaffCategory;
 use App\Http\Requests\Admin\UpdateEmployeeProfileRequest;
 use App\Models\Department;
 use App\Models\EmployeeProfile;
+use App\Models\EmploymentContract;
 use App\Models\PersonalDataAccess;
 use App\Models\Scopes\CompanyScope;
 use App\Models\User;
 use App\Support\LeaveRules;
+use BackedEnum;
 use Carbon\Carbon;
+use DateTimeInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /**
  * Imports employees from an Excel file (one row per employee): account and
- * record, personal data, and their current contract. check() reads the file
- * and lists every problem per row; import() saves everything only when there
- * is none (all or nothing). An employee already in the app (same e-mail, or
- * same matricule) is updated: filled cells overwrite, empty cells change nothing.
+ * record, personal data, and their current contract. check() is the dry run:
+ * it reads the file, saves nothing and gives every row one outcome (create,
+ * update, unchanged, rejected). import() saves exactly that, in one
+ * transaction, leaving the rejected rows out. An employee already in the app
+ * (same e-mail, or same matricule) is updated: filled cells overwrite, empty
+ * cells change nothing, and a row that changes nothing writes nothing, so the
+ * same file can be imported again.
+ *
+ * @phpstan-type Problem array{key: string, value: string, message: string}
  */
 class EmployeeImport
 {
@@ -88,13 +100,48 @@ class EmployeeImport
 
     public const MAX_ROWS = 500;
 
+    /** What an identifier typed as a number becomes: Excel has already rounded it. */
+    private const ROUNDED = '#NOMBRE';
+
     // ------------------------------------------------------------------ template
 
     /** @return string Path of the template (.xlsx): an empty "Employés" sheet, an example and instructions. */
     public function template(): string
     {
         $spreadsheet = new Spreadsheet;
-        $sheet = $spreadsheet->getActiveSheet()->setTitle('Employés');
+        $this->employeesSheet($spreadsheet->getActiveSheet());
+        $last = Coordinate::stringFromColumnIndex(count(self::COLUMNS));
+
+        $example = $spreadsheet->createSheet()->setTitle('Exemple');
+        $example->fromArray(array_map(fn (array $column) => $column[0], array_values(self::COLUMNS)), null, 'A1');
+        $example->fromArray([[
+            'Sara Bennani', 'sara.bennani@entreprise.ma', '01/09/2021', 'EMP-012', 'Commercial', 'Commerciale', 'mehdi.lahlou@entreprise.ma',
+            'Femme', '14/05/1992', 'Rabat', 'AB123456', '123456789', 'Marié(e)', '1', '12 rue des Orangers', 'Casablanca',
+            '06 12 34 56 78', 'sara@gmail.com', 'CIH Bank', '230780123456789012345623', 'Karim Bennani', 'Conjoint', '06 98 76 54 32',
+            'CDI', 'Employé', '01/09/2021', '', '12500', '4', '7,5',
+        ]], null, 'A2', true);
+        $example->getStyle("A1:{$last}1")->getFont()->setBold(true);
+
+        $help = $spreadsheet->createSheet()->setTitle("Mode d'emploi");
+        $help->fromArray([['Colonne', 'Obligatoire', 'Contenu']], null, 'A1');
+        $help->fromArray(array_map(fn (array $c) => [$c[0], $c[1] ? 'oui' : '', $c[2]], array_values(self::COLUMNS)), null, 'A2');
+        $help->setCellValue('E1', 'Une ligne par employé, dans la feuille « Employés ». Un employé déjà présent (même e-mail ou même matricule) est mis à jour : les cellules remplies remplacent, les cellules vides ne changent rien. Le même fichier peut être importé plusieurs fois : ce qui est déjà à jour n\'est pas modifié. Les comptes créés reçoivent une invitation pour choisir leur mot de passe. Vous démarrez en cours d\'année ? Remplissez les deux dernières colonnes : l\'application ajoute les jours acquis depuis le 1er janvier (1,5 par mois, plus l\'ancienneté) et donne le bon solde à chacun.');
+        $help->getStyle('A1:C1')->getFont()->setBold(true);
+        foreach (['A' => 28, 'B' => 12, 'C' => 60] as $column => $width) {
+            $help->getColumnDimension($column)->setWidth($width);
+        }
+
+        $spreadsheet->setActiveSheetIndex(0);
+        $path = tempnam(sys_get_temp_dir(), 'modele');
+        (new Xlsx($spreadsheet))->save($path);
+
+        return $path;
+    }
+
+    /** The « Employés » sheet: headings, text and date columns, lists of choices. */
+    private function employeesSheet(Worksheet $sheet): void
+    {
+        $sheet->setTitle('Employés');
         $keys = array_keys(self::COLUMNS);
         $last = Coordinate::stringFromColumnIndex(count($keys));
 
@@ -130,39 +177,17 @@ class EmployeeImport
         $sheet->getStyle("A1:{$last}1")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E5E7EB');
         $sheet->getStyle('A1:C1')->getFill()->getStartColor()->setRGB('FDE68A');
         $sheet->freezePane('B2');
-
-        $example = $spreadsheet->createSheet()->setTitle('Exemple');
-        $example->fromArray(array_map(fn (array $column) => $column[0], array_values(self::COLUMNS)), null, 'A1');
-        $example->fromArray([[
-            'Sara Bennani', 'sara.bennani@entreprise.ma', '01/09/2021', 'EMP-012', 'Commercial', 'Commerciale', 'mehdi.lahlou@entreprise.ma',
-            'Femme', '14/05/1992', 'Rabat', 'AB123456', '123456789', 'Marié(e)', '1', '12 rue des Orangers', 'Casablanca',
-            '06 12 34 56 78', 'sara@gmail.com', 'CIH Bank', '230780123456789012345623', 'Karim Bennani', 'Conjoint', '06 98 76 54 32',
-            'CDI', 'Employé', '01/09/2021', '', '12500', '4', '7,5',
-        ]], null, 'A2', true);
-        $example->getStyle("A1:{$last}1")->getFont()->setBold(true);
-
-        $help = $spreadsheet->createSheet()->setTitle("Mode d'emploi");
-        $help->fromArray([['Colonne', 'Obligatoire', 'Contenu']], null, 'A1');
-        $help->fromArray(array_map(fn (array $c) => [$c[0], $c[1] ? 'oui' : '', $c[2]], array_values(self::COLUMNS)), null, 'A2');
-        $help->setCellValue('E1', 'Une ligne par employé, dans la feuille « Employés ». Un employé déjà présent (même e-mail ou même matricule) est mis à jour : les cellules remplies remplacent, les cellules vides ne changent rien. Les comptes créés reçoivent une invitation pour choisir leur mot de passe. Vous démarrez en cours d\'année ? Remplissez les deux dernières colonnes : l\'application ajoute les jours acquis depuis le 1er janvier (1,5 par mois, plus l\'ancienneté) et donne le bon solde à chacun.');
-        $help->getStyle('A1:C1')->getFont()->setBold(true);
-        foreach (['A' => 28, 'B' => 12, 'C' => 60] as $column => $width) {
-            $help->getColumnDimension($column)->setWidth($width);
-        }
-
-        $spreadsheet->setActiveSheetIndex(0);
-        $path = tempnam(sys_get_temp_dir(), 'modele');
-        (new Xlsx($spreadsheet))->save($path);
-
-        return $path;
     }
 
     // ------------------------------------------------------------------ reading & checking
 
     /**
-     * Reads the first sheet and checks every row.
+     * The dry run: reads the first sheet, checks every row and says what the
+     * import would do with it. Nothing is saved.
      *
-     * @return array{rows: list<array<string, mixed>>, errors: int, creates: int, updates: int, new_departments: list<string>, file_error: ?string}
+     * "errors" counts the rejected rows: read = creates + updates + unchanged + errors.
+     *
+     * @return array{rows: list<array<string, mixed>>, read: int, errors: int, creates: int, updates: int, unchanged: int, new_departments: list<string>, file_error: ?string}
      */
     public function check(string $path, User $actor): array
     {
@@ -183,10 +208,10 @@ class EmployeeImport
         }
 
         $departments = Department::pluck('name', 'id')->mapWithKeys(fn ($name, $id) => [Str::lower(trim($name)) => $id]);
-        $byEmail = User::all()->keyBy(fn (User $u) => Str::lower($u->email));
-        $byMatricule = User::whereNotNull('matricule')->get()->keyBy(fn (User $u) => Str::lower($u->matricule));
-        $inFile = ['email' => [], 'matricule' => [], 'cin' => []];
-        $newDepartments = [];
+        $people = User::with(['profile', 'contracts'])->get();
+        $byEmail = $people->keyBy(fn (User $u) => Str::lower($u->email));
+        $byMatricule = $people->whereNotNull('matricule')->keyBy(fn (User $u) => Str::lower($u->matricule));
+        $inFile = ['email' => [], 'matricule' => [], 'cin' => [], 'person' => []];
         $checked = [];
 
         // References a manager can use: everyone in the app and every row of the file.
@@ -194,7 +219,7 @@ class EmployeeImport
         foreach ($rows as $row) {
             foreach (['email', 'matricule'] as $key) {
                 if (filled($row['values'][$key] ?? null)) {
-                    $fileRefs[Str::lower($row['values'][$key])] = $row['line'];
+                    $fileRefs[Str::lower($row['values'][$key])] ??= $row['line'];
                 }
             }
         }
@@ -208,63 +233,71 @@ class EmployeeImport
 
             // Account and record.
             if (blank($v['name'] ?? null)) {
-                $errors[] = 'Nom complet manquant.';
+                $errors[] = $this->problem('name', $v, 'Nom complet manquant.');
             }
             if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $errors[] = 'E-mail professionnel manquant ou invalide.';
+                $errors[] = $this->problem('email', $v, 'E-mail professionnel manquant ou invalide.');
             } elseif (isset($inFile['email'][$email])) {
-                $errors[] = "E-mail déjà présent ligne {$inFile['email'][$email]}.";
+                $errors[] = $this->problem('email', $v, "E-mail déjà présent ligne {$inFile['email'][$email]}.");
             } elseif (! isset($byEmail[$email]) && User::withoutGlobalScope(CompanyScope::class)->where('email', $email)->exists()) {
                 // An e-mail is unique across the platform; never say which company uses it.
-                $errors[] = 'Cet e-mail est déjà utilisé par un autre compte.';
+                $errors[] = $this->problem('email', $v, 'Cet e-mail est déjà utilisé par un autre compte.');
             }
-            $inFile['email'][$email] = $row['line'];
+            $inFile['email'][$email] ??= $row['line'];
 
             $existing = $byEmail[$email] ?? ($matricule !== '' ? $byMatricule[Str::lower($matricule)] ?? null : null);
-            if ($matricule !== '') {
+            if ($matricule === self::ROUNDED) {
+                $errors[] = $this->rounded('matricule', $v);
+            } elseif ($matricule !== '') {
                 $owner = $byMatricule[Str::lower($matricule)] ?? null;
                 if ($owner && $existing && ! $owner->is($existing)) {
-                    $errors[] = "Matricule {$matricule} déjà attribué à {$owner->name}.";
+                    $errors[] = $this->problem('matricule', $v, "Matricule {$matricule} déjà attribué à {$owner->name}.");
                 }
                 if (isset($inFile['matricule'][Str::lower($matricule)])) {
-                    $errors[] = "Matricule déjà présent ligne {$inFile['matricule'][Str::lower($matricule)]}.";
+                    $errors[] = $this->problem('matricule', $v, "Matricule déjà présent ligne {$inFile['matricule'][Str::lower($matricule)]}.");
                 }
-                $inFile['matricule'][Str::lower($matricule)] = $row['line'];
+                $inFile['matricule'][Str::lower($matricule)] ??= $row['line'];
+            }
+            // One row names them by e-mail, another by matricule: the second would overwrite the first.
+            if ($existing && isset($inFile['person'][$existing->id]) && $errors === []) {
+                $errors[] = $this->problem('email', $v, "Même employé que la ligne {$inFile['person'][$existing->id]} ({$existing->name}).");
+            }
+            if ($existing) {
+                $inFile['person'][$existing->id] ??= $row['line'];
             }
             if ($existing && ! $actor->canManageAccount($existing)) {
-                $errors[] = "{$existing->name} a un compte {$existing->role->label()} : à modifier à la main par un administrateur.";
+                $errors[] = $this->problem('email', $v, "{$existing->name} a un compte {$existing->role->label()} : à modifier à la main par un administrateur.");
             }
             if ($existing?->anonymized_at) {
-                $errors[] = 'Ce compte a été anonymisé.';
+                $errors[] = $this->problem('email', $v, 'Ce compte a été anonymisé.');
             }
 
             $hireDate = $this->date($v['hire_date'] ?? null);
             if ($hireDate === false) {
-                $errors[] = "Date d'embauche invalide (JJ/MM/AAAA).";
+                $errors[] = $this->problem('hire_date', $v, "Date d'embauche invalide (JJ/MM/AAAA).");
             } elseif ($hireDate === null && ! $existing?->hire_date) {
-                $errors[] = "Date d'embauche manquante.";
+                $errors[] = $this->problem('hire_date', $v, "Date d'embauche manquante.");
             }
 
             $departmentName = trim((string) ($v['department'] ?? ''));
-            if ($departmentName !== '' && ! isset($departments[Str::lower($departmentName)])) {
-                // The first spelling found is the one created.
-                $newDepartments[Str::lower($departmentName)] ??= $departmentName;
-            }
-
             $managerName = null;
+            $managerId = null;
+            $managerLine = null;
             if (filled($v['manager'] ?? null)) {
                 $ref = Str::lower(trim((string) $v['manager']));
                 $manager = $byEmail[$ref] ?? $byMatricule[$ref] ?? null;
                 if ($ref === $email || ($matricule !== '' && $ref === Str::lower($matricule)) || ($existing && $manager?->is($existing))) {
-                    $errors[] = 'Un employé ne peut pas être son propre responsable.';
-                } elseif ($manager && ! $manager->isActive()) {
-                    $errors[] = "Le responsable {$manager->name} n'est plus actif.";
+                    $errors[] = $this->problem('manager', $v, 'Un employé ne peut pas être son propre responsable.');
+                } elseif ($manager && ! $manager->isActive() && $existing?->manager_id !== $manager->id) {
+                    $errors[] = $this->problem('manager', $v, "Le responsable {$manager->name} n'est plus actif.");
                 } elseif ($manager) {
                     $managerName = $manager->name;
+                    $managerId = $manager->id;
                 } elseif (isset($fileRefs[$ref])) {
                     $managerName = 'ligne '.$fileRefs[$ref];
+                    $managerLine = $fileRefs[$ref];
                 } else {
-                    $errors[] = "Responsable « {$v['manager']} » introuvable (e-mail ou matricule).";
+                    $errors[] = $this->problem('manager', $v, "Responsable « {$v['manager']} » introuvable (e-mail ou matricule).");
                 }
             }
 
@@ -275,17 +308,19 @@ class EmployeeImport
                 $hash = EmployeeProfile::cinHash($profile['cin']);
                 $owner = EmployeeProfile::where('cin_hash', $hash)->when($existing, fn ($q) => $q->where('user_id', '!=', $existing->id))->with('user:id,name')->first();
                 if ($owner) {
-                    $errors[] = "CIN déjà enregistrée pour {$owner->user->name}.";
+                    $errors[] = $this->problem('cin', $v, "CIN déjà enregistrée pour {$owner->user->name}.");
                 } elseif (isset($inFile['cin'][$hash])) {
-                    $errors[] = "CIN déjà présente ligne {$inFile['cin'][$hash]}.";
+                    $errors[] = $this->problem('cin', $v, "CIN déjà présente ligne {$inFile['cin'][$hash]}.");
                 }
-                $inFile['cin'][$hash] = $row['line'];
+                $inFile['cin'][$hash] ??= $row['line'];
             }
 
             [$contract, $contractErrors] = $this->contract($v, $hireDate ?: $existing?->hire_date?->toDateString());
             $errors = [...$errors, ...$contractErrors];
-            if ($contract && $existing?->contracts()->exists()) {
-                $warnings[] = 'A déjà un contrat : le contrat du fichier est ignoré (à modifier sur sa fiche).';
+            if ($contract && $existing?->contracts->isNotEmpty()) {
+                if (! $existing->contracts->contains(fn (EmploymentContract $known) => $this->sameContract($known, $contract))) {
+                    $warnings[] = 'A déjà un contrat : le contrat du fichier est ignoré (à modifier sur sa fiche).';
+                }
                 $contract = null;
             }
 
@@ -295,10 +330,11 @@ class EmployeeImport
 
             $checked[] = [
                 'line' => $row['line'],
+                'values' => $v,
                 'name' => trim((string) ($v['name'] ?? '')),
                 'email' => $email,
                 'action' => $existing ? 'update' : 'create',
-                'existing_id' => $existing?->id,
+                'existing' => $existing,
                 'record' => array_filter([
                     'name' => trim((string) ($v['name'] ?? '')) ?: null,
                     'email' => $email ?: null,
@@ -307,7 +343,9 @@ class EmployeeImport
                     'hire_date' => $hireDate ?: null,
                 ], fn ($value) => $value !== null),
                 'department' => $departmentName ?: null,
-                'manager' => filled($v['manager'] ?? null) ? Str::lower(trim((string) $v['manager'])) : null,
+                'department_name' => $departmentName ?: null,
+                'manager_id' => $managerId,
+                'manager_line' => $managerLine,
                 'manager_name' => $managerName,
                 'profile' => $profile,
                 'contract' => $contract,
@@ -317,34 +355,198 @@ class EmployeeImport
             ];
         }
 
-        $actions = array_count_values(array_column($checked, 'action'));
+        $checked = $this->rejectManagerProblems($checked, $people);
+
+        $newDepartments = [];
+        foreach ($checked as $i => $row) {
+            $checked[$i] = $row = $this->withOutcome($row, $checked, $departments);
+            if ($row['outcome'] !== 'rejected' && $row['department'] && ! isset($departments[Str::lower($row['department'])])) {
+                // The first spelling found is the one created.
+                $newDepartments[Str::lower($row['department'])] ??= $row['department'];
+            }
+        }
+
+        $outcomes = array_count_values(array_column($checked, 'outcome'));
 
         return [
             'rows' => $checked,
-            'errors' => count(array_filter(array_column($checked, 'errors'))),
-            'creates' => $actions['create'] ?? 0,
-            'updates' => $actions['update'] ?? 0,
+            'read' => count($checked),
+            'errors' => $outcomes['rejected'] ?? 0,
+            'creates' => $outcomes['create'] ?? 0,
+            'updates' => $outcomes['update'] ?? 0,
+            'unchanged' => $outcomes['unchanged'] ?? 0,
             'new_departments' => array_values($newDepartments),
             'file_error' => null,
         ];
     }
 
     /**
-     * Saves everything, or nothing if any row has an error.
+     * What the page shows of a check: no personal data beyond the name and e-mail.
      *
-     * @return array{created: list<int>, updated: int, departments: int}
+     * @param  array<string, mixed>  $result  check()
+     * @return array<string, mixed>
+     */
+    public function present(array $result): array
+    {
+        return [...$result, 'rows' => array_map(fn (array $row) => [
+            ...array_intersect_key($row, array_flip(['line', 'name', 'email', 'outcome', 'department_name', 'manager_name', 'opening', 'warnings'])),
+            'changes' => array_map(fn (string $key) => self::COLUMNS[$key][0], $row['changes']),
+            'errors' => array_column($row['errors'], 'message'),
+        ], $result['rows'])];
+    }
+
+    /**
+     * Problems between rows: a manager who only exists in a rejected row
+     * rejects their team too (nobody is saved without the manager asked for),
+     * and managers who form a loop are rejected. Each rejection can cause
+     * others, so this repeats until nothing changes.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @param  Collection<int, User>  $people
+     * @return list<array<string, mixed>>
+     */
+    private function rejectManagerProblems(array $rows, Collection $people): array
+    {
+        $index = array_flip(array_column($rows, 'line'));
+        $person = fn (array $row) => $row['existing'] ? 'u'.$row['existing']->id : 'l'.$row['line'];
+        $current = $people->whereNotNull('manager_id')->mapWithKeys(fn (User $u) => ["u{$u->id}" => "u{$u->manager_id}"])->all();
+
+        do {
+            $rejected = [];
+            $managers = $current;
+            foreach ($rows as $i => $row) {
+                if ($row['errors'] !== []) {
+                    continue;
+                }
+                if ($row['manager_line'] && $rows[$index[$row['manager_line']]]['errors'] !== []) {
+                    $rejected[$i] = "Responsable rejeté (ligne {$row['manager_line']}) : corrigez d'abord cette ligne.";
+                } elseif ($row['manager_line']) {
+                    $managers[$person($row)] = $person($rows[$index[$row['manager_line']]]);
+                } elseif ($row['manager_id']) {
+                    $managers[$person($row)] = 'u'.$row['manager_id'];
+                }
+            }
+
+            foreach ($rows as $i => $row) {
+                if ($row['errors'] !== [] || isset($rejected[$i]) || (! $row['manager_line'] && ! $row['manager_id'])) {
+                    continue;
+                }
+                $start = $person($row);
+                $seen = [];
+                for ($at = $managers[$start] ?? null; $at !== null && $at !== $start && ! isset($seen[$at]); $at = $managers[$at] ?? null) {
+                    $seen[$at] = true;
+                }
+                if ($at === $start) {
+                    $rejected[$i] = "Les responsables forment une boucle autour de {$row['name']} : corrigez la colonne Responsable.";
+                }
+            }
+
+            foreach ($rejected as $i => $message) {
+                $rows[$i]['errors'][] = $this->problem('manager', $rows[$i]['values'], $message);
+            }
+        } while ($rejected !== []);
+
+        return $rows;
+    }
+
+    /**
+     * The row with its outcome, and for someone already in the app only the
+     * values that differ. Values are compared once decrypted: Eloquent's
+     * isDirty() calls every encrypted field changed while APP_PREVIOUS_KEYS is set.
+     *
+     * @param  array<string, mixed>  $row
+     * @param  list<array<string, mixed>>  $rows
+     * @param  Collection<string, int>  $departments  Lower-case name => id.
+     * @return array<string, mixed>
+     */
+    private function withOutcome(array $row, array $rows, Collection $departments): array
+    {
+        if ($row['errors'] !== []) {
+            return [...$row, 'outcome' => 'rejected', 'changes' => []];
+        }
+
+        $existing = $row['existing'];
+        if (! $existing) {
+            return [...$row, 'outcome' => 'create', 'changes' => []];
+        }
+
+        // A manager named by a new e-mail or matricule from the file may already be the right person.
+        if ($row['manager_line']) {
+            $manager = collect($rows)->firstWhere('line', $row['manager_line'])['existing'];
+            if ($manager) {
+                $row['manager_id'] = $manager->id;
+                $row['manager_line'] = null;
+            }
+        }
+
+        $row['record'] = array_filter($row['record'], fn ($value, $key) => ! $this->same($existing->{$key}, $value), ARRAY_FILTER_USE_BOTH);
+        $row['profile'] = array_filter($row['profile'], fn ($value, $key) => ! $this->same($existing->profile?->{$key}, $value), ARRAY_FILTER_USE_BOTH);
+        if ($row['department'] && $existing->department_id !== null && ($departments[Str::lower($row['department'])] ?? null) === $existing->department_id) {
+            $row['department'] = null;
+        }
+        if ($row['manager_id'] === $existing->manager_id) {
+            $row['manager_id'] = null;
+        }
+
+        $changes = array_values(array_filter([
+            ...array_keys($row['record']),
+            $row['department'] ? 'department' : null,
+            $row['manager_id'] || $row['manager_line'] ? 'manager' : null,
+            ...array_keys($row['profile']),
+            $row['contract'] ? 'contract_type' : null,
+            ...($row['opening'] ? array_filter(self::OPENING, fn (string $key) => filled($row['values'][$key] ?? null)) : []),
+        ]));
+
+        return [...$row, 'outcome' => $changes === [] ? 'unchanged' : 'update', 'changes' => $changes];
+    }
+
+    /** A stored value and one from the file (dates as Y-m-d, enums by value). */
+    private function same(mixed $stored, mixed $value): bool
+    {
+        $stored = match (true) {
+            $stored instanceof BackedEnum => $stored->value,
+            $stored instanceof DateTimeInterface => $stored->format('Y-m-d'),
+            default => $stored,
+        };
+
+        return $stored !== null && (string) $stored === (string) $value;
+    }
+
+    /** @param array<string, mixed> $contract  Columns left empty in the file are not compared. */
+    private function sameContract(EmploymentContract $known, array $contract): bool
+    {
+        return $known->type === $contract['type']
+            && $known->start_date->toDateString() === $contract['start_date']
+            && $known->end_date?->toDateString() === $contract['end_date']
+            && ($contract['category'] === null || $known->category === $contract['category'])
+            && ($contract['gross_salary'] === null || abs((float) $known->gross_salary - (float) $contract['gross_salary']) < 0.005);
+    }
+
+    /**
+     * Saves the accepted rows, all together or not at all. The file is checked
+     * again first: with more rejected rows than $accepted (what HR saw and
+     * agreed to leave out), nothing is saved.
+     *
+     * @return array{created: list<int>, updated: int, unchanged: int, departments: int, check: array<string, mixed>}
      *
      * @throws ValidationException
      */
-    public function import(string $path, User $actor): array
+    public function import(string $path, User $actor, int $accepted = 0): array
     {
         $result = $this->check($path, $actor);
 
-        if ($result['file_error'] || $result['errors'] > 0) {
-            throw ValidationException::withMessages(['file' => 'Le fichier contient des erreurs : corrigez-les puis importez-le à nouveau.']);
+        if ($result['file_error'] || $result['errors'] > $accepted) {
+            throw ValidationException::withMessages(['file' => $accepted > 0
+                ? 'De nouvelles lignes sont rejetées depuis la simulation : rien n\'a été enregistré, vérifiez le résultat ci-dessous.'
+                : 'Le fichier contient des erreurs : corrigez-les puis importez-le à nouveau.']);
+        }
+        if ($result['errors'] === $result['read']) {
+            throw ValidationException::withMessages(['file' => 'Aucune ligne valide à importer.']);
         }
 
-        return DB::transaction(function () use ($result, $actor) {
+        $rows = array_filter($result['rows'], fn (array $row) => in_array($row['outcome'], ['create', 'update'], true));
+
+        return DB::transaction(function () use ($result, $rows, $actor) {
             $departments = Department::pluck('id', 'name')->mapWithKeys(fn ($id, $name) => [Str::lower(trim($name)) => $id])->all();
             foreach ($result['new_departments'] as $name) {
                 $departments[Str::lower($name)] = Department::create(['name' => $name])->id;
@@ -353,13 +555,14 @@ class EmployeeImport
             $created = [];
             $users = [];
 
-            foreach ($result['rows'] as $row) {
-                $user = $row['existing_id'] ? User::findOrFail($row['existing_id']) : new User;
+            foreach ($rows as $row) {
+                $user = $row['existing'] ?? new User;
                 $record = $row['record'];
 
                 if (! $user->exists) {
-                    // No usable password until the invitation is used.
-                    $record += ['password' => Str::random(40), 'role' => Role::User, 'email_verified_at' => now()];
+                    // No usable password until the invitation is used: random and never
+                    // shown, so a cheap hash is safe (the normal one takes minutes for 500 rows).
+                    $record += ['password' => Hash::make(Str::random(40), ['rounds' => 4]), 'role' => Role::User, 'email_verified_at' => now()];
                 }
                 if ($row['opening']) {
                     $record += ['opening_year' => $row['opening']['year'], 'opening_carried_days' => $row['opening']['carried'], 'opening_taken_days' => $row['opening']['taken']];
@@ -376,21 +579,14 @@ class EmployeeImport
             }
 
             // Managers once everyone exists (a manager can be a row of the same file).
-            $lookup = [];
-            foreach (User::all() as $known) {
-                $lookup[Str::lower($known->email)] = $known;
-                if ($known->matricule) {
-                    $lookup[Str::lower($known->matricule)] = $known;
+            foreach ($rows as $row) {
+                $managerId = $row['manager_line'] ? $users[$row['manager_line']]->id : $row['manager_id'];
+                if ($managerId) {
+                    $users[$row['line']]->forceFill(['manager_id' => $managerId])->save();
                 }
             }
-            foreach ($result['rows'] as $row) {
-                if ($row['manager']) {
-                    $users[$row['line']]->forceFill(['manager_id' => $lookup[$row['manager']]->id])->save();
-                }
-            }
-            $this->refuseCycles(array_values($users));
 
-            foreach ($result['rows'] as $row) {
+            foreach ($rows as $row) {
                 $user = $users[$row['line']];
 
                 if ($row['profile'] !== []) {
@@ -408,41 +604,101 @@ class EmployeeImport
                 }
             }
 
-            return ['created' => $created, 'updated' => count($result['rows']) - count($created), 'departments' => count($result['new_departments'])];
+            return [
+                'created' => $created,
+                'updated' => $result['updates'],
+                'unchanged' => $result['unchanged'],
+                'departments' => count($result['new_departments']),
+                'check' => $result,
+            ];
         });
     }
 
     /**
-     * The problems of a checked file as an Excel report.
+     * The rejected rows as an Excel file: « Employés », those rows in the
+     * template's columns (the problem cells in red), to correct and import
+     * as it is; « Rejets », one line per problem.
      *
      * @param  array<string, mixed>  $result  check()
      */
-    public function report(array $result): string
+    public function rejects(array $result): string
     {
         $spreadsheet = new Spreadsheet;
-        $sheet = $spreadsheet->getActiveSheet()->setTitle('Erreurs');
-        $sheet->fromArray([['Ligne', 'Nom', 'E-mail', 'Erreurs', 'Remarques']], null, 'A1');
+        // First, because the import reads the first sheet.
+        $employees = $spreadsheet->getActiveSheet();
+        $this->employeesSheet($employees);
+        $sheet = $spreadsheet->createSheet()->setTitle('Rejets');
+        $sheet->fromArray([['Ligne', 'Nom', 'Colonne', 'Valeur', 'Motif']], null, 'A1');
+
+        $columns = array_flip(array_keys(self::COLUMNS));
         $line = 2;
+        $employeeLine = 2;
         foreach ($result['rows'] as $row) {
-            if ($row['errors'] === [] && $row['warnings'] === []) {
+            if ($row['errors'] === []) {
                 continue;
             }
-            $sheet->fromArray([[$row['line'], $row['name'], $row['email'], implode("\n", $row['errors']), implode("\n", $row['warnings'])]], null, "A{$line}");
-            $line++;
-        }
-        $sheet->getStyle('A1:E1')->getFont()->setBold(true);
-        $sheet->getStyle('D2:E'.max(2, $line - 1))->getAlignment()->setWrapText(true);
-        foreach (['A' => 8, 'B' => 26, 'C' => 32, 'D' => 70, 'E' => 50] as $column => $width) {
-            $sheet->getColumnDimension($column)->setWidth($width);
+            foreach ($columns as $key => $i) {
+                if (filled($row['values'][$key] ?? null)) {
+                    // As text: long numbers keep their digits, and nothing is run as a formula.
+                    $employees->setCellValueExplicit([$i + 1, $employeeLine], $this->shown($key, $row['values']), DataType::TYPE_STRING);
+                }
+            }
+            foreach ($row['errors'] as $problem) {
+                $cells = [(string) $row['line'], $row['name'], self::COLUMNS[$problem['key']][0], $problem['value'], $problem['message']];
+                foreach ($cells as $i => $cell) {
+                    $sheet->setCellValueExplicit([$i + 1, $line], $cell, $i === 0 ? DataType::TYPE_NUMERIC : DataType::TYPE_STRING);
+                }
+                $employees->getStyle([$columns[$problem['key']] + 1, $employeeLine])->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FECACA');
+                $line++;
+            }
+            $employeeLine++;
         }
 
-        $path = tempnam(sys_get_temp_dir(), 'erreurs');
+        $sheet->getStyle('A1:E1')->getFont()->setBold(true);
+        $sheet->getStyle('E2:E'.max(2, $line - 1))->getAlignment()->setWrapText(true);
+        foreach (['A' => 8, 'B' => 26, 'C' => 30, 'D' => 32, 'E' => 80] as $column => $width) {
+            $sheet->getColumnDimension($column)->setWidth($width);
+        }
+        $sheet->freezePane('A2');
+        $spreadsheet->setActiveSheetIndex(1);
+
+        $path = tempnam(sys_get_temp_dir(), 'rejets');
         (new Xlsx($spreadsheet))->save($path);
 
         return $path;
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @return Problem
+     */
+    private function problem(string $key, array $values, string $message): array
+    {
+        return ['key' => $key, 'value' => $this->shown($key, $values), 'message' => $message];
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @return Problem
+     */
+    private function rounded(string $key, array $values): array
+    {
+        return $this->problem($key, $values, self::COLUMNS[$key][0].' : saisissez-le en texte (Excel a arrondi le nombre).');
+    }
+
+    /**
+     * A cell as HR would type it (dates read as Y-m-d back to JJ/MM/AAAA).
+     *
+     * @param  array<string, mixed>  $values
+     */
+    private function shown(string $key, array $values): string
+    {
+        $value = (string) ($values[$key] ?? '');
+
+        return in_array($key, self::DATES, true) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $d) ? "{$d[3]}/{$d[2]}/{$d[1]}" : $value;
+    }
 
     /** @return list<array{line: int, values: array<string, mixed>}>|array{missing: list<string>} */
     private function read(string $path): array
@@ -478,7 +734,7 @@ class EmployeeImport
                     $value = ExcelDate::excelToDateTimeObject((float) $value)->format('Y-m-d');
                 } elseif (is_float($value) || is_int($value)) {
                     // A long identifier typed as a number lost its digits: flagged later.
-                    $value = in_array($key, self::TEXT, true) && abs($value) >= 1e15 ? '#NOMBRE' : (string) (is_float($value) && floor($value) == $value ? (int) $value : $value);
+                    $value = in_array($key, self::TEXT, true) && abs($value) >= 1e15 ? self::ROUNDED : (string) (is_float($value) && floor($value) == $value ? (int) $value : $value);
                 }
                 $values[$key] = is_string($value) ? trim($value) : $value;
             }
@@ -492,7 +748,7 @@ class EmployeeImport
         return $rows;
     }
 
-    /** @return array{0: array<string, mixed>, 1: list<string>} The profile fields filled in, and their errors. */
+    /** @return array{0: array<string, mixed>, 1: list<Problem>} The profile fields filled in, and their errors. */
     private function profile(array $v, ?User $existing): array
     {
         $errors = [];
@@ -502,8 +758,8 @@ class EmployeeImport
             if (blank($value)) {
                 continue;
             }
-            if ($value === '#NOMBRE') {
-                $errors[] = self::COLUMNS[$key][0].' : saisissez-le en texte (Excel a arrondi le nombre).';
+            if ($value === self::ROUNDED) {
+                $errors[] = $this->rounded($key, $v);
 
                 continue;
             }
@@ -534,14 +790,14 @@ class EmployeeImport
         $request = new UpdateEmployeeProfileRequest;
         $validator = Validator::make($data, array_intersect_key($request->rules(), $data), $request->messages(), $request->attributes());
         foreach ($validator->errors()->messages() as $key => $messages) {
-            $errors[] = self::COLUMNS[$key][0].' : '.$messages[0];
+            $errors[] = $this->problem($key, $v, self::COLUMNS[$key][0].' : '.$messages[0]);
             unset($data[$key]);
         }
 
         return [$data, $errors];
     }
 
-    /** @return array{0: ?array<string, mixed>, 1: list<string>} The contract to create (if any column is filled), and its errors. */
+    /** @return array{0: ?array<string, mixed>, 1: list<Problem>} The contract to create (if any column is filled), and its errors. */
     private function contract(array $v, ?string $hireDate): array
     {
         if (collect(self::CONTRACT)->every(fn ($key) => blank($v[$key] ?? null))) {
@@ -557,7 +813,7 @@ class EmployeeImport
             default => null,
         };
         if (! $type) {
-            $errors[] = 'Type de contrat manquant ou inconnu (CDI, CDD, ANAPEC, Stage).';
+            $errors[] = $this->problem('contract_type', $v, 'Type de contrat manquant ou inconnu (CDI, CDD, ANAPEC, Stage).');
         }
 
         $category = null;
@@ -569,28 +825,28 @@ class EmployeeImport
                 default => null,
             };
             if (! $category) {
-                $errors[] = 'Catégorie inconnue (Cadre, Employé, Ouvrier).';
+                $errors[] = $this->problem('contract_category', $v, 'Catégorie inconnue (Cadre, Employé, Ouvrier).');
             }
         }
 
         $start = filled($v['contract_start'] ?? null) ? $this->date($v['contract_start']) : $hireDate;
         $end = filled($v['contract_end'] ?? null) ? $this->date($v['contract_end']) : null;
         if (! $start) {
-            $errors[] = 'Début du contrat invalide.';
+            $errors[] = $this->problem('contract_start', $v, 'Début du contrat invalide.');
         }
         if ($end === false) {
-            $errors[] = 'Fin du contrat invalide.';
+            $errors[] = $this->problem('contract_end', $v, 'Fin du contrat invalide.');
         } elseif ($type?->requiresEndDate() && ! $end) {
-            $errors[] = "Fin du contrat obligatoire pour un {$type->label()}.";
+            $errors[] = $this->problem('contract_end', $v, "Fin du contrat obligatoire pour un {$type->label()}.");
         } elseif ($start && $end && $end < $start) {
-            $errors[] = 'La fin du contrat est avant son début.';
+            $errors[] = $this->problem('contract_end', $v, 'La fin du contrat est avant son début.');
         }
 
         $salary = null;
         if (filled($v['gross_salary'] ?? null)) {
             $salary = str_replace([' ', ','], ['', '.'], (string) $v['gross_salary']);
             if (! is_numeric($salary) || $salary < 0) {
-                $errors[] = 'Salaire brut invalide.';
+                $errors[] = $this->problem('gross_salary', $v, 'Salaire brut invalide.');
             }
         }
 
@@ -611,7 +867,7 @@ class EmployeeImport
      * The opening balance of an employee (if either column is filled), its errors and warnings.
      * It is given once, for the year of the switch: later years follow from the leave in the app.
      *
-     * @return array{0: ?array{year: int, carried: float, taken: float}, 1: list<string>, 2: list<string>}
+     * @return array{0: ?array{year: int, carried: float, taken: float}, 1: list<Problem>, 2: list<string>}
      */
     private function opening(array $v, ?User $existing, ?string $hireDate): array
     {
@@ -633,23 +889,29 @@ class EmployeeImport
             }
             $number = str_replace([' ', ','], ['', '.'], (string) $value);
             if (! is_numeric($number) || $number < 0 || fmod((float) $number * 2, 1.0) != 0.0) {
-                $errors[] = self::COLUMNS[$key][0].' : un nombre de jours positif, par demi-journée (ex. 7,5).';
+                $errors[] = $this->problem($key, $v, self::COLUMNS[$key][0].' : un nombre de jours positif, par demi-journée (ex. 7,5).');
             }
             $days[$key] = is_numeric($number) ? (float) $number : 0.0;
         }
 
+        // The same file again, even a year later: already there, nothing to give twice.
+        $filled = array_filter(self::OPENING, fn (string $key) => filled($v[$key] ?? null));
+        if ($errors === [] && $existing?->opening_year && collect($filled)->every(fn (string $key) => (float) $existing->{$key} === $days[$key])) {
+            return [null, [], []];
+        }
+
         [$carried, $taken] = [$days['opening_carried_days'], $days['opening_taken_days']];
         if ($existing && ($existing->created_at?->year < $year || ($existing->opening_year && $existing->opening_year !== $year))) {
-            $errors[] = "Solde d'ouverture : {$existing->name} utilise l'application depuis une année précédente, son solde y est déjà calculé.";
+            $errors[] = $this->problem('opening_taken_days', $v, "Solde d'ouverture : {$existing->name} utilise l'application depuis une année précédente, son solde y est déjà calculé.");
         }
         if ($carried > $max) {
-            $errors[] = "Report année précédente : au plus {$this->days($max)} jours.";
+            $errors[] = $this->problem('opening_carried_days', $v, "Report année précédente : au plus {$this->days($max)} jours.");
         }
         if ($carried > 0 && $hireDate && $hireDate >= "{$year}-01-01") {
-            $errors[] = "Report année précédente : embauché(e) cette année, il n'y a rien à reporter.";
+            $errors[] = $this->problem('opening_carried_days', $v, "Report année précédente : embauché(e) cette année, il n'y a rien à reporter.");
         }
         if ($taken > $max + $carried) {
-            $errors[] = 'Congés déjà pris : plus que les droits d\'une année et le report réunis.';
+            $errors[] = $this->problem('opening_taken_days', $v, 'Congés déjà pris : plus que les droits d\'une année et le report réunis.');
         }
         if ($errors !== []) {
             return [null, $errors, []];
@@ -698,23 +960,9 @@ class EmployeeImport
         return trim(preg_replace('/[^a-z0-9]+/', '_', Str::lower(Str::ascii(str_replace('*', '', $text)))), '_');
     }
 
-    /** @param list<User> $users  Refuses a file whose manager links loop. */
-    private function refuseCycles(array $users): void
-    {
-        foreach ($users as $user) {
-            $seen = [$user->id];
-            for ($manager = $user->manager_id ? User::find($user->manager_id) : null; $manager; $manager = $manager->manager_id ? User::find($manager->manager_id) : null) {
-                if (in_array($manager->id, $seen, true)) {
-                    throw ValidationException::withMessages(['file' => "Les responsables forment une boucle autour de {$user->name} : corrigez la colonne Responsable."]);
-                }
-                $seen[] = $manager->id;
-            }
-        }
-    }
-
     /** @return array<string, mixed> */
     private function fileError(string $message): array
     {
-        return ['rows' => [], 'errors' => 0, 'creates' => 0, 'updates' => 0, 'new_departments' => [], 'file_error' => $message];
+        return ['rows' => [], 'read' => 0, 'errors' => 0, 'creates' => 0, 'updates' => 0, 'unchanged' => 0, 'new_departments' => [], 'file_error' => $message];
     }
 }

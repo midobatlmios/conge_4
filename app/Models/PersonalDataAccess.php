@@ -55,6 +55,7 @@ class PersonalDataAccess extends Model
         'loan' => 'Prêt ou avance sur salaire',
         'income_summary' => 'Récapitulatif annuel des revenus (PDF)',
         'export' => 'Export des données',
+        'import_rejects' => 'Téléchargement des rejets d\'un import',
         // Absence patterns (10.2): the list of scores, then one employee's stops.
         'absence_patterns' => 'Consultation des absences répétées',
         'absence_pattern_detail' => 'Consultation des arrêts d\'un employé (absences répétées)',

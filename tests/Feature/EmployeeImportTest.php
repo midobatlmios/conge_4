@@ -157,8 +157,8 @@ test('every problem is reported per row, with a downloadable report', function (
         ->where('check.rows.2.errors', fn ($e) => collect($e)->contains('E-mail déjà présent ligne 3.') && collect($e)->contains('Un employé ne peut pas être son propre responsable.'))
         ->where('check.rows.3.errors.0', fn ($m) => str_contains($m, 'à modifier à la main')));
 
-    $report = $this->actingAs($rh)->get("/admin/import/{$token}/erreurs")->assertOk();
-    expect(IOFactory::load($report->getFile()->getPathname())->getSheet(0)->getHighestDataRow())->toBe(5);
+    $report = $this->actingAs($rh)->get("/admin/import/{$token}/rejets")->assertOk();
+    expect(IOFactory::load($report->getFile()->getPathname())->getSheetByName('Rejets')->toArray())->toContain(['3', 'Ali', 'CIN', 'BE123456', 'CIN déjà enregistrée pour '.EmployeeProfile::where('cin_hash', EmployeeProfile::cinHash('BE123456'))->sole()->user->name.'.']);
     expect($admin->fresh()->name)->not->toBe('Boss');
 });
 

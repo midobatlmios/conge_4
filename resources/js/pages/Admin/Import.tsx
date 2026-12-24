@@ -5,30 +5,36 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
-import { t } from '@/lib/i18n';
+import { intlLocale, t } from '@/lib/i18n';
 import { formatDays } from '@/lib/leave';
+import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Mail, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Info, Mail, Upload } from 'lucide-react';
 import { FormEvent, useRef, useState } from 'react';
+
+type Outcome = 'create' | 'update' | 'unchanged' | 'rejected';
+
+/** read = creates + updates + unchanged + errors (the rejected rows). */
+type Counts = { read: number; creates: number; updates: number; unchanged: number; errors: number };
+
+type Run = Counts & { id: number; date: string; user: string | null; file_name: string; has_rejects: boolean };
 
 type CheckedRow = {
     line: number;
     name: string;
     email: string;
-    action: 'create' | 'update';
-    department: string | null;
+    outcome: Outcome;
+    changes: string[];
+    department_name: string | null;
     manager_name: string | null;
     opening: { year: number; carried: number; taken: number } | null;
     errors: string[];
     warnings: string[];
 };
 
-type Check = {
+type Check = Counts & {
     rows: CheckedRow[];
-    errors: number;
-    creates: number;
-    updates: number;
     new_departments: string[];
     file_error: string | null;
 };
@@ -37,7 +43,10 @@ interface ImportProps {
     token: string | null;
     check: Check | null;
     columns: { heading: string; required: boolean; hint: string }[];
-    imported: { created: { id: number; name: string; email: string }[]; updated: number; departments: number } | null;
+    already_imported_at: string | null;
+    imported: { created: { id: number; name: string; email: string }[]; departments: number; run: Run } | null;
+    history: Run[];
+    keep_days: number;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -45,8 +54,51 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Import Excel', href: '/admin/import' },
 ];
 
-/** Import employees from Excel: template, check with errors per row, import (all or nothing), invitations. */
-export default function Import({ token, check, columns, imported }: ImportProps) {
+const OUTCOMES: { value: Outcome; count: keyof Counts; label: string; badge: string; className: string }[] = [
+    { value: 'create', count: 'creates', label: 'Créés', badge: 'Création', className: 'text-green-700 dark:text-green-400' },
+    { value: 'update', count: 'updates', label: 'Mis à jour', badge: 'Mise à jour', className: 'text-blue-700 dark:text-blue-400' },
+    { value: 'unchanged', count: 'unchanged', label: 'Déjà à jour', badge: 'Déjà à jour', className: 'text-muted-foreground' },
+    { value: 'rejected', count: 'errors', label: 'Rejetés', badge: 'Rejeté', className: 'text-red-700 dark:text-red-400' },
+];
+
+/** What became of the rows read; with onFilter, each outcome filters the table. */
+function Reconciliation({ counts, filter, onFilter }: { counts: Counts; filter?: Outcome | null; onFilter?: (outcome: Outcome | null) => void }) {
+    const tile = (key: string, label: string, count: number, className: string, value: Outcome | null) => {
+        const content = (
+            <>
+                <span className={cn('block text-xl font-semibold tabular-nums', className)}>{count}</span>
+                <span className="text-muted-foreground block text-xs">{label}</span>
+            </>
+        );
+
+        return onFilter ? (
+            <button
+                key={key}
+                type="button"
+                aria-pressed={filter === value}
+                onClick={() => onFilter(value)}
+                className={cn('hover:bg-muted rounded-md border px-3 py-2 text-start', filter === value && 'ring-ring ring-2')}
+            >
+                {content}
+            </button>
+        ) : (
+            <div key={key} className="rounded-md border px-3 py-2">
+                {content}
+            </div>
+        );
+    };
+
+    return (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {tile('read', t('Lignes lues'), counts.read, '', null)}
+            {OUTCOMES.map((outcome) => tile(outcome.value, t(outcome.label), counts[outcome.count], outcome.className, outcome.value))}
+        </div>
+    );
+}
+
+/** Import employees from Excel: template, dry run with the outcome of every row, import, invitations, history. */
+export default function Import({ token, check, columns, already_imported_at, imported, history, keep_days }: ImportProps) {
+    const [filter, setFilter] = useState<Outcome | null>(null);
     const upload = useForm<{ file: File | null }>({ file: null });
     const fileInput = useRef<HTMLInputElement>(null);
     const [importing, setImporting] = useState(false);
@@ -60,7 +112,7 @@ export default function Import({ token, check, columns, imported }: ImportProps)
 
     const confirm = () => {
         setImporting(true);
-        router.post(`/admin/import/${token}/confirm`, {}, { onFinish: () => setImporting(false) });
+        router.post(`/admin/import/${token}/confirm`, { rejected: check?.errors ?? 0 }, { onFinish: () => setImporting(false) });
     };
 
     const invite = (ids: number[]) => {
@@ -68,7 +120,9 @@ export default function Import({ token, check, columns, imported }: ImportProps)
         router.post('/admin/users/invite', { ids }, { preserveScroll: true, onFinish: () => setInviting(false) });
     };
 
-    const ready = check && !check.file_error && check.errors === 0;
+    const dateTime = (value: string) => new Date(value).toLocaleString(intlLocale(), { dateStyle: 'short', timeStyle: 'short' });
+    const valid = check ? check.read - check.errors : 0;
+    const rows = check?.rows.filter((row) => !filter || row.outcome === filter) ?? [];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -78,7 +132,7 @@ export default function Import({ token, check, columns, imported }: ImportProps)
                     <h1 className="text-2xl font-bold">{t('Importer des employés depuis Excel')}</h1>
                     <p className="text-muted-foreground mt-1 text-sm">
                         {t(
-                            "Une ligne par employé. Un employé déjà présent (même e-mail ou même matricule) est mis à jour ; les cellules vides ne changent rien. Rien n'est enregistré tant que le fichier contient des erreurs.",
+                            'Une ligne par employé. Un employé déjà présent (même e-mail ou même matricule) est mis à jour ; les cellules vides ne changent rien. Le même fichier peut être importé plusieurs fois sans créer de doublon.',
                         )}
                     </p>
                 </div>
@@ -91,29 +145,52 @@ export default function Import({ token, check, columns, imported }: ImportProps)
                     </div>
                 )}
 
-                {imported && imported.created.length > 0 && (
+                {imported && (
                     <Card>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2">
                                 <CheckCircle2 className="h-5 w-5 text-green-700 dark:text-green-400" /> {t('Import terminé')}
                             </CardTitle>
                             <CardDescription>
-                                {imported.created.length} {t('compte(s) créé(s),')} {imported.updated} {t('mis à jour')}
-                                {imported.departments > 0 ? t(', :p0 département(s) créé(s)', { p0: imported.departments }) : ''}
-                                {t(". Les nouveaux employés n'ont pas encore de mot de passe : envoyez-leur une invitation (lien valable 7 jours).")}
+                                {imported.run.file_name}
+                                {imported.departments > 0 ? t(', :p0 département(s) créé(s)', { p0: imported.departments }) : ''}.
+                                {imported.created.length > 0 &&
+                                    t(
+                                        " Les nouveaux employés n'ont pas encore de mot de passe : envoyez-leur une invitation (lien valable 7 jours).",
+                                    )}
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-3">
-                            <ul className="text-muted-foreground max-h-48 overflow-y-auto text-sm">
-                                {imported.created.map((user) => (
-                                    <li key={user.id}>
-                                        {user.name} · {user.email}
-                                    </li>
-                                ))}
-                            </ul>
-                            <Button onClick={() => invite(imported.created.map((user) => user.id))} disabled={inviting}>
-                                <Mail className="me-2 h-4 w-4" /> {t('Envoyer les invitations')}
-                            </Button>
+                            <Reconciliation counts={imported.run} />
+                            {imported.run.has_rejects && (
+                                <div className="flex flex-col gap-2 rounded-md border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-900 sm:flex-row sm:items-center sm:justify-between dark:border-orange-900 dark:bg-orange-950 dark:text-orange-200">
+                                    <p>
+                                        {t(
+                                            ":count ligne(s) rejetée(s) n'ont pas été importées : corrigez-les dans le fichier des rejets, puis envoyez ce fichier.",
+                                            { count: imported.run.errors },
+                                        )}
+                                    </p>
+                                    <Button variant="outline" asChild>
+                                        <a href={`/admin/import/historique/${imported.run.id}/rejets`}>
+                                            <Download className="me-2 h-4 w-4" /> {t('Fichier des rejets')}
+                                        </a>
+                                    </Button>
+                                </div>
+                            )}
+                            {imported.created.length > 0 && (
+                                <>
+                                    <ul className="text-muted-foreground max-h-48 overflow-y-auto text-sm">
+                                        {imported.created.map((user) => (
+                                            <li key={user.id}>
+                                                {user.name} · {user.email}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                    <Button onClick={() => invite(imported.created.map((user) => user.id))} disabled={inviting}>
+                                        <Mail className="me-2 h-4 w-4" /> {t('Envoyer les invitations')}
+                                    </Button>
+                                </>
+                            )}
                         </CardContent>
                     </Card>
                 )}
@@ -137,7 +214,9 @@ export default function Import({ token, check, columns, imported }: ImportProps)
                     <Card>
                         <CardHeader>
                             <CardTitle>{t('2. Envoyer le fichier')}</CardTitle>
-                            <CardDescription>{t('Le fichier est vérifié ligne par ligne avant tout enregistrement.')}</CardDescription>
+                            <CardDescription>
+                                {t("Une simulation montre d'abord ce que l'import fera de chaque ligne : rien n'est enregistré.")}
+                            </CardDescription>
                         </CardHeader>
                         <CardContent>
                             <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
@@ -150,7 +229,7 @@ export default function Import({ token, check, columns, imported }: ImportProps)
                                     required
                                 />
                                 <Button type="submit" disabled={upload.processing}>
-                                    <Upload className="me-2 h-4 w-4" /> {t('Vérifier')}
+                                    <Upload className="me-2 h-4 w-4" /> {t('Simuler')}
                                 </Button>
                             </form>
                             <InputError message={upload.errors.file} className="mt-2" />
@@ -172,32 +251,43 @@ export default function Import({ token, check, columns, imported }: ImportProps)
                     <Card>
                         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                             <div className="space-y-1.5">
-                                <CardTitle>{t('3. Vérification')}</CardTitle>
+                                <CardTitle>{t('3. Simulation')}</CardTitle>
                                 <CardDescription>
-                                    {check.rows.length} {t('ligne(s) :')} {check.creates} {t('création(s),')} {check.updates} {t('mise(s) à jour')}
-                                    {check.new_departments.length > 0
-                                        ? t(', nouveaux départements : :p0', { p0: check.new_departments.join(', ') })
-                                        : ''}
-                                    .
+                                    {t("Rien n'est encore enregistré.")}
+                                    {check.new_departments.length > 0 &&
+                                        ' ' + t('Départements à créer : :names.', { names: check.new_departments.join(', ') })}
                                 </CardDescription>
                             </div>
                             <div className="flex flex-wrap gap-2">
                                 {check.errors > 0 && (
                                     <Button variant="outline" asChild>
-                                        <a href={`/admin/import/${token}/erreurs`}>
-                                            <Download className="me-2 h-4 w-4" /> {t("Rapport d'erreurs")}
+                                        <a href={`/admin/import/${token}/rejets`}>
+                                            <Download className="me-2 h-4 w-4" /> {t('Fichier des rejets')}
                                         </a>
                                     </Button>
                                 )}
-                                <Button onClick={confirm} disabled={!ready || importing}>
-                                    {importing ? t('Import en cours…') : `Importer ${check.rows.length} employé(s)`}
+                                <Button onClick={confirm} disabled={valid === 0 || importing}>
+                                    {importing
+                                        ? t('Import en cours…')
+                                        : check.errors > 0
+                                          ? t('Importer les :count ligne(s) valides', { count: valid })
+                                          : t('Importer :count employé(s)', { count: valid })}
                                 </Button>
                             </div>
                         </CardHeader>
                         <CardContent className="space-y-3">
+                            <Reconciliation counts={check} filter={filter} onFilter={setFilter} />
+                            {already_imported_at && (
+                                <p className="text-muted-foreground flex items-center gap-2 text-sm">
+                                    <Info className="h-4 w-4 shrink-0" />
+                                    {t('Ce fichier a déjà été importé le :date.', { date: dateTime(already_imported_at) })}
+                                </p>
+                            )}
                             {check.errors > 0 ? (
                                 <p className="text-sm text-red-700 dark:text-red-400">
-                                    {check.errors} {t("ligne(s) à corriger dans le fichier, puis envoyez-le à nouveau. Rien n'a été enregistré.")}
+                                    {t(
+                                        'Corrigez le fichier et envoyez-le à nouveau, ou importez les lignes valides : les lignes rejetées ne seront pas enregistrées et resteront dans le fichier des rejets.',
+                                    )}
                                 </p>
                             ) : (
                                 <p className="text-sm text-green-700 dark:text-green-400">{t('Aucune erreur : vous pouvez importer.')}</p>
@@ -208,7 +298,7 @@ export default function Import({ token, check, columns, imported }: ImportProps)
                                         <TableRow>
                                             <TableHead>{t('Ligne')}</TableHead>
                                             <TableHead>{t('Employé')}</TableHead>
-                                            <TableHead>{t('Action')}</TableHead>
+                                            <TableHead>{t('Résultat')}</TableHead>
                                             <TableHead>{t('Département')}</TableHead>
                                             <TableHead>{t('Responsable')}</TableHead>
                                             <TableHead>{t('Solde d’ouverture')}</TableHead>
@@ -216,7 +306,7 @@ export default function Import({ token, check, columns, imported }: ImportProps)
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {check.rows.map((row) => (
+                                        {rows.map((row) => (
                                             <TableRow key={row.line} className={row.errors.length > 0 ? 'bg-red-50/60 dark:bg-red-950/30' : ''}>
                                                 <TableCell className="tabular-nums">{row.line}</TableCell>
                                                 <TableCell>
@@ -224,9 +314,12 @@ export default function Import({ token, check, columns, imported }: ImportProps)
                                                     <div className="text-muted-foreground text-xs">{row.email}</div>
                                                 </TableCell>
                                                 <TableCell>
-                                                    <Badge variant="outline">{row.action === 'create' ? t('Création') : t('Mise à jour')}</Badge>
+                                                    <Badge variant="outline">{t(OUTCOMES.find((o) => o.value === row.outcome)!.badge)}</Badge>
+                                                    {row.changes.length > 0 && (
+                                                        <div className="text-muted-foreground mt-1 max-w-48 text-xs">{row.changes.join(', ')}</div>
+                                                    )}
                                                 </TableCell>
-                                                <TableCell>{row.department ?? '—'}</TableCell>
+                                                <TableCell>{row.department_name ?? '—'}</TableCell>
                                                 <TableCell>{row.manager_name ?? '—'}</TableCell>
                                                 <TableCell className="text-xs">
                                                     {row.opening ? (
@@ -258,6 +351,63 @@ export default function Import({ token, check, columns, imported }: ImportProps)
                                     </TableBody>
                                 </Table>
                             </div>
+                        </CardContent>
+                    </Card>
+                )}
+
+                {history.length > 0 && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{t('Derniers imports')}</CardTitle>
+                            <CardDescription>
+                                {t('Les fichiers de rejets contiennent des données personnelles : ils sont supprimés après :days jours.', {
+                                    days: keep_days,
+                                })}
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>{t('Date')}</TableHead>
+                                        <TableHead>{t('Fichier')}</TableHead>
+                                        <TableHead>{t('Par')}</TableHead>
+                                        <TableHead className="text-end">{t('Lignes lues')}</TableHead>
+                                        {OUTCOMES.map((outcome) => (
+                                            <TableHead key={outcome.value} className="text-end">
+                                                {t(outcome.label)}
+                                            </TableHead>
+                                        ))}
+                                        <TableHead>{t('Rejets')}</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {history.map((run) => (
+                                        <TableRow key={run.id}>
+                                            <TableCell className="whitespace-nowrap">{dateTime(run.date)}</TableCell>
+                                            <TableCell className="max-w-56 truncate" title={run.file_name}>
+                                                {run.file_name}
+                                            </TableCell>
+                                            <TableCell>{run.user ?? '—'}</TableCell>
+                                            <TableCell className="text-end tabular-nums">{run.read}</TableCell>
+                                            {OUTCOMES.map((outcome) => (
+                                                <TableCell key={outcome.value} className="text-end tabular-nums">
+                                                    {run[outcome.count]}
+                                                </TableCell>
+                                            ))}
+                                            <TableCell>
+                                                {run.has_rejects ? (
+                                                    <a href={`/admin/import/historique/${run.id}/rejets`} className="underline">
+                                                        {t('Télécharger')}
+                                                    </a>
+                                                ) : (
+                                                    '—'
+                                                )}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
                         </CardContent>
                     </Card>
                 )}

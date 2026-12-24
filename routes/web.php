@@ -380,7 +380,8 @@ Route::middleware(['auth', 'verified', 'role:admin,rh'])->prefix('admin')->name(
     Route::get('/import', [EmployeeImportController::class, 'index'])->name('import.index');
     Route::get('/import/modele', [EmployeeImportController::class, 'template'])->name('import.template');
     Route::post('/import', [EmployeeImportController::class, 'upload'])->name('import.upload');
-    Route::get('/import/{token}/erreurs', [EmployeeImportController::class, 'report'])->name('import.report');
+    Route::get('/import/{token}/rejets', [EmployeeImportController::class, 'rejects'])->name('import.rejects');
+    Route::get('/import/historique/{run}/rejets', [EmployeeImportController::class, 'pastRejects'])->name('import.history.rejects');
     Route::post('/import/{token}/confirm', [EmployeeImportController::class, 'confirm'])->name('import.confirm');
     Route::post('/users/invite', [EmployeeImportController::class, 'invite'])->name('users.invite');
 

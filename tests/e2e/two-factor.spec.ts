@@ -23,6 +23,8 @@ async function passwordStep(page: Page): Promise<void> {
 }
 
 test('two-step sign-in: set up, sign in with a code, then with a recovery code, turn off', async ({ browser }) => {
+    // Five sign-ins in a row: about 30 s, the default limit, on a slow machine.
+    test.setTimeout(90_000);
     const page = await signIn(browser, 'manager');
     await page.goto('/settings/two-factor');
     await page.getByLabel('Mot de passe actuel').fill('password');

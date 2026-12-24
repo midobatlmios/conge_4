@@ -17,6 +17,7 @@ use App\Models\Department;
 use App\Models\Departure;
 use App\Models\DisciplinaryCase;
 use App\Models\EmployeeDocument;
+use App\Models\EmployeeImportRun;
 use App\Models\EmploymentContract;
 use App\Models\EquipmentAssignment;
 use App\Models\EquipmentHandover;
@@ -120,6 +121,7 @@ function companyARecords(CompanyPeople $a): array
         Departure::class => Departure::create(['user_id' => $employee->id, 'reason' => 'demission', 'notified_on' => '2026-06-01', 'last_day' => '2026-06-30']),
         DisciplinaryCase::class => $case,
         HrFile::class => $case->files()->create(['original_name' => 'a.pdf', 'path' => 'companies/1/hr-files/a.pdf', 'mime_type' => 'application/pdf', 'size' => 1]),
+        EmployeeImportRun::class => EmployeeImportRun::create(['user_id' => $hr->id, 'file_name' => 'a.xlsx', 'file_hash' => str_repeat('a', 64), 'read_count' => 1, 'created_count' => 0, 'updated_count' => 0, 'unchanged_count' => 0, 'rejected_count' => 1, 'rejects_path' => 'companies/1/imports/rejets/a.xlsx']),
         EquipmentItem::class => $item,
         EquipmentHandover::class => $handover,
         EquipmentAssignment::class => $handover->assignments()->create(['equipment_item_id' => $item->id, 'condition_out' => 'bon']),

@@ -51,6 +51,13 @@ Schedule::command('departures:close')
     ->withoutOverlapping()
     ->onOneServer();
 
+// Excel imports (T10): files never confirmed, and rejected rows kept for correction, hold personal data.
+Schedule::command('imports:prune')
+    ->dailyAt('01:30')
+    ->timezone(config('conge.reminders.timezone'))
+    ->withoutOverlapping()
+    ->onOneServer();
+
 // The access logs (T3): a log changed outside the app is reported (Sentry).
 // After the demo's rebuild and the closed accounts' deletion.
 Schedule::command('audit:verify')

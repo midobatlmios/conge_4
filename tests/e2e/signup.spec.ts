@@ -42,7 +42,7 @@ test('sign-up → new company → import → invitation → leave request', asyn
         .join('\n')
         .replace('’', "'");
     await admin.getByLabel('Fichier Excel').setInputFiles({ name: 'equipe.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
-    await admin.getByRole('button', { name: 'Vérifier' }).click();
+    await admin.getByRole('button', { name: 'Simuler' }).click();
     await admin.getByRole('button', { name: 'Importer 2 employé(s)' }).click();
     await admin.getByRole('button', { name: 'Envoyer les invitations' }).click();
 

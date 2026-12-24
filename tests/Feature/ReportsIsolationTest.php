@@ -75,8 +75,8 @@ test('an import file only works inside the company that uploaded it', function (
     parse_str(parse_url($redirect, PHP_URL_QUERY), $query);
     $token = $query['fichier'];
 
-    $this->get("/admin/import/{$token}/erreurs")->assertOk();
-    $this->assertNotFoundFor($this->b->hr, "/admin/import/{$token}/erreurs");
+    $this->get("/admin/import/{$token}/rejets")->assertOk();
+    $this->assertNotFoundFor($this->b->hr, "/admin/import/{$token}/rejets");
     $this->actingAs($this->b->hr)->post("/admin/import/{$token}/confirm")->assertNotFound();
     expect(User::withoutGlobalScopes()->where('email', 'nouveau@atlas.test')->exists())->toBeFalse();
 });
