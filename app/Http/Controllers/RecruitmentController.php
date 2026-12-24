@@ -20,7 +20,6 @@ use App\Support\CurrentCompany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -371,7 +370,7 @@ class RecruitmentController extends Controller
         $message = "{$employee->name} est embauché(e) : compte, dossier et contrat créés.";
         if ($validated['invite'] ?? false) {
             try {
-                $employee->notify(new EmployeeInvitation(Password::broker('invitations')->createToken($employee)));
+                $employee->notify(EmployeeInvitation::to($employee));
                 $employee->forceFill(['invited_at' => now()])->save();
                 $message .= ' Invitation envoyée.';
             } catch (TransportExceptionInterface $e) {

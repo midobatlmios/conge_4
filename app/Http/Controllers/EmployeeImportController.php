@@ -8,7 +8,6 @@ use App\Services\EmployeeImport;
 use App\Support\CurrentCompany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -104,7 +103,7 @@ class EmployeeImportController extends Controller
             }
 
             try {
-                $user->notify(new EmployeeInvitation(Password::broker('invitations')->createToken($user)));
+                $user->notify(EmployeeInvitation::to($user));
                 $user->forceFill(['invited_at' => now()])->save();
                 $sent++;
             } catch (TransportExceptionInterface $e) {

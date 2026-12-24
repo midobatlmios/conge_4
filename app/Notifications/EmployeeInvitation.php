@@ -3,9 +3,13 @@
 namespace App\Notifications;
 
 use App\Models\CompanySetting;
+use App\Models\User;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\Password;
+use LogicException;
 
 /** Welcome e-mail with a link to choose a password (valid 7 days). */
 class EmployeeInvitation extends Notification
@@ -13,6 +17,19 @@ class EmployeeInvitation extends Notification
     use Queueable;
 
     public function __construct(private readonly string $token) {}
+
+    /** An invitation with a new link for this account. */
+    public static function to(User $user): self
+    {
+        $broker = Password::broker('invitations');
+
+        // Laravel only promises the interface, which cannot create a token.
+        if (! $broker instanceof PasswordBroker) {
+            throw new LogicException('The "invitations" password broker cannot create tokens.');
+        }
+
+        return new self($broker->createToken($user));
+    }
 
     /** @return list<string> */
     public function via(object $notifiable): array
