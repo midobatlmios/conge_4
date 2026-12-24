@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { initializeTheme } from './hooks/use-appearance';
 import { applyLocale, Locale } from './lib/i18n';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Gestion des Congés';
+const appName = import.meta.env.VITE_APP_NAME || 'Tadbir RH';
 
 // Installable app (PWA). Only in the built app: in `npm run dev` it would get in the way of hot reload.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

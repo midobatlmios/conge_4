@@ -72,7 +72,7 @@ class PrivacyController extends Controller
                 'candidates' => $due['candidates']->count(),
             ],
             // The platform's support (8.32): allowed until, and its last visits.
-            'support' => [
+            'supportAccess' => [
                 'until' => ($company = app(CurrentCompany::class)->get())->allowsSupportAccess() ? $company->support_access_until->toIso8601String() : null,
                 'days' => SupportAccessController::DAYS,
                 'visits' => PersonalDataAccess::query()

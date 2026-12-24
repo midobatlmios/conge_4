@@ -2,6 +2,8 @@
 
 use App\Support\CompanyHost;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use Tests\Concerns\TwoCompanies;
 
 /* 8.24: the bare domain is the public site; a company's subdomain opens the app. */
@@ -22,6 +24,19 @@ test('the bare domain shows the public site with the prices', function () {
         ->where('domain', config('app.domain'))
         // No company here: its name and colors never show.
         ->where('brand.name', null));
+});
+
+test('the product name comes from the settings: no page writes it', function () {
+    config(['app.name' => 'Autre nom']);
+    $this->get(platformUrl('/'))->assertInertia(fn ($page) => $page->where('name', 'Autre nom'));
+
+    // app.tsx and ssr.tsx only have it as a fallback for the tab title (VITE_APP_NAME).
+    $pages = collect(File::allFiles([resource_path('js'), resource_path('views'), app_path()]))
+        ->reject(fn ($file) => in_array($file->getRelativePathname(), ['app.tsx', 'ssr.tsx'], true))
+        ->filter(fn ($file) => Str::contains($file->getContents(), ['Tadbir RH', 'Gestion des Congés']))
+        ->map(fn ($file) => $file->getRelativePathname());
+
+    expect($pages->all())->toBe([]);
 });
 
 test('the public site opens in the visitor\'s language', function () {
@@ -93,7 +108,7 @@ test('every tool named on the home page is a feature of the app', function () {
     }
 });
 
-/* 9.3: "Excel ou Gestion des Congés": the six topics of the roadmap, and no competitor named. */
+/* 9.3: "Excel ou Tadbir RH": the six topics of the roadmap, and no competitor named. */
 
 test('the Excel comparison covers its topics and names no competitor', function () {
     $home = file_get_contents(resource_path('js/pages/Site/Home.tsx'));
@@ -120,6 +135,36 @@ test('the employee strip shows its three phone screenshots', function () {
         ->toContain("shot: 'payslips'");
 });
 
+/* 9.11: the other modules: a tile each, then the smaller features; pages that exist, real pictures, three languages. */
+
+test('every module named on the home page exists, with its picture and its translations', function () {
+    $home = file_get_contents(resource_path('js/pages/Site/Home.tsx'));
+    $modules = Illuminate\Support\Str::betweenFirst($home, 'const MODULES', "\n];");
+    $others = Illuminate\Support\Str::betweenFirst($home, 'const ALSO_INCLUDED', "\n];");
+
+    foreach (['Formation et compétences', 'Notes de frais', 'Prêts et avances', 'Arrivées et départs', 'Santé au travail', 'Matériel'] as $module) {
+        expect($modules)->toContain("name: '{$module}'");
+    }
+
+    preg_match_all("/route: '([a-z.\-]+)'/", $modules.$others, $routes);
+    expect($routes[1])->toHaveCount(12);
+    foreach ([...$routes[1], 'planning.index', 'planning.pdf'] as $route) {
+        expect(Illuminate\Support\Facades\Route::has($route))->toBeTrue("Route {$route} is gone: update the modules.");
+    }
+
+    preg_match_all('#/images/site/([\w-]+\.jpg)#', $home, $pictures);
+    expect($pictures[1])->toContain('planning.jpg')->toContain('module-competences.jpg');
+    foreach (array_unique($pictures[1]) as $file) {
+        expect(public_path("images/site/{$file}"))->toBeFile();
+    }
+
+    preg_match_all("/(?:name|text|alt): '([^']+)'/u", $modules.$others, $texts);
+    foreach (['en', 'ar'] as $locale) {
+        $known = json_decode(file_get_contents(resource_path("js/lang/{$locale}.json")), true);
+        expect(array_values(array_diff($texts[1], array_keys($known))))->toBe([]);
+    }
+});
+
 /* 9.7: « Pour votre secteur »: four sectors, each tab tied to a feature that exists and its real screen. */
 
 test('every sector tab shows a feature that exists', function () {
@@ -129,7 +174,7 @@ test('every sector tab shows a feature that exists', function () {
         expect($home)->toContain("sector: '{$sector}'");
     }
 
-    preg_match_all("/route: '([a-z.\-]+)'/", $home, $routes);
+    preg_match_all("/route: '([a-z.\-]+)'/", Illuminate\Support\Str::betweenFirst($home, 'const SECTORS', "\n];"), $routes);
     expect($routes[1])->toHaveCount(4);
     foreach ($routes[1] as $route) {
         expect(Illuminate\Support\Facades\Route::has($route))->toBeTrue("Route {$route} is gone: update the sector tabs.");

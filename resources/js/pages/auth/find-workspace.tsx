@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
 
-/** Sign-in on the bare domain: each company signs in on its own address (atlas.conge.ma). */
+/** Sign-in on the bare domain: each company signs in on its own address (atlas.tadbir-rh.ma). */
 export default function FindWorkspace({ domain }: { domain: string }) {
     const { data, setData, post, processing, errors } = useForm({ workspace: '' });
 

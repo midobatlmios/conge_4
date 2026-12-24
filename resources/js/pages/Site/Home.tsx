@@ -42,12 +42,14 @@ interface Props {
 /**
  * Screenshots of the demo company (Atlas Distribution, `demo:reset`) in
  * public/images/site, taken at 1440 x 900 (x1.5). To renew them, sign in as
- * admin@atlas-demo.test and capture the same pages.
+ * admin@atlas-demo.test and capture the same pages. The `module-*` ones are pieces
+ * of a screen (x2), from the app's own phone layout when they stand in a narrow tile.
  */
 const SHOTS = {
     overview: { src: '/images/site/app-overview.jpg', width: 2160, height: 1350 },
     calendar: { src: '/images/site/calendrier.jpg', width: 1770, height: 1110 },
     attendance: { src: '/images/site/pointage.jpg', width: 1770, height: 1110 },
+    planning: { src: '/images/site/planning.jpg', width: 1767, height: 1110 },
     indicators: { src: '/images/site/indicateurs.jpg', width: 1770, height: 1110 },
     reviews: { src: '/images/site/evaluations.jpg', width: 1770, height: 1110 },
     recruitment: { src: '/images/site/recrutement.jpg', width: 1770, height: 1110 },
@@ -56,6 +58,15 @@ const SHOTS = {
     leaveRequest: { src: '/images/site/employe-demande.jpg', width: 780, height: 1688 },
     clockIn: { src: '/images/site/employe-pointage.jpg', width: 780, height: 1688 },
     payslips: { src: '/images/site/employe-bulletins.jpg', width: 780, height: 1688 },
+    skills: { src: '/images/site/module-competences.jpg', width: 1676, height: 830 },
+    skillsPhone: { src: '/images/site/module-competences-mobile.jpg', width: 648, height: 618 },
+    expenses: { src: '/images/site/module-frais.jpg', width: 602, height: 570 },
+    loans: { src: '/images/site/module-prets.jpg', width: 622, height: 628 },
+    departure: { src: '/images/site/module-departs.jpg', width: 1412, height: 676 },
+    departurePhone: { src: '/images/site/module-departs-mobile.jpg', width: 602, height: 678 },
+    health: { src: '/images/site/module-sante.jpg', width: 1412, height: 612 },
+    healthPhone: { src: '/images/site/module-sante-mobile.jpg', width: 602, height: 528 },
+    equipment: { src: '/images/site/module-materiel.jpg', width: 602, height: 568 },
 };
 
 type Shot = (typeof SHOTS)[keyof typeof SHOTS];
@@ -102,6 +113,22 @@ function PhoneFrame({ alt, shot = SHOTS.phone, className = '' }: { alt: string; 
     );
 }
 
+/** A line of a list, with the site's check mark. */
+function CheckedItem({ children }: { children: ReactNode }) {
+    return (
+        <li className="flex items-start gap-3">
+            <span
+                className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full"
+                style={{ backgroundColor: `${ACCENT}14`, color: ACCENT }}
+                aria-hidden
+            >
+                <Check className="size-3.5" strokeWidth={3} />
+            </span>
+            <span>{children}</span>
+        </li>
+    );
+}
+
 /** One module: what it does in a few lines, next to the real screen. */
 function Feature({
     id,
@@ -135,16 +162,7 @@ function Feature({
                     <p className="text-muted-foreground mt-4 text-lg text-pretty">{text}</p>
                     <ul className="mt-8 grid gap-3.5">
                         {points.map((point) => (
-                            <li key={point} className="flex items-start gap-3">
-                                <span
-                                    className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full"
-                                    style={{ backgroundColor: `${ACCENT}14`, color: ACCENT }}
-                                    aria-hidden
-                                >
-                                    <Check className="size-3.5" strokeWidth={3} />
-                                </span>
-                                <span>{point}</span>
-                            </li>
+                            <CheckedItem key={point}>{point}</CheckedItem>
                         ))}
                     </ul>
                 </div>
@@ -172,7 +190,7 @@ function SpacePreview({ domain }: { domain: string }) {
                     AD
                 </span>
                 <span className="text-sm font-semibold" style={{ color }}>
-                    Atlas Distribution · {t('Congés & RH')}
+                    Atlas Distribution · {t('Espace RH')}
                 </span>
                 <span className="bg-background text-muted-foreground mt-3 w-full rounded-md border px-3 py-2 text-xs">{t('Adresse e-mail')}</span>
                 <span className="bg-background text-muted-foreground w-full rounded-md border px-3 py-2 text-xs">{t('Mot de passe')}</span>
@@ -267,7 +285,7 @@ function Pricing({ prices }: { prices: Props['prices'] }) {
                     </button>
                 ))}
                 <ul className="text-muted-foreground grid gap-2 text-sm sm:col-span-2 lg:col-span-1 xl:col-span-2">
-                    {['Les huit modules inclus', 'Seuls les employés actifs du mois comptent', 'Pas de frais d’installation'].map((line) => (
+                    {['Tous les modules inclus', 'Seuls les employés actifs du mois comptent', 'Pas de frais d’installation'].map((line) => (
                         <li key={line} className="flex items-center gap-2">
                             <Check className="size-4 shrink-0" style={{ color: ACCENT }} aria-hidden />
                             {t(line)}
@@ -375,6 +393,121 @@ const TOOLS: { icon: LucideIcon; name: string; text: string }[] = [
         text: 'Chacun voit ses congés dans son agenda, et le manager ceux de son équipe, par un lien d’abonnement (iCal).',
     },
 ];
+
+/**
+ * « Les autres modules » (9.11): each one opens a working page (`route`, checked by
+ * PublicSiteTest) and shows a piece of that page. `phone` takes over on phones,
+ * where the wide piece could not be read.
+ */
+const MODULES: {
+    name: string;
+    text: string;
+    route: string;
+    shot: keyof typeof SHOTS;
+    alt: string;
+    phone?: { shot: keyof typeof SHOTS; alt?: string };
+}[] = [
+    {
+        name: 'Formation et compétences',
+        text: 'Le plan de l’année avec son budget et ses sessions, les besoins notés en entretien annuel, et le niveau de chacun dans chaque compétence.',
+        route: 'admin.skills.index',
+        shot: 'skills',
+        alt: 'Matrice des compétences : le niveau de chaque employé, de débutant à expert',
+        phone: { shot: 'skillsPhone' },
+    },
+    {
+        name: 'Notes de frais',
+        text: 'L’employé joint la photo du justificatif, son responsable puis les RH valident. Le montant accepté s’ajoute au bulletin suivant.',
+        route: 'admin.expenses.manage',
+        shot: 'expenses',
+        alt: 'Deux notes de frais en attente : une chez les RH, une chez le responsable',
+    },
+    {
+        name: 'Prêts et avances',
+        text: 'Retenus sur les bulletins jusqu’au remboursement complet. Pour un prêt, la retenue ne dépasse jamais un dixième du salaire net.',
+        route: 'admin.loans.index',
+        shot: 'loans',
+        alt: 'Le prêt d’un employé : part déjà remboursée et reste à rembourser',
+    },
+    {
+        name: 'Arrivées et départs',
+        text: 'Les tâches de chacun à l’arrivée comme au départ. Le solde de tout compte est calculé ; le certificat de travail et le reçu sortent en PDF.',
+        route: 'admin.lifecycle.index',
+        shot: 'departure',
+        alt: 'Solde de tout compte : salaire au prorata, congés non pris, prime et total',
+        phone: { shot: 'departurePhone', alt: 'Liste de départ : qui fait quoi avant le dernier jour' },
+    },
+    {
+        name: 'Santé au travail',
+        text: 'Les visites médicales à prévoir, par date, et les étapes à suivre après un accident du travail. L’aptitude est notée, jamais un diagnostic.',
+        route: 'admin.health.index',
+        shot: 'health',
+        alt: 'Visites médicales à prévoir : une en retard, une avant la fin du mois, une avec rendez-vous',
+        phone: { shot: 'healthPhone' },
+    },
+    {
+        name: 'Matériel',
+        text: 'Qui a quel ordinateur, badge ou véhicule, et depuis quand, avec un bon de remise à signer. La liste de départ attend que tout soit rendu.',
+        route: 'admin.equipment.index',
+        shot: 'equipment',
+        alt: 'Matériel remis : le badge d’un employé qui a quitté l’entreprise, et les clés de l’entrepôt',
+    },
+];
+
+/** Smaller features, named only; `route` as above. */
+const ALSO_INCLUDED: { name: string; route: string }[] = [
+    { name: 'Contrats et documents, avec un rappel avant l’échéance', route: 'admin.overview' },
+    { name: 'Attestations vérifiables par QR code', route: 'attestations.verify' },
+    { name: 'Retraite complémentaire (CIMR) et mutuelle', route: 'admin.benefits.index' },
+    { name: 'Dossiers disciplinaires, vus des RH et de l’administrateur seulement', route: 'admin.discipline.index' },
+    { name: 'Couverture des équipes et prévision des absences', route: 'admin.coverage.index' },
+    { name: 'Organigramme de l’entreprise', route: 'org-chart' },
+];
+
+/** A piece of a real screen (x2), at about the size it has in the app: readable, never blurred. */
+function ScreenPiece({ shot, alt, className = '' }: { shot: Shot; alt: string; className?: string }) {
+    return (
+        <img
+            src={shot.src}
+            width={shot.width}
+            height={shot.height}
+            alt={alt}
+            loading="lazy"
+            decoding="async"
+            className={`mx-auto h-auto w-full rounded-lg border shadow-sm ${className}`}
+            style={{ maxWidth: shot.width * 0.55 }}
+        />
+    );
+}
+
+/** Wide and narrow tiles in turn: 2 + 1, 1 + 2, 2 + 1. On tablets the last one lies on its side, so no hole is left. */
+function ModuleTiles() {
+    const t = useT();
+
+    return (
+        <ul className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {MODULES.map(({ name, text, shot, alt, phone }) => (
+                <li
+                    key={name}
+                    className={`bg-muted/40 flex flex-col gap-6 rounded-xl border p-5 sm:p-6 ${
+                        phone
+                            ? 'md:col-span-2'
+                            : 'md:max-lg:last:col-span-2 md:max-lg:last:flex-row md:max-lg:last:items-center md:max-lg:last:*:flex-1'
+                    }`}
+                >
+                    <div>
+                        <h3 className="text-lg font-semibold">{t(name)}</h3>
+                        <p className="text-muted-foreground mt-1.5 text-sm text-pretty">{t(text)}</p>
+                    </div>
+                    <div className="mt-auto">
+                        {phone && <ScreenPiece shot={SHOTS[phone.shot]} alt={t(phone.alt ?? alt)} className="sm:hidden" />}
+                        <ScreenPiece shot={SHOTS[shot]} alt={t(alt)} className={phone ? 'max-sm:hidden' : ''} />
+                    </div>
+                </li>
+            ))}
+        </ul>
+    );
+}
 
 /**
  * « Pour votre secteur » (9.7): one real need per sector, met by a feature that
@@ -508,16 +641,7 @@ function SectorTabs({ address }: { address: (path: string) => string }) {
                     <p className="text-muted-foreground mt-4 text-lg text-pretty">{t(sector.text)}</p>
                     <ul className="mt-6 grid gap-3">
                         {sector.points.map((point) => (
-                            <li key={point} className="flex items-start gap-3">
-                                <span
-                                    className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full"
-                                    style={{ backgroundColor: `${ACCENT}14`, color: ACCENT }}
-                                    aria-hidden
-                                >
-                                    <Check className="size-3.5" strokeWidth={3} />
-                                </span>
-                                <span>{t(point)}</span>
-                            </li>
+                            <CheckedItem key={point}>{t(point)}</CheckedItem>
                         ))}
                     </ul>
                 </div>
@@ -603,12 +727,14 @@ export default function Home({ prices, domain, demoUrl }: Props) {
 
     return (
         <SiteLayout>
-            <Head title={t('Congés, pointage et paie pour les PME marocaines')}>
+            <Head title={t('Logiciel RH pour les PME marocaines')}>
                 <meta
                     name="description"
-                    content={t('Congés, pointage, paie, évaluations et recrutement dans un seul espace à votre nom. 50 DH par employé et par mois.')}
+                    content={t(
+                        'Congés, pointage, planning, paie, recrutement, formation et évaluations dans un seul espace à votre nom. 50 DH par employé et par mois.',
+                    )}
                 />
-                <meta property="og:title" content={t('Congés, pointage et paie pour les PME marocaines')} />
+                <meta property="og:title" content={t('Toute la gestion RH des PME marocaines, dans un seul espace')} />
                 <meta property="og:image" content="/images/site/app-overview.jpg" />
             </Head>
 
@@ -625,7 +751,7 @@ export default function Home({ prices, domain, demoUrl }: Props) {
                             {t('Logiciel RH en ligne pour les entreprises au Maroc')}
                         </span>
                         <h1 className="max-w-4xl text-4xl font-semibold tracking-tight text-balance md:text-6xl rtl:leading-[1.3]">
-                            {t('Congés, pointage et paie pour les PME marocaines')}
+                            {t('Toute la gestion RH des PME marocaines, dans un seul espace')}
                         </h1>
                         <p className="text-muted-foreground max-w-2xl text-lg text-pretty md:text-xl">
                             {t(
@@ -735,6 +861,28 @@ export default function Home({ prices, domain, demoUrl }: Props) {
             />
 
             <Feature
+                eyebrow={t('Planning des équipes')}
+                title={t('Qui travaille quand, en 2×8, en 3×8 ou de nuit')}
+                text={t(
+                    'Donnez un cycle à une équipe et son planning se remplit. Cliquez sur un jour pour changer les heures d’une personne : elle est prévenue.',
+                )}
+                points={[
+                    t('Pointage, heures supplémentaires, congés et paie suivent les heures de chacun.'),
+                    t('Horaires du Ramadan donnés du premier au dernier jour, puis retour aux heures habituelles.'),
+                    t('Limites du Code du travail rappelées : 44 h par semaine, 10 h par jour, un repos de 24 h.'),
+                    t('Planning de la semaine en PDF, à afficher sur le lieu de travail.'),
+                ]}
+                picture={
+                    <BrowserFrame
+                        shot={SHOTS.planning}
+                        address={address('/planning')}
+                        alt={t('Planning de la semaine par équipe : matin, après-midi, repos et absences')}
+                    />
+                }
+            />
+
+            <Feature
+                reverse
                 eyebrow={t('Paie et indicateurs')}
                 title={t('La paie du mois préparée à partir des pointages et des contrats')}
                 text={t('Le service paie prépare les bulletins, les RH les valident, puis chaque employé retrouve le sien dans son espace.')}
@@ -754,7 +902,6 @@ export default function Home({ prices, domain, demoUrl }: Props) {
             />
 
             <Feature
-                reverse
                 eyebrow={t('Recrutement et évaluations')}
                 title={t('Du candidat à l’employé, sans ressaisir le dossier')}
                 text={t(
@@ -774,6 +921,23 @@ export default function Home({ prices, domain, demoUrl }: Props) {
                     />
                 }
             />
+
+            {/* The other modules (9.11): a piece of each one's own screen, then the smaller features by name. */}
+            <section id="autres-modules" className="scroll-mt-16 border-t">
+                <div className="mx-auto max-w-6xl px-5 py-20 md:px-8 md:py-28">
+                    <h2 className={sectionHead}>{t('Les autres modules, sans supplément')}</h2>
+                    <p className="text-muted-foreground mt-4 max-w-2xl text-lg">
+                        {t('Ils suivent chaque employé, du premier jour au solde de tout compte.')}
+                    </p>
+                    <ModuleTiles />
+                    <h3 className="mt-12 text-lg font-semibold">{t('Également inclus')}</h3>
+                    <ul className="mt-5 grid gap-x-8 gap-y-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                        {ALSO_INCLUDED.map(({ name }) => (
+                            <CheckedItem key={name}>{t(name)}</CheckedItem>
+                        ))}
+                    </ul>
+                </div>
+            </section>
 
             {/* Pour votre secteur (9.7): one real need per sector, with the screen that meets it. */}
             <section id="secteurs" className="bg-muted/40 scroll-mt-16 border-y">

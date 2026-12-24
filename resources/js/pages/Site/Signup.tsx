@@ -102,7 +102,7 @@ export default function Signup({ domain, prices }: Props) {
                     <ul className="text-muted-foreground mt-2 grid gap-2 text-sm">
                         {[
                             single ? 'Votre espace à vous, à vos couleurs' : 'Votre adresse à vous, à vos couleurs',
-                            'Les huit modules inclus',
+                            'Tous les modules inclus',
                             'Payé par employé actif, au mois ou à l’année',
                         ].map((line) => (
                             <li key={line} className="flex items-center gap-2">

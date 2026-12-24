@@ -93,7 +93,7 @@ class AppManifestController extends Controller
     public static function shortName(CompanySetting $company): string
     {
         if (! $company->name) {
-            return 'Congés';
+            return Str::limit(config('app.name'), 12, '');
         }
 
         return Str::length($company->name) <= 12 ? $company->name : Str::limit(Str::before($company->name, ' '), 12, '');
@@ -126,18 +126,12 @@ class AppManifestController extends Controller
         return $image;
     }
 
-    /** The initials in white on the accent color (a calendar before the company has a name). */
+    /** The initials in white on the accent color (the product's first letter before the company has a name). */
     private function drawBadge(CompanySetting $company, int $size, float $share): GdImage
     {
         $image = $this->canvas($size, $company->color());
         $white = (int) imagecolorallocate($image, 255, 255, 255);
-        $initials = $company->initials();
-
-        if ($initials === '') {
-            $this->drawCalendar($image, $size, $share, $white);
-
-            return $image;
-        }
+        $initials = $company->initials() ?: Str::substr(config('app.name'), 0, 1);
 
         $font = base_path(self::FONT);
         // Two letters fill about the same width as one big one.
@@ -148,25 +142,6 @@ class AppManifestController extends Controller
         imagettftext($image, $fontSize, 0, (int) round($x), (int) round($y), $white, $font, $initials);
 
         return $image;
-    }
-
-    private function drawCalendar(GdImage $image, int $size, float $share, int $white): void
-    {
-        $side = $size * $share * 0.6;
-        $left = (int) (($size - $side) / 2);
-        $top = (int) (($size - $side) / 2 + $side * 0.05);
-        $right = (int) ($left + $side);
-        $bottom = (int) ($top + $side * 0.9);
-        imagesetthickness($image, max(2, (int) ($size / 40)));
-        imagerectangle($image, $left, $top, $right, $bottom, $white);
-        imagefilledrectangle($image, $left, $top, $right, (int) ($top + $side * 0.2), $white);
-        foreach ([0.3, 0.7] as $ring) {
-            $x = (int) ($left + $side * $ring);
-            imageline($image, $x, (int) ($top - $side * 0.1), $x, (int) ($top + $side * 0.08), $white);
-        }
-        // The check mark.
-        imageline($image, (int) ($left + $side * 0.28), (int) ($top + $side * 0.55), (int) ($left + $side * 0.45), (int) ($top + $side * 0.72), $white);
-        imageline($image, (int) ($left + $side * 0.45), (int) ($top + $side * 0.72), (int) ($left + $side * 0.74), (int) ($top + $side * 0.4), $white);
     }
 
     private function canvas(int $size, string $hex): GdImage

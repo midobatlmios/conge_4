@@ -24,7 +24,7 @@ test('before the company is set up, the app installs under its own name and defa
         ->assertHeader('Content-Type', 'application/manifest+json')
         ->assertJson([
             'name' => config('app.name'),
-            'short_name' => 'Congés',
+            'short_name' => config('app.name'),
             'start_url' => '/dashboard',
             'display' => 'standalone',
             'theme_color' => CompanySetting::DEFAULT_COLOR,
@@ -33,7 +33,9 @@ test('before the company is set up, the app installs under its own name and defa
 
     $icon = $this->get('/app-icon/192.png')->assertOk()->assertHeader('Content-Type', 'image/png')->getContent();
     expect(getimagesizefromstring($icon)[0])->toBe(192)
-        ->and(pixel($icon, 2, 2))->toBe(strtolower(CompanySetting::DEFAULT_COLOR));
+        ->and(pixel($icon, 2, 2))->toBe(strtolower(CompanySetting::DEFAULT_COLOR))
+        // The product's first letter, in white.
+        ->and(collect(range(40, 152))->contains(fn (int $y) => pixel($icon, 96, $y) === '#ffffff'))->toBeTrue();
 });
 
 test('the app takes the company name and color, with its initials as the icon', function () {

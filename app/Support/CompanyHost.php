@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 
 /**
  * Each company works on its own subdomain: {slug}.{app.domain}
- * (atlas.conge.ma, or atlas.localhost:8000 in local dev). The bare domain
+ * (atlas.tadbir-rh.ma, or atlas.localhost:8000 in local dev). The bare domain
  * (and www.) is the platform's own site, with no company.
  *
  * On a host without subdomains, single() is true and every company shares one
@@ -59,7 +59,7 @@ class CompanyHost
     }
 
     /**
-     * The company slug in $host ("atlas" in atlas.conge.ma), or null for the
+     * The company slug in $host ("atlas" in atlas.tadbir-rh.ma), or null for the
      * bare domain, www. and any host outside the domain (an IP address…).
      */
     public static function slugFrom(string $host): ?string
@@ -110,7 +110,7 @@ class CompanyHost
     }
 
     /**
-     * $root ("http://localhost:8000", "https://other.conge.ma") with the
+     * $root ("http://localhost:8000", "https://other.tadbir-rh.ma") with the
      * host of $companyId's subdomain; scheme and port are kept. Roots outside
      * our domain are left alone.
      */

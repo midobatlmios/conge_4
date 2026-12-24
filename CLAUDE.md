@@ -1,6 +1,7 @@
 # CLAUDE.md
 
-HR / leave management app (Gestion des Congés): Laravel 12 + Inertia + React/TypeScript.
+Tadbir RH, HR software for Moroccan SMEs (SaaS; named "Gestion des Congés" until 2026-12-24): Laravel 12 + Inertia + React/TypeScript.
+The name is `APP_NAME` only (`config('app.name')`, `useAppName()` in the frontend): never write it in a page.
 UI and PDFs in French; code, comments and commits in English.
 
 ## Checks (same as CI)

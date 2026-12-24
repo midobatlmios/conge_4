@@ -70,6 +70,27 @@ test('the year adds up the payslips of validated months only', function () {
     expect(array_combine($sheet[3], $sheet[4]))->toMatchArray(['Nom' => 'El Alami', 'CIN' => 'BK123456', 'Brut versé' => 20500, 'IR retenu' => round($f['ir'] * 2, 2)]);
 });
 
+test('a company with no validated month yet sees an empty return', function () {
+    $empty = fn (Assert $page) => $page
+        ->component('Admin/TaxReturn')
+        ->where('year', 2026)
+        ->where('years', [2026])
+        ->where('lines', [])
+        ->where('rates', [])
+        ->has('gaps.months', 12)
+        ->where('missingForXml.0', 'une paie validée');
+
+    $this->actingAs($this->paie)->get('/admin/declaration-ir')->assertOk()->assertInertia($empty);
+
+    // The same while its first month is still being prepared.
+    taxMonth('2026-12', 'draft', [$this->employee]);
+    $this->get('/admin/declaration-ir')->assertOk()->assertInertia($empty);
+
+    // Nothing to file, but no error either.
+    $this->get('/admin/declaration-ir/2026/xml')->assertRedirect('/admin/declaration-ir?year=2026')->assertSessionHas('error');
+    $this->get('/admin/declaration-ir/2026/excel')->assertOk();
+});
+
 test('the XML file needs its codes, then follows the specification\'s order', function () {
     taxMonth('2026-01', 'locked', [$this->employee]);
     taxMonth('2026-02', 'locked', [$this->employee]);

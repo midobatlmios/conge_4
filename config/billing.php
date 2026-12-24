@@ -22,7 +22,7 @@ return [
 
     // Who issues the invoices (the platform), printed on the invoice PDF (8.34).
     'issuer' => [
-        'name' => env('BILLING_ISSUER_NAME', env('APP_NAME', 'Gestion des Congés')),
+        'name' => env('BILLING_ISSUER_NAME', env('APP_NAME', 'Tadbir RH')),
         'address' => env('BILLING_ISSUER_ADDRESS'),
         'city' => env('BILLING_ISSUER_CITY'),
         'ice' => env('BILLING_ISSUER_ICE'),

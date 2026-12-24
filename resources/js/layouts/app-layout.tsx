@@ -7,7 +7,7 @@ import Notifications from '@/components/Notifications';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { useBrand } from '@/lib/brand';
+import { useAppName, useBrand } from '@/lib/brand';
 import { applyLocale, intlLocale, t, useLocale } from '@/lib/i18n';
 import { usePermissions } from '@/lib/roles';
 import { type BreadcrumbItem } from '@/types';
@@ -175,6 +175,7 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
     // Language of this page for t() and the page direction (Arabic: right to left).
     applyLocale(useLocale());
     const brand = useBrand();
+    const appName = useAppName();
     const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -223,15 +224,14 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                 >
                                     {brand.name}
                                 </span>
-                                <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{t('Congés & RH')}</span>
+                                <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{t('Espace RH')}</span>
                             </span>
                         ) : (
                             <span
-                                className="flex flex-col text-lg leading-tight font-extrabold tracking-wide text-(--brand) uppercase dark:text-white"
+                                className="text-lg leading-tight font-extrabold text-(--brand) dark:text-white"
                                 style={{ '--brand': brand.color } as CSSProperties}
                             >
-                                <span>{t('Gestion des')}</span>
-                                <span>{t('congés')}</span>
+                                {appName}
                             </span>
                         )}
                     </div>

@@ -14,7 +14,11 @@ import { type FormEvent } from 'react';
  */
 export default function Contact() {
     const t = useT();
-    const { siteContact, flash } = usePage<{ siteContact: SiteContact; flash: { success: string | null; error: string | null } }>().props;
+    const { name, siteContact, flash } = usePage<{
+        name: string;
+        siteContact: SiteContact;
+        flash: { success: string | null; error: string | null };
+    }>().props;
     const form = useForm({ name: '', company: '', email: '', phone: '', employees: '', message: '', website: '' });
     const { data, setData, errors, processing } = form;
 
@@ -49,7 +53,7 @@ export default function Contact() {
                             {siteContact.whatsapp && (
                                 <li>
                                     <a
-                                        href={whatsappLink(siteContact.whatsapp, t('Bonjour, j’ai une question sur Gestion des Congés.'))}
+                                        href={whatsappLink(siteContact.whatsapp, t('Bonjour, j’ai une question sur :app.', { app: name }))}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="bg-card hover:border-foreground/30 flex min-h-11 items-center gap-3 rounded-xl border p-4 transition-colors"

@@ -35,14 +35,14 @@ export default function SiteLayout({ children }: PropsWithChildren) {
     const t = useT();
     applyLocale(useLocale());
     const { name, siteContact } = usePage<{ name: string; siteContact: SiteContact }>().props;
-    const greeting = t('Bonjour, j’ai une question sur Gestion des Congés.');
+    const greeting = t('Bonjour, j’ai une question sur :app.', { app: name });
 
     const wordmark = (
         <Link href={route('home')} className="inline-flex min-h-11 items-center gap-2.5 font-semibold">
             <span className="grid size-8 place-items-center rounded-md text-sm text-white" style={{ backgroundColor: ACCENT }} aria-hidden>
-                C
+                {name.charAt(0)}
             </span>
-            <span className="text-sm whitespace-nowrap sm:text-base">{t(name)}</span>
+            <span className="text-sm whitespace-nowrap sm:text-base">{name}</span>
         </Link>
     );
 

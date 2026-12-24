@@ -115,7 +115,7 @@ export function LoanDetails({
                 {actions}
             </div>
             <progress
-                className="h-2 w-full accent-green-600"
+                className="bg-muted block h-1.5 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:bg-green-600 [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-green-600"
                 max={loan.amount}
                 value={paid}
                 aria-label={t('Remboursé : :paid sur :amount', { paid: formatMoney(paid), amount: formatMoney(loan.amount) })}

@@ -54,7 +54,7 @@ export default function HrFiles({ files, uploadUrl, hint }: { files: HrFile[]; u
                 (adding ? (
                     <UploadForm url={uploadUrl} onDone={() => setAdding(false)} />
                 ) : (
-                    <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+                    <Button variant="outline" size="sm" className="h-auto min-h-8 text-start whitespace-normal" onClick={() => setAdding(true)}>
                         <Upload className="me-2 h-4 w-4" /> {hint ?? t('Joindre un fichier')}
                     </Button>
                 ))}

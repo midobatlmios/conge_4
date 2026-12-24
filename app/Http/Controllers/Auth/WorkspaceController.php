@@ -29,7 +29,7 @@ class WorkspaceController extends Controller
         return Inertia::location(app(CompanyHost::class)->url($company, '/login'));
     }
 
-    /** "atlas", "atlas.conge.ma" or "https://atlas.conge.ma/login" → "atlas". */
+    /** "atlas", "atlas.tadbir-rh.ma" or "https://atlas.tadbir-rh.ma/login" → "atlas". */
     private function slug(string $typed): string
     {
         $typed = strtolower(trim($typed));

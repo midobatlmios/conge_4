@@ -1,5 +1,5 @@
 import SiteLayout, { ACCENT, primaryButton } from '@/layouts/site-layout';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { type ReactNode } from 'react';
 
 /**
@@ -64,11 +64,13 @@ function List({ items }: { items: ReactNode[] }) {
     );
 }
 
-/** « Dans Gestion des Congés »: what the app does for this topic, and the call to action. */
+/** « Ce que fait {name} »: what the app does for this topic, and the call to action. */
 function InTheApp({ points }: { points: string[] }) {
+    const { name } = usePage<{ name: string }>().props;
+
     return (
         <aside className="mt-12 rounded-xl border p-6" style={{ borderColor: `${ACCENT}40`, backgroundColor: `${ACCENT}08` }}>
-            <h2 className="text-lg font-semibold">Ce que fait Gestion des Congés</h2>
+            <h2 className="text-lg font-semibold">Ce que fait {name}</h2>
             <List items={points} />
             <Link href={route('signup')} className={`${primaryButton} mt-6`}>
                 Créer mon espace

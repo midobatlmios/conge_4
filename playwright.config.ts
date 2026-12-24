@@ -9,7 +9,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const PORT = 8001;
 // Company #1 of the e2e database (slug from APP_NAME): the app runs on its subdomain.
-const COMPANY = 'gestion-des-conges';
+const COMPANY = 'tadbir-rh';
 
 export default defineConfig({
     testDir: './tests/e2e',

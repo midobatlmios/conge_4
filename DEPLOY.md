@@ -49,9 +49,9 @@ there, since names and prices change.
 Copy `.env.production.example` into the environment's variables and fill in:
 
 - `APP_URL`: the platform's `https://` address, without a subdomain
-  (`https://conge.ma`). Each company works on `https://{slug}.conge.ma`; links in
+  (`https://tadbir-rh.ma`). Each company works on `https://{slug}.tadbir-rh.ma`; links in
   e-mails are built from `APP_URL` with the company's subdomain.
-- `APP_DOMAIN`: only if it differs from the host of `APP_URL` (`conge.ma`).
+- `APP_DOMAIN`: only if it differs from the host of `APP_URL` (`tadbir-rh.ma`).
 - `APP_SINGLE_ADDRESS`: leave it out. Without a domain (`*.laravel.cloud`), every
   company shares the one address by itself (section 5).
 - Leave `SESSION_DOMAIN` empty: each company's sign-in cookie must stay on its
@@ -103,7 +103,7 @@ company on it (`CompanyHost::single()`):
   own company; « Essayer la démo » works from the home page.
 - The platform administration is at `/plateforme`, with its own accounts.
 
-In the sections below, read `/plateforme` for `admin.conge.ma` and the common
+In the sections below, read `/plateforme` for `admin.tadbir-rh.ma` and the common
 sign-in page for a company's subdomain.
 
 **With a domain, now or later**, set `APP_URL` to it and deploy: each company
@@ -111,9 +111,9 @@ gets its subdomain (its slug; seen on the platform's companies list) and keeps
 its data. Tell people their new address: careers links and attestation QR codes
 made before point to the `laravel.cloud` address and stop working there.
 
-Add **two** domains in the environment: the bare domain (`conge.ma`) and the
-wildcard (`*.conge.ma`). The wildcard serves every company (`{slug}.conge.ma`)
-and the platform administration (`admin.conge.ma`). Create the DNS records Cloud
+Add **two** domains in the environment: the bare domain (`tadbir-rh.ma`) and the
+wildcard (`*.tadbir-rh.ma`). The wildcard serves every company (`{slug}.tadbir-rh.ma`)
+and the platform administration (`admin.tadbir-rh.ma`). Create the DNS records Cloud
 shows you for both (the wildcard is a `*` record) and wait until both show a
 valid certificate: HTTPS is automatic, but the wildcard gets its own
 certificate, so check it is issued before telling anyone their address.
@@ -130,12 +130,12 @@ command runner (it asks for the name and a 12-character password; where the
 runner can't answer questions, use the second form):
 
 ```
-php artisan platform:admin you@conge.ma --name="Votre nom"
-php artisan tinker --execute="App\Models\PlatformAdmin::create(['name' => 'Votre nom', 'email' => 'you@conge.ma', 'password' => 'a-long-password-to-change']);"
+php artisan platform:admin you@tadbir-rh.ma --name="Votre nom"
+php artisan tinker --execute="App\Models\PlatformAdmin::create(['name' => 'Votre nom', 'email' => 'you@tadbir-rh.ma', 'password' => 'a-long-password-to-change']);"
 ```
 
-Sign in on `https://admin.conge.ma`. Companies then sign themselves up on
-`https://conge.ma/creer-mon-espace`; each lands on its own subdomain.
+Sign in on `https://admin.tadbir-rh.ma`. Companies then sign themselves up on
+`https://tadbir-rh.ma/creer-mon-espace`; each lands on its own subdomain.
 
 A company that used the app before multi-company is company #1 (its address:
 see section 8). If it has no Administrateur yet, create one once:
@@ -153,7 +153,7 @@ Then sign in on its subdomain, change the password, and fill in **Entreprise**
 ## 7. After going live
 
 - Send a test e-mail (forgotten password) to check Brevo.
-- Sign a test company up on `https://conge.ma/creer-mon-espace`: it must land
+- Sign a test company up on `https://tadbir-rh.ma/creer-mon-espace`: it must land
   signed in on its own subdomain and receive the e-mail to verify its address.
   (The one-time sign-in link is kept in the cache: keep `CACHE_STORE=database`
   so every server sees it.)
@@ -162,7 +162,7 @@ Then sign in on its subdomain, change the password, and fill in **Entreprise**
 - Check the next morning that the reminders were sent.
 - On the 1st of the next month, check the platform's company pages: last
   month's invoices are there, and their PDF shows your issuer details.
-- Sign in to `https://admin.conge.ma` and check the dashboard counts your test
+- Sign in to `https://admin.tadbir-rh.ma` and check the dashboard counts your test
   company; then close the test company from its **Abonnement** page (it is
   deleted 30 days later).
 

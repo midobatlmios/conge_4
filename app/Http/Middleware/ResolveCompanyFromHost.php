@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The subdomain decides the company: atlas.conge.ma works on Atlas's data,
+ * The subdomain decides the company: atlas.tadbir-rh.ma works on Atlas's data,
  * for guests too (sign-in page, careers page, logo). Unknown subdomain: 404.
  *
  * Runs after the session starts and before sign-in checks and route model

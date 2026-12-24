@@ -51,8 +51,9 @@ test('only the Administrateur allows or withdraws support access, and it is logg
         ->and(supportLog($company, 'support_allow')->sole()->actor_id)->toBe($this->a->admin->id);
 
     $this->actingAs($this->a->admin)->get($this->a->url('/admin/privacy'))->assertInertia(fn (Assert $page) => $page
-        ->where('support.until', fn (?string $until) => $until !== null)
-        ->where('support.visits.0.action', 'Accès du support autorisé'));
+        ->where('support', null) // The shared prop of the banner: nobody is visiting.
+        ->where('supportAccess.until', fn (?string $until) => $until !== null)
+        ->where('supportAccess.visits.0.action', 'Accès du support autorisé'));
 
     $this->actingAs($this->a->admin)->delete($this->a->url('/admin/privacy/support'))->assertSessionHas('success');
     expect($company->fresh()->allowsSupportAccess())->toBeFalse()
@@ -87,6 +88,11 @@ test('a support visit signs in as the Administrateur, read-only, and is logged',
         ->and($this->a->admin->fresh()->last_login_at)->toBeNull();
 
     $this->get($this->a->url('/dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('support.name', 'Sara Support'));
+    // The banner stays right on the page that manages the access.
+    $this->get($this->a->url('/admin/privacy'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('support.name', 'Sara Support')
+        ->has('support.expires_at')
+        ->has('supportAccess.until'));
     expect($this->a->company->fresh()->last_active_at)->toBeNull();
 
     // What support looks at is logged in its name.

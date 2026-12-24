@@ -17,7 +17,7 @@ export default function PlatformLayout({ children }: PropsWithChildren) {
                 <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-5 md:px-8">
                     <Link href={route('platform.dashboard')} className="inline-flex min-h-11 items-center gap-2.5 font-semibold">
                         <span className="grid size-8 place-items-center rounded-md bg-[#C71618] text-sm text-white" aria-hidden>
-                            C
+                            {name.charAt(0)}
                         </span>
                         <span>{name}</span>
                         <span className="text-muted-foreground text-sm font-normal">· Administration</span>

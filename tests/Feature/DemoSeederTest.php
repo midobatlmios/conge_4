@@ -42,6 +42,8 @@ test('the demo company has staff, managers, contracts, folders and a year of lea
         ->and(App\Models\Candidate::distinct()->count('stage'))->toBe(6)
         // This year's training plan, last year's payroll validated, expense reports at four steps.
         ->and(App\Models\Training::count())->toBe(3)
+        // Only the warehouse drives forklifts (the skills matrix is on the public home page).
+        ->and(App\Models\EmployeeSkill::whereRelation('skill', 'name', 'Conduite de chariot élévateur')->get()->map->user->pluck('department.name')->unique()->all())->toBe(['Logistique'])
         ->and(App\Models\PayrollRun::where('status', 'locked')->count())->toBe(12)
         ->and(App\Models\ExpenseReport::distinct()->count('status'))->toBe(4);
 

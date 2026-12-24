@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Gestion des Congés'),
+    'name' => env('APP_NAME', 'Tadbir RH'),
 
     /*
     |--------------------------------------------------------------------------

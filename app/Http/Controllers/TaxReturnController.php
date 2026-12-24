@@ -170,6 +170,7 @@ class TaxReturnController extends Controller
     /** @return Collection<int, int> Years with a validated month. */
     private function years(): Collection
     {
-        return PayrollRun::where('status', 'locked')->get()->map(fn (PayrollRun $run) => $run->month->year);
+        // pluck(), not get()->map(): with no month yet, that stays an Eloquent collection, whose unique() only takes models.
+        return PayrollRun::where('status', 'locked')->pluck('month')->map(fn ($month) => $month->year);
     }
 }

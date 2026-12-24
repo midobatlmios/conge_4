@@ -17,7 +17,7 @@ use Inertia\Response;
  * The public careers page (no sign-in): published offers and the application
  * form. Applying needs consent to the processing of the data (loi 09-08); a
  * hidden field and a rate limit (routes) keep robots out. Each company's
- * careers page is on its subdomain (atlas.conge.ma/carrieres), or named in
+ * careers page is on its subdomain (atlas.tadbir-rh.ma/carrieres), or named in
  * the link when they share one address (/carrieres?espace=atlas).
  */
 class CareersController extends Controller

@@ -40,6 +40,15 @@ class DemoTrainingSeeder extends Seeder
             }
         }
 
+        // Forklifts are driven in the warehouse: the job sets this level, not the draw.
+        $forklift = $skills['Conduite de chariot élévateur'];
+        EmployeeSkill::where('skill_id', $forklift->id)->delete();
+        foreach (['Cariste' => 4, "Chef d'équipe entrepôt" => 4, 'Magasinier' => 3, 'Préparateur de commandes' => 2] as $job => $level) {
+            foreach ($people->where('job_title', $job) as $person) {
+                EmployeeSkill::create(['user_id' => $person->id, 'skill_id' => $forklift->id, 'level' => $level, 'assessed_on' => today()->subDays(90), 'assessed_by' => $hr?->id]);
+            }
+        }
+
         $year = now()->year;
         $plan = fn (string $title, string $skill, float $budget, ?string $provider, string $objective) => Training::create([
             'year' => $year, 'title' => $title, 'skill_id' => $skills[$skill]->id, 'budget' => $budget,

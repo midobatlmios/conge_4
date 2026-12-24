@@ -26,7 +26,7 @@ interface PrivacyRegisterProps {
     employees: number;
     notAcknowledged: string[];
     due: Due;
-    support: SupportAccess;
+    supportAccess: SupportAccess;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -50,7 +50,7 @@ function Check({ done, children }: { done: boolean; children: React.ReactNode })
 }
 
 /** For the Administrateur: what to declare to the CNDP, who accepted the notice, what is due for deletion. */
-export default function PrivacyRegister({ notice, acknowledged, employees, notAcknowledged, due, support }: PrivacyRegisterProps) {
+export default function PrivacyRegister({ notice, acknowledged, employees, notAcknowledged, due, supportAccess }: PrivacyRegisterProps) {
     const [applying, setApplying] = useState(false);
     const dueCount = due.certificates.length + due.personal.length + due.anonymize.length + due.candidates;
 
@@ -160,7 +160,7 @@ export default function PrivacyRegister({ notice, acknowledged, employees, notAc
                     </Card>
                 </div>
 
-                <SupportAccessCard support={support} />
+                <SupportAccessCard support={supportAccess} />
 
                 <Card className="print:hidden">
                     <CardHeader>

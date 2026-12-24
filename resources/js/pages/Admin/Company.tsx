@@ -184,7 +184,7 @@ export default function Company({ company, logo, defaultColor, missing }: Compan
                                             >
                                                 {form.data.name || t('Votre entreprise')}
                                             </span>
-                                            <span className="text-muted-foreground text-xs uppercase">{t('Congés & RH')}</span>
+                                            <span className="text-muted-foreground text-xs uppercase">{t('Espace RH')}</span>
                                         </span>
                                     </div>
                                 </div>

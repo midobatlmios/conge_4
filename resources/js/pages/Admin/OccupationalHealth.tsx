@@ -143,7 +143,7 @@ export default function OccupationalHealth(props: HealthProps) {
                             <ul className="divide-y text-sm">
                                 {mine(due).map((visit) => (
                                     <li key={visit.user_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
-                                        <span className="min-w-0 flex-1">
+                                        <span className="min-w-0 flex-1 basis-56">
                                             <Link href={`/admin/users/${visit.user_id}`} className="font-medium hover:underline">
                                                 {visit.name}
                                             </Link>{' '}
@@ -234,7 +234,7 @@ function Visit({ visit, people, kinds, results }: { visit: MedicalVisit; people:
     return (
         <li className="space-y-2 py-3">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-56">
                     <p className="font-medium">
                         {visit.name} <span className="text-muted-foreground font-normal">· {t(visit.kind_label)}</span>
                     </p>

@@ -16,3 +16,8 @@ const FALLBACK: Brand = { name: null, color: '#C71618', initials: '', logo: null
 export function useBrand(): Brand {
     return (usePage().props as { brand?: Brand }).brand ?? FALLBACK;
 }
+
+/** The product's own name (APP_NAME), for pages outside a company: never write it in a page. */
+export function useAppName(): string {
+    return usePage<{ name: string }>().props.name;
+}

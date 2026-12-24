@@ -32,6 +32,7 @@ test('only platform admins see the companies list', function () {
 });
 
 test('the list shows each company with its counts and no personal data', function () {
+    $this->a->company->update(['name' => 'Société A']);
     $this->a->employee->forceFill(['deactivated_at' => now()])->save();
     $this->b->company->update(['billing_cycle' => Company::YEARLY]);
     $this->b->company->forceFill(['last_active_at' => now()->subDay()])->save();
