@@ -2590,7 +2590,7 @@
     "Les entrées 1 à :count existaient avant le scellement du journal : elles sont garanties depuis le :date.": "الإدخالات من 1 إلى :count كانت موجودة قبل ختم السجل: وهي مضمونة منذ :date.",
     "Journal rompu à l’entrée n° :number": "السجل مختل عند الإدخال رقم :number",
     "Date inscrite : :date.": "التاريخ المسجل: :date.",
-    "Les entrées qui la précèdent sont intactes ; ne vous fiez pas aux suivantes. Contactez le support de la plateforme.": "الإدخالات السابقة له سليمة؛ لا تعتمد على الإدخالات التالية. اتصل بدعم المنصة.",
+    "Les entrées qui la précèdent sont intactes ; ne vous fiez pas aux suivantes. Contactez le support.": "الإدخالات السابقة له سليمة؛ لا تعتمد على الإدخالات التالية. اتصل بالدعم.",
     "Cette entrée a été modifiée en dehors de l’application.": "تم تعديل هذا الإدخال خارج التطبيق.",
     "Cette entrée a été supprimée.": "تم حذف هذا الإدخال.",
     "Les dernières entrées du journal ont été supprimées à partir de celle-ci.": "تم حذف آخر إدخالات السجل ابتداءً من هذا الإدخال.",
@@ -2598,5 +2598,7 @@
     "La fin du journal a été modifiée en dehors de l’application.": "تم تعديل نهاية السجل خارج التطبيق.",
     "Export du journal des accès": "تصدير سجل الولوج",
     "Exporter (Excel)": "تصدير (Excel)",
-    "N°": "رقم"
+    "N°": "رقم",
+    "Récupérer les données": "استرجاع البيانات",
+    "Les données protégées (CIN, RIB, salaires) y sont en clair : gardez ce fichier dans un endroit sûr.": "تظهر فيه البيانات المحمية (رقم البطاقة الوطنية والحساب البنكي والأجور) بنص واضح: احتفظ بهذا الملف في مكان آمن."
 }

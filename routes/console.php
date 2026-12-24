@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\CompanyHost;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -25,6 +26,7 @@ Schedule::command('reminders:send')
 // The companies' invoices (8.33): monthly ones on the 1st, yearly ones on their anniversary.
 // Every day, so a yearly anniversary or a missed day is never skipped; nothing is invoiced twice.
 Schedule::command('invoices:generate')
+    ->skip(fn () => CompanyHost::onPremise())
     ->dailyAt('05:00')
     ->timezone(config('conge.reminders.timezone'))
     ->withoutOverlapping()
@@ -39,6 +41,7 @@ Schedule::command('companies:delete-closed')
 
 // The public demo (9.5): rebuilt every night, so its data stays dated around today.
 Schedule::command('demo:refresh')
+    ->skip(fn () => CompanyHost::onPremise())
     ->dailyAt('02:30')
     ->timezone(config('conge.reminders.timezone'))
     ->withoutOverlapping()

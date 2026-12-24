@@ -1,5 +1,6 @@
 import { toastErrors } from '@/components/app-toaster';
 import { confirmAction } from '@/components/confirm-dialog';
+import DataExportCard from '@/components/privacy/DataExportCard';
 import { NoticeFacts, NoticeText } from '@/components/privacy/NoticeText';
 import SupportAccessCard, { type SupportAccess } from '@/components/privacy/SupportAccessCard';
 import { Badge } from '@/components/ui/badge';
@@ -7,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { intlLocale, t } from '@/lib/i18n';
+import { useOnPremise } from '@/lib/single-address';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { CheckCircle2, Circle, History, Printer } from 'lucide-react';
@@ -51,6 +53,7 @@ function Check({ done, children }: { done: boolean; children: React.ReactNode })
 
 /** For the Administrateur: what to declare to the CNDP, who accepted the notice, what is due for deletion. */
 export default function PrivacyRegister({ notice, acknowledged, employees, notAcknowledged, due, supportAccess }: PrivacyRegisterProps) {
+    const onPremise = useOnPremise();
     const [applying, setApplying] = useState(false);
     const dueCount = due.certificates.length + due.personal.length + due.anonymize.length + due.candidates;
 
@@ -160,7 +163,7 @@ export default function PrivacyRegister({ notice, acknowledged, employees, notAc
                     </Card>
                 </div>
 
-                <SupportAccessCard support={supportAccess} />
+                {onPremise ? <DataExportCard /> : <SupportAccessCard support={supportAccess} />}
 
                 <Card className="print:hidden">
                     <CardHeader>

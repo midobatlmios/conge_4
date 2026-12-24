@@ -14,6 +14,7 @@ use App\Support\SecurityPolicy;
 use App\Support\SupportSession;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobProcessed;
@@ -47,6 +48,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Behind a client's reverse proxy (on-premise): the visitor's own address
+        // (access log, sign-in lock) and https come from its headers.
+        if (filled($proxies = config('app.trusted_proxies'))) {
+            TrustProxies::at($proxies === '*' ? '*' : array_map('trim', explode(',', (string) $proxies)));
+        }
+
         Auth::provider('company-eloquent', fn (Application $app, array $config) => new CompanyUserProvider($app['hash'], $config['model']));
 
         // Every form that sets a password follows the company's rules.

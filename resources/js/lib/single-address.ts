@@ -7,3 +7,8 @@ import { usePage } from '@inertiajs/react';
 export function useSingleAddress(): boolean {
     return (usePage().props as { singleAddress?: boolean }).singleAddress ?? false;
 }
+
+/** True on a client's own server: no subscription nor platform support (CompanyHost::onPremise()). */
+export function useOnPremise(): boolean {
+    return (usePage().props as { onPremise?: boolean }).onPremise ?? false;
+}

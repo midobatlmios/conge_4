@@ -42,9 +42,19 @@ class CompanyHost
     /** @var array<int, string|null> Slugs by company id, for building URLs. */
     private array $slugs = [];
 
+    /** Installed on a client's own server: one company (Company::FIRST), without the platform (config app.on_premise). */
+    public static function onPremise(): bool
+    {
+        return (bool) config('app.on_premise');
+    }
+
     /** Whether every company shares one address (config app.single_address). */
     public static function single(): bool
     {
+        if (self::onPremise()) {
+            return true;
+        }
+
         $setting = config('app.single_address');
 
         // A *.laravel.cloud address has no subdomains: no setting needed there.

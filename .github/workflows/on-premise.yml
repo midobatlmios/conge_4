@@ -1,0 +1,49 @@
+name: on-premise
+
+# The package for a client's own server: installs it from nothing, backs it
+# up, destroys it, restores it and compares (deploy/on-premise/drill.sh).
+# Every Monday too: its base images change without any change here.
+on:
+  push:
+    branches:
+      - develop
+      - main
+    paths:
+      - 'deploy/on-premise/**'
+      - '.github/workflows/on-premise.yml'
+      - 'app/Console/Commands/InstallOnPremise.php'
+      - 'config/**'
+      - 'database/migrations/**'
+      - 'composer.lock'
+      - 'package-lock.json'
+  pull_request:
+    branches:
+      - develop
+      - main
+    paths:
+      - 'deploy/on-premise/**'
+      - '.github/workflows/on-premise.yml'
+      - 'app/Console/Commands/InstallOnPremise.php'
+      - 'config/**'
+      - 'database/migrations/**'
+      - 'composer.lock'
+      - 'package-lock.json'
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the scripts
+        run: shellcheck -x --severity=warning deploy/on-premise/*.sh
+
+      - name: Install, back up, destroy, restore
+        run: deploy/on-premise/drill.sh

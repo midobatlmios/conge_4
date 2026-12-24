@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Company;
 use App\Models\Invoice;
 use App\Services\InvoiceGenerator;
+use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -23,6 +24,12 @@ class GenerateInvoices extends Command
 
     public function handle(InvoiceGenerator $generator, CurrentCompany $current): int
     {
+        if (CompanyHost::onPremise()) {
+            $this->info('Installation sur site : aucune facture.');
+
+            return self::SUCCESS;
+        }
+
         $today = $this->option('date') ? CarbonImmutable::parse($this->option('date')) : CarbonImmutable::today();
         $rows = [];
 

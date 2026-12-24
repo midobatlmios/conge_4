@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useAppName, useBrand } from '@/lib/brand';
 import { applyLocale, intlLocale, t, useLocale } from '@/lib/i18n';
 import { usePermissions } from '@/lib/roles';
+import { useOnPremise } from '@/lib/single-address';
 import { type BreadcrumbItem } from '@/types';
 import { Link, router, usePage } from '@inertiajs/react';
 import {
@@ -172,6 +173,7 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
               .toUpperCase()
         : 'U';
     const can = usePermissions();
+    const onPremise = useOnPremise();
     // Language of this page for t() and the page direction (Arabic: right to left).
     applyLocale(useLocale());
     const brand = useBrand();
@@ -483,7 +485,7 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                             </NavLink>
                                         </li>
                                     )}
-                                    {can.manage_roles && (
+                                    {can.manage_roles && !onPremise && (
                                         <li>
                                             <NavLink href="/admin/abonnement" onNavigate={() => setSidebarOpen(false)}>
                                                 <CreditCard className="h-4 w-4" /> {t('Abonnement')}

@@ -71,6 +71,23 @@ return [
     'single_address' => env('APP_SINGLE_ADDRESS'),
 
     /*
+    | Installed on a client's own server (deploy/on-premise) instead of sold
+    | online: one company, one address, and none of the platform around it: no
+    | invoices, public site, sign-up, demo or platform administration.
+    | See App\Support\CompanyHost::onPremise().
+    */
+
+    'on_premise' => (bool) env('APP_ON_PREMISE', false),
+
+    /*
+    | Proxies in front of the app whose X-Forwarded-* headers are believed
+    | (the visitor's address and https): addresses separated by commas, or "*"
+    | when only the proxy can reach the app. Empty: none.
+    */
+
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------

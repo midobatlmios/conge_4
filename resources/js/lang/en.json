@@ -2590,7 +2590,7 @@
     "Les entrées 1 à :count existaient avant le scellement du journal : elles sont garanties depuis le :date.": "Entries 1 to :count existed before the log was sealed: they are guaranteed since :date.",
     "Journal rompu à l’entrée n° :number": "Log broken at entry no. :number",
     "Date inscrite : :date.": "Recorded date: :date.",
-    "Les entrées qui la précèdent sont intactes ; ne vous fiez pas aux suivantes. Contactez le support de la plateforme.": "The entries before it are intact; do not rely on the ones after. Contact the platform's support.",
+    "Les entrées qui la précèdent sont intactes ; ne vous fiez pas aux suivantes. Contactez le support.": "The entries before it are intact; do not rely on the ones after. Contact support.",
     "Cette entrée a été modifiée en dehors de l’application.": "This entry was changed outside the app.",
     "Cette entrée a été supprimée.": "This entry was removed.",
     "Les dernières entrées du journal ont été supprimées à partir de celle-ci.": "The log's last entries were removed, from this one on.",
@@ -2598,5 +2598,7 @@
     "La fin du journal a été modifiée en dehors de l’application.": "The end of the log was changed outside the app.",
     "Export du journal des accès": "Access log exported",
     "Exporter (Excel)": "Export (Excel)",
-    "N°": "No."
+    "N°": "No.",
+    "Récupérer les données": "Take your data out",
+    "Les données protégées (CIN, RIB, salaires) y sont en clair : gardez ce fichier dans un endroit sûr.": "Protected data (CIN, RIB, salaries) is in plain text in it: keep this file somewhere safe."
 }

@@ -27,6 +27,12 @@ class DemoRefresh extends Command
 
     public function handle(CompanyData $data, CurrentCompany $current): int
     {
+        if (CompanyHost::onPremise()) {
+            $this->info('Installation sur site : pas de démo.');
+
+            return self::SUCCESS;
+        }
+
         $company = Company::query()->where('slug', CompanyHost::DEMO)->first();
 
         if ($company !== null && ! $company->isDemo()) {

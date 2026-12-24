@@ -4,6 +4,9 @@ Checklist for putting the app online for a real company. Steps marked
 **(check)** depend on Laravel Cloud's current dashboard and plans: confirm them
 there, since names and prices change.
 
+For a client's own server or VPS, see [docs/installation-sur-site.md](docs/installation-sur-site.md)
+instead (Docker). Never set `APP_ON_PREMISE` on Laravel Cloud: it turns off billing, sign-up and the platform.
+
 ## 0. Before you start
 
 - Commit and push everything to GitHub (`main`).

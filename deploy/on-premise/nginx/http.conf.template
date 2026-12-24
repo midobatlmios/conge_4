@@ -1,0 +1,18 @@
+# WEB_MODE=http: behind the client's own HTTPS proxy.
+server {
+    listen 80 default_server;
+    return 421;
+}
+
+server {
+    listen 80;
+    server_name ${SERVER_NAME};
+    include /etc/nginx/app.inc;
+}
+
+# Inside the container only, for its health check.
+server {
+    listen 127.0.0.1:8080;
+    access_log off;
+    include /etc/nginx/app.inc;
+}

@@ -39,7 +39,7 @@ class ResolveCompanyFromHost
     public const PLATFORM_ROUTES = ['home', 'terms', 'security', 'contact', 'contact.send', 'guides.show', 'sitemap', 'signup', 'signup.check', 'signup.store', 'login', 'workspace.find', 'locale.update', 'calendar.feed', 'pwa.manifest', 'pwa.icon'];
 
     /** One address: the public site, the same for everyone, signed in or not. */
-    private const SITE_ROUTES = ['terms', 'security', 'contact', 'contact.send', 'guides.show', 'sitemap', 'signup', 'signup.check', 'signup.store', 'workspace.find', 'calendar.feed'];
+    private const SITE_ROUTES = [...self::SITE_ROUTES_ONLINE, 'calendar.feed'];
 
     /** One address: before signing in, so before a company is known. */
     private const GUEST_ROUTES = [...self::PASSWORD_ROUTES, 'two-factor.challenge', 'two-factor.verify', 'locale.update', 'pwa.manifest', 'pwa.icon'];
@@ -47,11 +47,30 @@ class ResolveCompanyFromHost
     /** A forgotten password, or the first one (invitation). */
     private const PASSWORD_ROUTES = ['password.request', 'password.email', 'password.reset', 'password.store'];
 
+    /**
+     * On a client's own server: what belongs to the platform doesn't exist
+     * (public site, sign-up, demo, billing, support visits). The export of all
+     * the data (admin.subscription.export) stays.
+     */
+    private const NOT_ON_PREMISE = [
+        'platform.*', ...self::SITE_ROUTES_ONLINE, 'signup.welcome', 'demo.enter', 'support.start', 'admin.privacy.support.*',
+        'admin.subscription.show', 'admin.subscription.cycle', 'admin.subscription.invoice', 'admin.subscription.closure.*',
+    ];
+
+    private const SITE_ROUTES_ONLINE = ['terms', 'security', 'contact', 'contact.send', 'guides.show', 'sitemap', 'signup', 'signup.check', 'signup.store', 'workspace.find'];
+
     /** Request attribute holding the space's Company (EnsureCompanyNotSuspended reads it). */
     public const COMPANY = 'company';
 
     public function handle(Request $request, Closure $next): Response
     {
+        if (CompanyHost::onPremise()) {
+            abort_if($request->routeIs(...self::NOT_ON_PREMISE), 404);
+
+            // The one company, signed in or not: its name and logo from the sign-in page on.
+            return $this->inSpace($request, $next, Company::query()->findOrFail(Company::FIRST));
+        }
+
         if (CompanyHost::isAdmin($request)) {
             return $this->admin($request, $next);
         }

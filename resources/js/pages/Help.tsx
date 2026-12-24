@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { t } from '@/lib/i18n';
 import { usePermissions } from '@/lib/roles';
-import { useSingleAddress } from '@/lib/single-address';
+import { useOnPremise, useSingleAddress } from '@/lib/single-address';
 import { type BreadcrumbItem, type SharedData } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
@@ -21,6 +21,19 @@ const breadcrumbs: BreadcrumbItem[] = [
 const SIGN_IN = 'Vos employés se connectent à l’adresse de votre espace (votre sous-domaine), et seulement là.';
 const SIGN_IN_SINGLE = 'Vos employés se connectent sur la même page que vous : leur e-mail ouvre l’espace de votre entreprise, et aucun autre.';
 
+const FIRST_STEP = 'Confirmez votre adresse e-mail avec le lien reçu à l’inscription.';
+
+/** Topics that don't exist on a client's own server, and the one that replaces them (useOnPremise). */
+const ONLINE_ONLY = ['Abonnement et factures', 'Facture impayée', 'Accès du support', 'Récupérer ses données, fermer le compte'];
+const ON_PREMISE_DATA: Guide['topics'][number] = {
+    title: 'Sauvegarder et récupérer ses données',
+    steps: [
+        'L’application est installée sur votre serveur : votre service informatique la sauvegarde, la restaure et la met à jour, avec le guide d’installation.',
+        '« Protection des données » → « Télécharger toutes les données (ZIP) » : un ZIP avec un fichier CSV par table et tous les documents (sans les mots de passe). Les données protégées (CIN, RIB, salaires…) y sont en clair : gardez-le dans un endroit sûr. Ce fichier ne remplace pas une sauvegarde.',
+    ],
+    link: { href: '/admin/privacy', label: 'Protection des données' },
+};
+
 /** The user guide (French), by role. Each topic links to the screen it describes. */
 const GUIDES: Guide[] = [
     {
@@ -31,7 +44,7 @@ const GUIDES: Guide[] = [
             {
                 title: 'Premiers pas',
                 steps: [
-                    'Confirmez votre adresse e-mail avec le lien reçu à l’inscription.',
+                    FIRST_STEP,
                     'Le tableau de bord affiche une liste « Premiers pas » : coordonnées de l’entreprise, départements, horaires, employés (un par un ou par import Excel), puis invitations. Chaque étape se coche toute seule une fois faite.',
                     SIGN_IN,
                 ],
@@ -459,7 +472,22 @@ export default function Help() {
     const isManager = Boolean((auth.user as { is_manager?: boolean }).is_manager);
     const isAdmin = (auth.user as { role?: string }).role === 'admin';
     const single = useSingleAddress();
-    const visible = GUIDES.filter(
+    const onPremise = useOnPremise();
+    const all = onPremise
+        ? GUIDES.map((g) =>
+              g.id !== 'administrateur'
+                  ? g
+                  : {
+                        ...g,
+                        intro: 'L’espace de votre entreprise : sa mise en route, sa sécurité et ses données.',
+                        topics: [...g.topics.filter((topic) => !ONLINE_ONLY.includes(topic.title)), ON_PREMISE_DATA].map((topic) => ({
+                            ...topic,
+                            steps: topic.steps.filter((step) => step !== FIRST_STEP),
+                        })),
+                    },
+          )
+        : GUIDES;
+    const visible = all.filter(
         (g) =>
             g.id === 'employe' ||
             (g.id === 'administrateur' && isAdmin) ||

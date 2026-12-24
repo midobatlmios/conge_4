@@ -45,7 +45,7 @@ export default function AuditCheckBanner({ check }: { check?: AuditCheck }) {
                     <p>
                         {check.reason && t(REASONS[check.reason])} {check.brokenAt && t('Date inscrite : :date.', { date: date(check.brokenAt) })}
                     </p>
-                    <p>{t('Les entrées qui la précèdent sont intactes ; ne vous fiez pas aux suivantes. Contactez le support de la plateforme.')}</p>
+                    <p>{t('Les entrées qui la précèdent sont intactes ; ne vous fiez pas aux suivantes. Contactez le support.')}</p>
                 </div>
             </div>
         );

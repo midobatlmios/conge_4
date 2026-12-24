@@ -1,0 +1,112 @@
+# The app on a client's own server (T14): docs/installation-sur-site.md.
+# Use the scripts (install.sh, backup.sh, restore.sh, update.sh) rather than
+# "docker compose" alone. No queue worker: the app queues nothing.
+
+x-app: &app
+  image: ${COMPOSE_PROJECT_NAME:-tadbir-rh}-app
+  restart: unless-stopped
+  env_file: ${APP_ENV_FILE:-.env}
+  environment: &app-env
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_ON_PREMISE: "true"
+    DB_CONNECTION: mysql
+    DB_HOST: db
+    DB_PORT: "3306"
+    DB_DATABASE: tadbir
+    DB_USERNAME: tadbir
+    SESSION_DRIVER: database
+    SESSION_ENCRYPT: "true"
+    CACHE_STORE: database
+    QUEUE_CONNECTION: sync
+    FILESYSTEM_DISK: local
+    LOG_CHANNEL: stderr
+    PHP_MAX_CHILDREN: ${PHP_MAX_CHILDREN:-12}
+  volumes:
+    - uploads:/var/www/html/storage/app
+  networks: [inside, outside]
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  app:
+    <<: *app
+    build:
+      context: ../..
+      dockerfile: deploy/on-premise/Dockerfile
+      target: app
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
+
+  # Reminders, departures, clean-up and the nightly check of the access log.
+  scheduler:
+    <<: *app
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      app: { condition: service_healthy }
+
+  web:
+    image: ${COMPOSE_PROJECT_NAME:-tadbir-rh}-web
+    build:
+      context: ../..
+      dockerfile: deploy/on-premise/Dockerfile
+      target: web
+    restart: unless-stopped
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?lancez install.sh}
+    ports:
+      - "${HTTP_BIND:-0.0.0.0:80}:80"
+      - "${HTTPS_BIND:-0.0.0.0:443}:443"
+    volumes:
+      - ./nginx/${WEB_MODE:-https}.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      app: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/up"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    networks: [inside, outside]
+    logging: *logging
+
+  # No port published, and no way out: only the app reaches it.
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_DATABASE: tadbir
+      MYSQL_USER: tadbir
+      MYSQL_PASSWORD: ${DB_PASSWORD:?lancez install.sh}
+      # Never needed: the scripts use the app's account.
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_ROOT_HOST: localhost
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      # Over TCP: MySQL's first start answers on its socket before it is ready.
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h 127.0.0.1 -u tadbir -e 'SELECT 1' tadbir"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    networks: [inside]
+    logging: *logging
+
+volumes:
+  database:
+  uploads:
+
+networks:
+  inside:
+    internal: true
+  # E-mail, and the published ports.
+  outside:

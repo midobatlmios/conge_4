@@ -134,6 +134,11 @@ class Company extends Model
      */
     public function overdueInvoice(): ?Invoice
     {
+        // On the client's own server there is no subscription.
+        if (CompanyHost::onPremise()) {
+            return null;
+        }
+
         return $this->invoices()->whereNull('paid_on')
             ->whereDate('due_on', '<=', today()->subDays((int) config('billing.read_only_after_days')))
             ->orderBy('due_on')->first();

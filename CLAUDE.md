@@ -153,6 +153,9 @@ Prices live in `config/billing.php`.
   `CompanyHost::url()` / `publicPath()` / `adminUrl()` / `spaceQuery()`, never from the host; frontend texts: `useSingleAddress()`.
   Tests: `SingleAddressTest`; run any other with `APP_SINGLE_ADDRESS=true php artisan test …` (CI runs the suite in both modes);
   a test about subdomains gets `->skip(fn () => CompanyHost::single(), …)`.
+- On-premise (T14, `CompanyHost::onPremise()`, `APP_ON_PREMISE=true`): a client's own server, one company (`Company::FIRST`), always one address. `ResolveCompanyFromHost::NOT_ON_PREMISE` = the
+  routes that don't exist there: add any new platform, public-site or billing route to it; hide it in the frontend with `useOnPremise()`. Tests: `OnPremise` trait. Package in `deploy/on-premise/`
+  (no queue container: queueing something means adding one); run `drill.sh` after changing it (needs Docker, about 5 min). Guide: `docs/installation-sur-site.md`.
 - Tests: relative URLs go to the acting user's (or fallback) company's subdomain; for
   guests in isolation tests use `$this->b->url('/path')`.
 

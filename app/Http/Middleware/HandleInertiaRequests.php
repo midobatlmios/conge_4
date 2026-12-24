@@ -63,6 +63,8 @@ class HandleInertiaRequests extends Middleware
             'brand' => fn (): array => CompanySetting::current()->brand(),
             // Every company on one address (no subdomains): some texts say how to sign in.
             'singleAddress' => CompanyHost::single(),
+            // On the client's own server: no subscription nor platform support to show.
+            'onPremise' => CompanyHost::onPremise(),
             // Public site contact (9.9): each one hidden until set in config/site.php.
             'siteContact' => ['whatsapp' => config('site.whatsapp'), 'phone' => config('site.phone')],
             'quote' => ['message' => trim($message), 'author' => trim($author)],

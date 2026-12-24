@@ -1,0 +1,28 @@
+# WEB_MODE=https: the client's certificate, in certs/.
+server {
+    listen 80 default_server;
+    server_tokens off;
+    return 301 https://${SERVER_NAME}$request_uri;
+}
+
+server {
+    listen 443 ssl default_server;
+    include /etc/nginx/tls.inc;
+    return 421;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${SERVER_NAME};
+    include /etc/nginx/tls.inc;
+    include /etc/nginx/app.inc;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+}
+
+# Inside the container only, for its health check.
+server {
+    listen 127.0.0.1:8080;
+    access_log off;
+    include /etc/nginx/app.inc;
+}

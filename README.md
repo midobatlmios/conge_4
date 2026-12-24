@@ -104,6 +104,8 @@ One installation serves many companies (ROADMAP.md §8). Each company works on i
 - **Public demo** (« Essayer la démo » on the home page): `demo:refresh` builds *Atlas Distribution* as the demo company at `demo.{domain}` (status `demo`) and rebuilds it every night, touching no other company. `demo.{domain}/essayer/{employe|manager|rh|admin}` signs the visitor in without a password; the space is read-only for everyone (`EnforceDemoReadOnly`), a banner lets them switch profile or create their own space, no e-mail is sent to its accounts, and it is never invoiced, reminded or counted on the platform.
 - Scheduled commands: `reminders:send` (weekdays 08:00), `invoices:generate` (05:00), `companies:delete-closed` (03:00), `demo:refresh` (02:30), `departures:close` (01:00), `imports:prune` (01:30, every company), `audit:verify` (04:00, every company that is not closed, the demo included). The others run company by company and skip suspended and closed ones (and the demo).
 
+**On a client's own server** (`APP_ON_PREMISE=true`, package in `deploy/on-premise/`): one company, one address, without the platform around it (no invoices, unpaid lock, public site, sign-up, demo, platform administration or support visits). Docker Compose runs Nginx, the app, the scheduler and MySQL; `install.sh`, `backup.sh`, `restore.sh` and `update.sh` do the rest, and `php artisan app:install` names the company and creates its first Administrateur. `drill.sh` installs a throwaway copy, backs it up, destroys it, restores it and compares; CI runs it too. Guide for the client's IT team (French): [docs/installation-sur-site.md](docs/installation-sur-site.md).
+
 ## Architecture
 
 One Laravel application serves the React pages through Inertia: no separate API to keep in step.

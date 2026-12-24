@@ -1,0 +1,25 @@
+# Only what the image needs: never a .env, a database or uploaded files.
+*
+!app
+!bootstrap
+!config
+!database
+!lang
+!public
+!resources
+!routes
+!artisan
+!composer.json
+!composer.lock
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!deploy/on-premise/docker-entrypoint.sh
+!deploy/on-premise/nginx
+!deploy/on-premise/php
+bootstrap/cache/*
+database/*.sqlite*
+public/build
+public/hot
+public/storage
