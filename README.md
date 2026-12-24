@@ -4,6 +4,28 @@ HR software for Moroccan SMEs, sold online (SaaS): leave, attendance, shift plan
 
 The product's name is the `APP_NAME` setting: pages, e-mails, PDFs, the logo letter and the tab icon all read it from there.
 
+**[Live site](https://conge-4-production-b5qqg7.laravel.cloud)** · **Live demo** (no sign-up, read-only, fictional company), as [HR](https://conge-4-production-b5qqg7.laravel.cloud/essayer/rh), [manager](https://conge-4-production-b5qqg7.laravel.cloud/essayer/manager), [employee](https://conge-4-production-b5qqg7.laravel.cloud/essayer/employe) or [administrator](https://conge-4-production-b5qqg7.laravel.cloud/essayer/admin)
+
+![HR overview: absences, requests to handle, attendance of the day, CNSS files and contracts to follow](public/images/site/app-overview.jpg)
+
+## Screenshots
+
+The interface is in French, Arabic (right to left) and English. All the people shown are fictional.
+
+| Shift planning | HR indicators |
+|---|---|
+| ![Weekly shift planning by team](public/images/site/planning.jpg) | ![Headcount, turnover, absenteeism and payroll cost](public/images/site/indicateurs.jpg) |
+| **Attendance** | **Recruitment** |
+| ![Attendance of the month, lateness and overtime](public/images/site/pointage.jpg) | ![Job offers and candidates](public/images/site/recrutement.jpg) |
+
+On an employee's phone: asking for leave, clocking in and out, payslips.
+
+<p>
+  <img src="public/images/site/employe-demande.jpg" width="240" alt="Leave request form on a phone">
+  <img src="public/images/site/employe-pointage.jpg" width="240" alt="Clocking in and out on a phone">
+  <img src="public/images/site/employe-bulletins.jpg" width="240" alt="Payslips on a phone">
+</p>
+
 ## Features
 
 - Employees submit leave requests (`demandes`) and can edit or delete them while they are still pending.
@@ -80,6 +102,29 @@ One installation serves many companies (ROADMAP.md §8). Each company works on i
 - **Platform administration** on `admin.{domain}` (own accounts, `php artisan platform:admin`): dashboard (companies, active employees, estimated monthly revenue, sign-ups, companies inactive for 14 days), companies list and detail (usage per module, sign-ins, invoices; counts only, never a company's personal data), suspend / reactivate, record payments. With the company's permission (**Protection des données → Accès du support**, 1 to 7 days), **Voir en tant que support** opens its space read-only for an hour; every step goes to the company's access log.
 - **Public demo** (« Essayer la démo » on the home page): `demo:refresh` builds *Atlas Distribution* as the demo company at `demo.{domain}` (status `demo`) and rebuilds it every night, touching no other company. `demo.{domain}/essayer/{employe|manager|rh|admin}` signs the visitor in without a password; the space is read-only for everyone (`EnforceDemoReadOnly`), a banner lets them switch profile or create their own space, no e-mail is sent to its accounts, and it is never invoiced, reminded or counted on the platform.
 - Scheduled commands: `reminders:send` (weekdays 08:00), `invoices:generate` (05:00), `companies:delete-closed` (03:00), `demo:refresh` (02:30), `departures:close` (01:00). Each runs company by company and skips suspended and closed ones (and the demo).
+
+## Architecture
+
+One Laravel application serves the React pages through Inertia: no separate API to keep in step.
+
+```mermaid
+flowchart LR
+    B["Browser<br/>React page"] -->|Inertia request| M["Middleware<br/>company, role, read-only"]
+    M --> C[Controller]
+    C --> F["Form Request<br/>validation"]
+    C --> P["Policy<br/>who may do it"]
+    C --> S["Service<br/>business rules"]
+    S --> D[("Models<br/>filtered by company_id")]
+    C -->|Inertia response| B
+```
+
+- **Business rules live in services** (`app/Services/`): `LeaveCalculator`, `PayslipCalculator`, `WorkPlanning`, `InvoiceGenerator`…
+- **One database for every company.** `ResolveCompanyFromHost` finds the company from the subdomain (or from the sign-in when all share one address), `CurrentCompany` holds it, and the `BelongsToCompany` trait adds `company_id` to every query and every new row.
+- **It fails closed.** Querying company data with no current company throws `NoCurrentCompany` instead of returning everyone's rows. Isolation tests check that one company gets a 404 on another's pages, files and exports.
+- **Payroll rates are kept by year**, so an old month is computed with the rates of its own year.
+- **The platform administration is separate**: its own accounts, table and guard; it sees counts, never a company's personal data, unless that company allows a support visit (read-only, time-limited, logged).
+
+The main files are listed in [Project layout](#project-layout).
 
 ## Requirements
 
