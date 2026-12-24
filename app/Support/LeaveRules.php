@@ -11,7 +11,8 @@ use InvalidArgumentException;
  * config([...]) still applies to a company that kept them.
  *
  * Other settings in config/conge.php are the platform's, the same for every
- * company: upload limits, legal periods (CNSS, data retention), reminders.
+ * company: upload limits, legal periods (CNSS), reminders. Data retention has
+ * its own: RetentionRules.
  */
 class LeaveRules
 {

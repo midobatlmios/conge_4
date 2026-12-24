@@ -34,6 +34,7 @@ use App\Models\LoanPayment;
 use App\Models\MedicalVisit;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
+use App\Models\ProcessingActivity;
 use App\Models\Review;
 use App\Models\ReviewCampaign;
 use App\Models\ShiftChange;
@@ -130,6 +131,7 @@ function companyARecords(CompanyPeople $a): array
         BenefitPlan::class => $plan,
         BenefitMembership::class => $plan->memberships()->create(['user_id' => $employee->id, 'starts_on' => '2026-01-01']),
         Loan::class => $loan,
+        ProcessingActivity::class => ProcessingActivity::register()->first(),
         LoanPayment::class => $loan->payments()->create(['amount' => 100, 'paid_on' => '2026-06-01']),
         WorkShift::class => $morning,
         WorkCycle::class => $cycle,

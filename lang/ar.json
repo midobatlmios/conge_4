@@ -248,5 +248,13 @@
     "Double authentification activée.": "فُعّلت المصادقة الثنائية.",
     "Double authentification désactivée.": "عُطّلت المصادقة الثنائية.",
     "Double authentification réinitialisée.": "أُعيد تعيين المصادقة الثنائية.",
-    "Règles de connexion enregistrées.": "حُفظت قواعد تسجيل الدخول."
+    "Règles de connexion enregistrées.": "حُفظت قواعد تسجيل الدخول.",
+    "Durées enregistrées. La notice a changé : chacun la lira à sa prochaine connexion.": "تم حفظ المدد. تغيّر الإشعار: سيقرؤه الجميع عند اتصالهم المقبل.",
+    "Démarches enregistrées. La notice a changé : chacun la lira à sa prochaine connexion.": "تم حفظ الإجراءات. تغيّر الإشعار: سيقرؤه الجميع عند اتصالهم المقبل.",
+    "Démarches enregistrées.": "تم حفظ الإجراءات.",
+    "Traitement ajouté au registre.": "تمت إضافة المعالجة إلى السجل.",
+    "Traitement enregistré.": "تم حفظ المعالجة.",
+    "Traitement retiré du registre.": "تمت إزالة المعالجة من السجل.",
+    "La notice vient de changer : merci de lire la nouvelle version.": "تغيّر الإشعار للتو: يرجى قراءة النسخة الجديدة.",
+    "Aucun changement.": "لا تغيير."
 }

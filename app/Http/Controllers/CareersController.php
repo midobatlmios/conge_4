@@ -8,6 +8,7 @@ use App\Models\JobOffer;
 use App\Notifications\AppNotice;
 use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
+use App\Support\RetentionRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -39,6 +40,7 @@ class CareersController extends Controller
             'careersUrl' => $this->url(),
             'offer' => [...$this->card($offer), 'description' => $offer->description, 'requirements' => $offer->requirements, 'open' => $offer->isOpen()],
             'cvMaxKb' => config('conge.cv_max_kb', 5120),
+            'keptYears' => RetentionRules::all()['candidates_years'],
             'privacyContact' => CompanySetting::current()->privacy_contact,
         ]);
     }

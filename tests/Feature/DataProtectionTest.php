@@ -106,7 +106,7 @@ test('an employee downloads everything held about them; HR can export it too (lo
     expect($data['compte']['nom'])->toBe('Sara Bennani')
         ->and($data['donnees_personnelles']['cin'])->toBe('AB654321')
         ->and($data['contrats'][0]['salaire_brut_mensuel'])->toEqual(12000)
-        ->and($zip->getFromName('resume.html'))->toContain('Sara Bennani')
+        ->and($zip->getFromName('resume.pdf'))->toStartWith('%PDF')
         ->and($zip->locateName('documents/dossier/1-contrat.pdf'))->not->toBeFalse();
     expect(PersonalDataAccess::where('action', 'export')->exists())->toBeFalse(); // own export
 

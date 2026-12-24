@@ -77,7 +77,7 @@ class Reminders
 
         // Employees who have not accepted the notice after a few days, once a week.
         $late = User::active()
-            ->whereNull('privacy_acknowledged_at')
+            ->noticeNotAccepted()
             ->where('created_at', '<=', now()->subDays($config['notice_days']))
             ->get();
         foreach ($late as $employee) {
@@ -149,7 +149,7 @@ class Reminders
     private function adminSections(): array
     {
         $due = $this->retention->due();
-        $count = $due['certificates']->count() + $due['personal']->count() + $due['anonymize']->count();
+        $count = $due['certificates']->count() + $due['personal']->count() + $due['anonymize']->count() + $due['candidates']->count();
 
         return $count === 0 ? [] : [[
             'title' => 'Données à supprimer (durées de conservation)',

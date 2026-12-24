@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 
 /**
  * Lists, then with --apply deletes, the personal data past its retention
- * period (config conge.retention). Meant for a scheduled job later (6.9).
+ * period (RetentionRules). Meant for a scheduled job later (6.9).
  */
 class PrivacyRetention extends Command
 {

@@ -50,7 +50,7 @@ const pages: Record<keyof typeof ACCOUNTS, string[]> = {
         '/admin/sante-travail',
         '/admin/disciplinaire',
     ],
-    admin: ['/admin/privacy', '/admin/privacy/log', '/admin/securite'],
+    admin: ['/admin/privacy', '/admin/privacy/registre', '/admin/privacy/log', '/admin/securite'],
 };
 
 for (const [account, urls] of Object.entries(pages) as [keyof typeof ACCOUNTS, string[]][]) {

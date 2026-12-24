@@ -9,28 +9,45 @@ use App\Models\DemandeDocument;
 use App\Models\DemandeEvent;
 use App\Models\EquipmentHandover;
 use App\Models\ExpenseReport;
+use App\Models\Loan;
+use App\Models\Objective;
+use App\Models\Payslip;
 use App\Models\PersonalDataAccess;
+use App\Models\Review;
 use App\Models\User;
+use App\Support\RetentionRules;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Retention of personal data (loi 09-08), durations in config/conge.php:
+ * Retention of personal data (loi 09-08), periods in App\Support\RetentionRules:
  * 1. medical certificates of sick leave, some years after the leave;
  * 2. personal data, document folder, attestations, disciplinary cases and
- *    medical visits of a former employee, some years after departure;
+ *    medical visits of a former employee, and the application they were hired
+ *    on, some years after departure;
  * 3. then the former employee's identity (anonymization) and accident files. Leave history stays
- *    for payroll and statistics, without a name.
- * due() lists what is due; apply() does it and logs each step.
+ *    for payroll and statistics, without a name; so do payslip amounts.
+ * due() lists what is due; apply() does it and logs each step. Never run by
+ * itself: the Administrateur confirms.
+ *
+ * A new table about an employee must be treated here (or explained) and in
+ * PersonalDataExport: PersonalDataCoverageTest lists every one.
  */
 class DataRetention
 {
+    /**
+     * What anonymize() erases. Add one when it erases more: people anonymized
+     * by an older version are then due again. 1: payslips, reviews,
+     * departure, loans, corrections, checklists and mentions (T4).
+     */
+    public const ANONYMIZED_VERSION = 1;
+
     /** @return array{certificates: Collection, personal: Collection, anonymize: Collection, candidates: Collection} */
     public function due(): array
     {
-        $years = config('conge.retention');
+        $years = RetentionRules::all();
 
         return [
             'certificates' => DemandeDocument::query()
@@ -43,16 +60,19 @@ class DataRetention
                 ->whereNotNull('deactivated_at')
                 ->where('deactivated_at', '<', now()->subYears($years['personal_data_years']))
                 ->where(fn (Builder $q) => $q->has('profile')->orHas('documents')->orHas('attestations')
-                    ->orHas('disciplinaryCases')->orHas('medicalVisits'))
+                    ->orHas('disciplinaryCases')->orHas('medicalVisits')
+                    ->orWhereIn('id', Candidate::query()->whereNotNull('hired_user_id')->select('hired_user_id')))
                 ->get(['id', 'name', 'deactivated_at']),
             'anonymize' => User::query()
-                ->whereNotNull('deactivated_at')
-                ->whereNull('anonymized_at')
-                ->where('deactivated_at', '<', now()->subYears($years['anonymize_after_years']))
-                ->get(['id', 'name', 'deactivated_at']),
+                ->where(fn (Builder $q) => $q
+                    ->where(fn (Builder $new) => $new->whereNull('anonymized_at')
+                        ->where('deactivated_at', '<', now()->subYears($years['anonymize_after_years'])))
+                    // Done by an older version that left some of it.
+                    ->orWhere(fn (Builder $old) => $old->whereNotNull('anonymized_at')->where('anonymized_version', '<', self::ANONYMIZED_VERSION)))
+                ->get(['id', 'name', 'deactivated_at', 'anonymized_at']),
             'candidates' => Candidate::query()
                 ->where('stage', '!=', 'hired')
-                ->where('created_at', '<', now()->subYears($years['candidates_years'] ?? 2))
+                ->where('created_at', '<', now()->subYears($years['candidates_years']))
                 ->get(['id', 'name', 'created_at', 'cv_path']),
         ];
     }
@@ -90,6 +110,8 @@ class DataRetention
         // One by one so each file is deleted with its record.
         $person->documents()->get()->each->delete();
         $person->attestations()->delete();
+        // The application they were hired on, its CV and its interviews.
+        Candidate::query()->where('hired_user_id', $person->id)->get()->each->delete();
         // Disciplinary cases and medical visits, each with its files.
         $person->disciplinaryCases()->get()->each->delete();
         $person->medicalVisits()->get()->each->delete();
@@ -99,7 +121,12 @@ class DataRetention
     private function anonymize(User $person): void
     {
         DB::transaction(function () use ($person) {
+            // due() reads a few columns only: the e-mail and matricule are needed here.
+            $person->refresh();
+            $known = $this->identifiers($person);
             $this->erasePersonalData($person);
+            $this->anonymizePayslips($person, [...$known['names'], ...$known['numbers']]);
+            $this->eraseMentions($person, $known['names']);
 
             $leaveIds = $person->demandes()->pluck('id');
             DemandeDocument::whereIn('demande_id', $leaveIds)->get()->each->delete();
@@ -118,7 +145,27 @@ class DataRetention
             $person->contracts()->update(['notes' => null, 'job_title' => null, 'gross_salary' => null]);
             $person->careerChanges()->update(['notes' => null, 'previous_job_title' => null, 'job_title' => null, 'previous_gross_salary' => null, 'gross_salary' => null]);
             $person->shiftChanges()->update(['reason' => null]);
+            $person->loans()->get()->each(function (Loan $loan) {
+                $loan->update(['reason' => null]);
+                $loan->payments()->update(['note' => null]);
+            });
+            $person->benefitMemberships()->update(['member_number' => null]);
+            // The reason and dates stay for turnover figures.
+            $person->departures()->update(['settlement' => null, 'notes' => null]);
+            $person->attendanceCorrections()->delete();
+            // Tasks go with them.
+            $person->checklists()->get()->each->delete();
+            // The ratings stay, not what was written.
+            Review::where('user_id', $person->id)->update(array_fill_keys([
+                'self_assessment', 'self_wishes', 'manager_feedback', 'strengths', 'improvements', 'training_needs', 'employee_comment',
+                'recommended_job_title', 'recommended_salary', 'recommendation_reason',
+            ], null));
+            Objective::where('user_id', $person->id)->delete();
+
             $person->notifications()->delete();
+            DB::table('sessions')->where('user_id', $person->id)->delete();
+            DB::table('password_reset_tokens')->where('email', $person->email)->delete();
+            DB::table('invitation_tokens')->where('email', $person->email)->delete();
 
             $person->forceFill([
                 'name' => "Ancien employé n° {$person->id}",
@@ -131,8 +178,83 @@ class DataRetention
                 'two_factor_secret' => null,
                 'two_factor_recovery_codes' => null,
                 'two_factor_confirmed_at' => null,
-                'anonymized_at' => now(),
+                'calendar_token' => null,
+                'last_login_at' => null,
+                'anonymized_at' => $person->anonymized_at ?? now(),
+                'anonymized_version' => self::ANONYMIZED_VERSION,
             ])->save();
         });
+    }
+
+    /**
+     * What names the person in free text, also as printed on their payslips
+     * (an account anonymized before lost its name already): names and
+     * e-mail, then identity numbers.
+     *
+     * @return array{names: list<string>, numbers: list<string>}
+     */
+    private function identifiers(User $person): array
+    {
+        $printed = Payslip::where('user_id', $person->id)->get()->map(fn (Payslip $payslip) => $payslip->figures['employee'] ?? []);
+        $clean = fn (array $values): array => collect($values)
+            ->filter(fn ($value) => is_string($value) && mb_strlen($value) >= 3 && ! str_starts_with($value, 'Ancien employé n°') && ! str_ends_with($value, '@anonymise.invalid'))
+            ->unique()->values()->all();
+
+        return [
+            'names' => $clean([$person->name, $person->email, ...$printed->pluck('name')]),
+            // A short number (matricule "120") would match amounts and dates.
+            'numbers' => array_values(array_filter(
+                $clean([$person->matricule, $person->profile?->cin, $person->profile?->cnss_number, ...$printed->flatMap(fn (array $employee) => [$employee['matricule'] ?? null, $employee['cin'] ?? null, $employee['cnss_number'] ?? null])]),
+                fn (string $value) => ! ctype_digit($value) || strlen($value) >= 6,
+            )),
+        ];
+    }
+
+    /**
+     * The amounts stay (accounts, yearly totals), without who was paid.
+     *
+     * @param  list<string>  $known
+     */
+    private function anonymizePayslips(User $person, array $known): void
+    {
+        $clean = function (mixed $value, int|string|null $key = null) use (&$clean, $known): mixed {
+            return match (true) {
+                is_array($value) => collect($value)->map(fn ($item, $k) => $clean($item, $k))->all(),
+                // The member number of a retirement or health plan.
+                $key === 'number' => null,
+                is_string($value) => str_ireplace($known, '…', $value),
+                default => $value,
+            };
+        };
+
+        foreach (Payslip::where('user_id', $person->id)->get() as $payslip) {
+            $figures = $clean($payslip->figures);
+            $figures['employee'] = [
+                ...($figures['employee'] ?? []),
+                'name' => "Ancien employé n° {$person->id}", 'matricule' => null, 'job_title' => null, 'hire_date' => null, 'cin' => null, 'cnss_number' => null,
+            ];
+            $payslip->update(['inputs' => $clean($payslip->inputs), 'figures' => $figures]);
+        }
+    }
+
+    /**
+     * Their colleagues' old notifications name them ("Demande de …"). Only up
+     * to a year after they left: someone hired since may have the same name.
+     *
+     * @param  list<string>  $names
+     */
+    private function eraseMentions(User $person, array $names): void
+    {
+        $until = ($person->deactivated_at ?? now())->copy()->addYear();
+        foreach ($names as $name) {
+            // As the JSON holds it; instr() because LIKE treats its backslashes differently per database.
+            $written = trim((string) json_encode($name), '"');
+            DB::table('notifications')
+                ->where('notifiable_type', User::class)
+                ->whereIn('notifiable_id', User::query()->select('id'))
+                ->where('created_at', '<=', $until)
+                ->whereRaw('instr(data, ?) > 0', [$written])
+                ->delete();
+        }
     }
 }

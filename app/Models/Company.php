@@ -31,6 +31,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $closure_requested_by
  * @property \Illuminate\Support\Carbon|null $deletion_on
  * @property \Illuminate\Support\Carbon|null $closed_at
+ * @property array<string, int>|null $retention_settings
+ * @property array<string, mixed>|null $cndp_steps
+ * @property int $privacy_notice_required
+ * @property int $privacy_text_version
  * @property int|null $active_employees_count only when counted (withCount)
  */
 class Company extends Model
@@ -91,6 +95,13 @@ class Company extends Model
         'payroll_settings' => 'array',
         // Only the sign-in rules this company changed (App\Support\SecurityPolicy).
         'security_settings' => 'array',
+        // Only the retention periods this company changed (App\Support\RetentionRules).
+        'retention_settings' => 'array',
+        // CNDP steps done (« Protection des données »): their dates, where data is hosted.
+        'cndp_steps' => 'array',
+        // Version of the notice everyone must have accepted (App\Services\PrivacyNotices).
+        'privacy_notice_required' => 'integer',
+        'privacy_text_version' => 'integer',
     ];
 
     protected static function booted(): void
@@ -102,6 +113,12 @@ class Company extends Model
             app(PayrollRates::class)->flush();
             app(CompanyHost::class)->flush();
         });
+    }
+
+    /** Where the company says its data is kept: a key of PrivacyNotices::HOSTING, null until it says. */
+    public function hosting(): ?string
+    {
+        return $this->cndp_steps['hosting'] ?? null;
     }
 
     /**

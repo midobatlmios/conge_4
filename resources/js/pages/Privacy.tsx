@@ -1,4 +1,4 @@
-import { NoticeFacts, NoticeText } from '@/components/privacy/NoticeText';
+import { type NoticeSection, NoticeText } from '@/components/privacy/NoticeText';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
@@ -9,9 +9,16 @@ import { CheckCircle2, Download, ShieldCheck } from 'lucide-react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Protection des données', href: '/protection-des-donnees' }];
 
-/** The notice every employee accepts once (loi 09-08, art. 5), and the export of their data. */
-export default function Privacy({ notice, acknowledgedAt }: { notice: NoticeFacts; acknowledgedAt: string | null }) {
-    const form = useForm({});
+interface PrivacyProps {
+    notice: { number: number; content: NoticeSection[] };
+    acknowledgedAt: string | null;
+    /** They accepted an older version. */
+    changed: boolean;
+}
+
+/** The notice every employee accepts, again when its substance changes (loi 09-08, art. 5), and the export of their data. */
+export default function Privacy({ notice, acknowledgedAt, changed }: PrivacyProps) {
+    const form = useForm({ number: notice.number });
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -32,13 +39,15 @@ export default function Privacy({ notice, acknowledgedAt }: { notice: NoticeFact
                         role="status"
                         className="rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200"
                     >
-                        {t("Avant d'utiliser l'application, merci de lire cette notice et de confirmer en bas de page.")}
+                        {changed
+                            ? t('Cette notice a changé depuis votre dernière lecture. Merci de la relire et de confirmer en bas de page.')
+                            : t("Avant d'utiliser l'application, merci de lire cette notice et de confirmer en bas de page.")}
                     </div>
                 )}
 
                 <Card>
                     <CardContent className="py-2">
-                        <NoticeText notice={notice} />
+                        <NoticeText content={notice.content} />
                     </CardContent>
                 </Card>
 

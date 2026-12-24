@@ -4,11 +4,19 @@ namespace App\Services;
 
 use App\Enums\Gender;
 use App\Enums\MaritalStatus;
+use App\Models\ApprovalDelegation;
+use App\Models\AttendanceCorrection;
 use App\Models\Attestation;
 use App\Models\BenefitMembership;
+use App\Models\Candidate;
+use App\Models\CandidateInterview;
 use App\Models\CareerChange;
+use App\Models\Checklist;
+use App\Models\ChecklistTask;
+use App\Models\CompanySetting;
 use App\Models\Demande;
 use App\Models\DemandeDocument;
+use App\Models\Departure;
 use App\Models\DisciplinaryCase;
 use App\Models\EmployeeDocument;
 use App\Models\EmployeeProfile;
@@ -21,11 +29,16 @@ use App\Models\HrFile;
 use App\Models\Loan;
 use App\Models\LoanPayment;
 use App\Models\MedicalVisit;
+use App\Models\Objective;
+use App\Models\Payslip;
 use App\Models\PersonalDataAccess;
+use App\Models\PrivacyAcceptance;
+use App\Models\Review;
 use App\Models\ShiftChange;
 use App\Models\User;
 use App\Models\WorkAccident;
 use App\Models\WorkTeamMember;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
@@ -34,15 +47,18 @@ use ZipArchive;
 
 /**
  * Everything the app holds about one person (right of access, loi 09-08
- * art. 7), as a ZIP: a readable summary (resume.html), the same data as JSON
+ * art. 7), as a ZIP: a readable summary (resume.pdf), the same data as JSON
  * (donnees.json) and their files (documents/).
+ *
+ * A new table about an employee is added here: PersonalDataCoverageTest lists them.
  */
 class PersonalDataExport
 {
     /**
-     * @param  bool  $byHr  HR exports it on request: the disciplinary file is
-     *                      added. The employee's own download only says it
-     *                      exists on request (roadmap 7.5: HR only).
+     * @param  bool  $byHr  HR exports it on request: the disciplinary file and
+     *                      HR's own notes are added. The employee's own download
+     *                      only says so, and has nothing still under way
+     *                      (payslip not validated, open review, settlement).
      * @return string Path of a temporary .zip file
      */
     public function zip(User $user, bool $byHr = false): string
@@ -53,7 +69,7 @@ class PersonalDataExport
         $zip = new ZipArchive;
         $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
         $zip->addFromString('donnees.json', json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-        $zip->addFromString('resume.html', view('privacy.export', ['data' => $data])->render());
+        $zip->addFromString('resume.pdf', $this->pdf($data));
 
         foreach ($user->documents()->get() as $document) {
             $this->addFile($zip, EmployeeDocument::DISK, $document->path, "documents/dossier/{$document->id}-{$document->original_name}");
@@ -76,9 +92,29 @@ class PersonalDataExport
             }
         }
 
+        foreach ($this->applications($user) as $application) {
+            if ($application->cv_path) {
+                $this->addFile($zip, Candidate::DISK, $application->cv_path, "documents/candidature/{$application->id}-{$application->cv_original_name}");
+            }
+        }
+
         $zip->close();
 
         return $path;
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function pdf(array $data): string
+    {
+        $company = CompanySetting::current();
+
+        return Pdf::loadView('pdf.personal-data', ['data' => $data, 'company' => $company, 'logo' => $company->logoDataUri()])->setPaper('a4')->output();
+    }
+
+    /** @return Collection<int, Candidate> The application they were hired on. */
+    private function applications(User $user): Collection
+    {
+        return Candidate::with(['offer', 'interviews'])->where('hired_user_id', $user->id)->get();
     }
 
     public static function fileName(User $user): string
@@ -112,7 +148,11 @@ class PersonalDataExport
                 'cree_le' => $date($user->created_at),
                 'desactive_le' => $date($user->deactivated_at),
                 'notice_acceptee_le' => $date($user->privacy_acknowledged_at),
+                'langue' => $user->locale,
             ],
+            'notices_acceptees' => PrivacyAcceptance::where('user_id', $user->id)->orderBy('notice_number')->get()->map(fn (PrivacyAcceptance $a) => [
+                'version' => $a->notice_number, 'le' => $a->accepted_at->toIso8601String(),
+            ])->all(),
             'donnees_personnelles' => $user->profile ? collect(EmployeeProfile::FIELDS)->mapWithKeys(fn (string $field) => [
                 $field => match (true) {
                     $user->profile->{$field} instanceof Gender || $user->profile->{$field} instanceof MaritalStatus => $user->profile->{$field}->label(),
@@ -141,9 +181,13 @@ class PersonalDataExport
                 ],
                 'remarques' => $change->notes,
             ])->all(),
-            'bulletins_de_paie' => \App\Models\Payslip::with('run')->where('user_id', $user->id)->get()->map(fn ($p) => [
-                'mois' => $p->run->month->format('Y-m'), 'statut' => $p->run->status, 'brut' => $p->figures['gross'], 'net' => $p->figures['net'],
-            ])->all(),
+            'bulletins_de_paie' => Payslip::with('run')->where('user_id', $user->id)->get()
+                ->filter(fn (Payslip $p) => $byHr || $p->run->isLocked())
+                ->map(fn (Payslip $p) => [
+                    'mois' => $p->run->month->format('Y-m'), 'statut' => $p->run->status, 'brut' => $p->figures['gross'], 'net' => $p->figures['net'],
+                    // Every line, as printed on the payslip.
+                    'detail' => $p->figures,
+                ])->values()->all(),
             'retraite_et_mutuelle' => $user->benefitMemberships()->with('plan')->get()->map(fn (BenefitMembership $m) => [
                 'regime' => $m->plan->name, 'type' => $m->plan->kind->label(), 'numero_adherent' => $m->member_number, 'du' => $date($m->starts_on), 'au' => $date($m->ends_on),
             ])->all(),
@@ -157,6 +201,13 @@ class PersonalDataExport
             ])->all(),
             'changements_de_planning' => $user->shiftChanges()->get()->map(fn (ShiftChange $c) => [
                 'jour' => $date($c->date), 'horaire' => $c->times() === null ? 'Repos' : $c->times()->name.' '.$c->times()->hours(), 'en_plus' => $c->extra, 'motif' => $c->reason,
+            ])->all(),
+            'corrections_de_pointage' => $user->attendanceCorrections()->orderBy('date')->get()->map(fn (AttendanceCorrection $c) => [
+                'jour' => $date($c->date), 'arrivee' => $c->clock_in, 'depart' => $c->clock_out, 'motif' => $c->reason,
+                'statut' => AttendanceCorrection::STATUS_LABELS[$c->status] ?? $c->status, 'motif_de_refus' => $c->refusal_reason,
+            ])->all(),
+            'delegations' => $user->delegationsGiven()->with('delegate:id,name')->get()->map(fn (ApprovalDelegation $d) => [
+                'a' => $d->delegate?->name, 'du' => $date($d->starts_on), 'au' => $date($d->ends_on),
             ])->all(),
             'pointages' => $user->attendanceRecords()->orderBy('date')->get()->map(fn ($r) => [
                 'jour' => $date($r->date), 'arrivee' => $r->clock_in, 'depart' => $r->clock_out, 'corrige' => $r->source === 'correction',
@@ -177,6 +228,34 @@ class PersonalDataExport
                 'depenses' => $r->items->map(fn (ExpenseItem $i) => [
                     'date' => $date($i->spent_on), 'categorie' => $i->category, 'description' => $i->description, 'montant' => $i->amount, 'montant_accepte' => $i->approved_amount,
                 ])->all(),
+            ])->all(),
+            'entretiens_annuels' => Review::with('campaign')->where('user_id', $user->id)->get()
+                ->filter(fn (Review $r) => $byHr || $r->status === 'closed')
+                ->map(fn (Review $r) => [
+                    'annee' => $r->campaign->year, 'statut' => Review::STATUS_LABELS[$r->status] ?? $r->status, 'entretien_le' => $date($r->interview_on),
+                    'votre_note' => $r->self_rating?->label(), 'votre_bilan' => $r->self_assessment, 'vos_souhaits' => $r->self_wishes,
+                    'note' => $r->overall_rating?->label(), 'avis_du_responsable' => $r->manager_feedback, 'points_forts' => $r->strengths,
+                    'a_ameliorer' => $r->improvements, 'besoins_de_formation' => $r->training_needs, 'votre_commentaire' => $r->employee_comment,
+                    // The app never shows it to the employee; HR hands this file over.
+                    ...($byHr ? ['proposition' => Review::RECOMMENDATIONS[$r->recommendation ?? ''] ?? null, 'poste_propose' => $r->recommended_job_title,
+                        'salaire_propose' => $r->recommended_salary === null ? null : (float) $r->recommended_salary, 'motif_de_la_proposition' => $r->recommendation_reason] : []),
+                ])->values()->all(),
+            'objectifs' => Objective::where('user_id', $user->id)->orderBy('year')->get()->map(fn (Objective $o) => [
+                'annee' => $o->year, 'objectif' => $o->title, 'cible' => $o->target, 'poids' => $o->weight, 'resultat' => $o->rating?->label(), 'commentaire' => $o->rating_comment,
+            ])->all(),
+            'arrivee_et_depart' => $user->checklists()->with('tasks')->get()->map(fn (Checklist $c) => [
+                'type' => $c->kind->label(), 'date' => $date($c->reference_date), 'terminee_le' => $date($c->completed_at),
+                'taches' => $c->tasks->map(fn (ChecklistTask $t) => ['tache' => $t->title, 'pour_le' => $date($t->due_on), 'faite_le' => $date($t->done_at)])->all(),
+            ])->all(),
+            'depart' => $user->departures()->get()->map(fn (Departure $d) => [
+                'motif' => $d->reason->label(), 'notifie_le' => $date($d->notified_on), 'dernier_jour' => $date($d->last_day), 'jours_de_preavis' => $d->notice_days,
+                'solde_de_tout_compte' => $byHr || $d->isLocked() ? ($d->settlement['lines'] ?? null) : null,
+                ...($byHr ? ['remarques' => $d->notes] : []),
+            ])->all(),
+            'candidature' => $this->applications($user)->map(fn (Candidate $c) => [
+                'offre' => $c->offer?->title, 'recue_le' => $date($c->created_at), 'nom' => $c->name, 'email' => $c->email, 'telephone' => $c->phone, 'message' => $c->message,
+                'consentement_le' => $date($c->consent_at), 'cv' => $c->cv_original_name,
+                ...($byHr ? ['entretiens' => $c->interviews->map(fn (CandidateInterview $i) => ['le' => $date($i->scheduled_at), 'commentaire' => $i->comment])->all()] : []),
             ])->all(),
             'formations' => collect(\App\Http\Controllers\TrainingController::history($user))->map(fn (array $t) => [
                 'intitule' => $t['title'], 'du' => $t['starts_on'], 'au' => $t['ends_on'], 'statut' => $t['status_label'], 'heures_suivies' => $t['hours'],

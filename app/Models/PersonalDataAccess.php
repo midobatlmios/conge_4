@@ -62,6 +62,7 @@ class PersonalDataAccess extends Model
         // Sign-in security.
         'security_policy' => 'Modification des règles de connexion',
         'two_factor_reset' => 'Réinitialisation de la double authentification',
+        'privacy_settings' => 'Modification des réglages de protection des données',
         'retention' => 'Application de la durée de conservation',
         'log_export' => 'Export du journal des accès',
         // Leaving the platform (8.36).

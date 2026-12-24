@@ -4,17 +4,22 @@ namespace App\Http\Controllers;
 
 use App\Models\CompanySetting;
 use App\Models\PersonalDataAccess;
+use App\Models\PrivacyAcceptance;
+use App\Models\PrivacyNotice;
 use App\Models\User;
 use App\Services\AuditChain;
 use App\Services\AuditLogWorkbook;
 use App\Services\DataRetention;
 use App\Services\PersonalDataExport;
+use App\Services\PrivacyNotices;
 use App\Support\CurrentCompany;
+use App\Support\RetentionRules;
 use App\Support\SupportSession;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -26,18 +31,30 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  */
 class PrivacyController extends Controller
 {
+    private const PERIODS = ['medical_certificates_years' => 'certificats', 'personal_data_years' => 'dossier', 'anonymize_after_years' => 'anonymisation', 'candidates_years' => 'candidatures'];
+
     /** The information notice (art. 5), and the export of one's own data. */
-    public function notice(Request $request): Response
+    public function notice(Request $request, PrivacyNotices $notices, CurrentCompany $current): Response
     {
+        $notice = $notices->current($current->get());
+        $accepted = $request->user()->hasAcceptedNotice($current->get());
+
         return Inertia::render('Privacy', [
-            'notice' => $this->noticeFacts(),
-            'acknowledgedAt' => $request->user()->privacy_acknowledged_at?->toIso8601String(),
+            'notice' => ['number' => $notice->number, 'content' => $notice->content],
+            'acknowledgedAt' => $accepted ? $request->user()->privacy_acknowledged_at?->toIso8601String() : null,
+            // They accepted an older version: say why it is back.
+            'changed' => ! $accepted && $request->user()->privacy_acknowledged_at !== null,
         ]);
     }
 
-    public function acknowledge(Request $request): RedirectResponse
+    public function acknowledge(Request $request, PrivacyNotices $notices, CurrentCompany $current): RedirectResponse
     {
-        $request->user()->forceFill(['privacy_acknowledged_at' => now()])->save();
+        $notice = $notices->current($current->get());
+        // It changed while they were reading: what they accept is what they saw.
+        if ($request->filled('number') && $request->integer('number') < $current->get()->privacy_notice_required) {
+            return redirect()->route('privacy.notice')->with('error', 'La notice vient de changer : merci de lire la nouvelle version.');
+        }
+        $request->user()->forceFill(['privacy_acknowledged_at' => now(), 'privacy_notice_number' => $notice->number])->save();
 
         return redirect()->intended(route('dashboard'))->with('success', 'Merci, votre prise de connaissance est enregistrée.');
     }
@@ -45,35 +62,55 @@ class PrivacyController extends Controller
     /** Right of access: the employee downloads everything the app holds about them. */
     public function exportOwn(Request $request, PersonalDataExport $export): BinaryFileResponse
     {
+        abort_if(SupportSession::active(), 403);
+
         return $this->download($request->user(), $export);
     }
 
     /** HR exports an employee's data when they ask for it (role:admin,rh). */
     public function exportFor(Request $request, User $user, PersonalDataExport $export): BinaryFileResponse
     {
+        // As for the company's export: a support visit reads pages, it takes no file away.
+        abort_if(SupportSession::active(), 403);
         PersonalDataAccess::record($request->user(), $user, 'export');
 
         return $this->download($user, $export, byHr: true);
     }
 
     /** The processing register and the data for the CNDP declaration (role:admin). */
-    public function register(DataRetention $retention): Response
+    public function register(DataRetention $retention, PrivacyNotices $notices, CurrentCompany $current): Response
     {
+        $company = $current->get();
+        $notices->current($company);
+        $settings = CompanySetting::current();
+        $accepted = PrivacyAcceptance::query()->selectRaw('notice_number, count(*) as people')->groupBy('notice_number')->pluck('people', 'notice_number');
         $employees = User::whereNull('anonymized_at')->whereNull('deactivated_at');
         $due = $retention->due();
 
         return Inertia::render('Admin/Privacy', [
-            'notice' => $this->noticeFacts(),
-            'acknowledged' => (clone $employees)->whereNotNull('privacy_acknowledged_at')->count(),
+            'cndpNumber' => $settings->cndp_number,
+            'contact' => $settings->privacy_contact ?: $settings->email,
+            'retention' => RetentionRules::all(),
+            'limits' => RetentionRules::LIMITS,
+            'steps' => [
+                'authorization_on' => $company->cndp_steps['authorization_on'] ?? null,
+                'transfer_on' => $company->cndp_steps['transfer_on'] ?? null,
+                'hosting' => $company->hosting(),
+            ],
+            'hostings' => PrivacyNotices::HOSTING,
+            'versions' => PrivacyNotice::query()->latest('number')->get()->map(fn (PrivacyNotice $n) => [
+                'number' => $n->number, 'at' => $n->created_at->toIso8601String(), 'must_accept' => $n->must_accept, 'accepted' => (int) ($accepted[$n->number] ?? 0), 'content' => $n->content,
+            ]),
+            'acknowledged' => (clone $employees)->whereNotNull('privacy_acknowledged_at')->where('privacy_notice_number', '>=', $company->privacy_notice_required)->count(),
             'employees' => $employees->count(),
-            'notAcknowledged' => User::active()->whereNull('privacy_acknowledged_at')->orderBy('name')->pluck('name'),
+            'notAcknowledged' => User::active()->noticeNotAccepted()->orderBy('name')->pluck('name'),
             'due' => [
                 'certificates' => $due['certificates']->map(fn ($certificate) => [
                     'name' => $certificate->demande->user?->name,
                     'leave' => $certificate->demande->date_debut,
                 ])->values(),
                 'personal' => $due['personal']->map(fn (User $user) => ['name' => $user->name, 'left' => $user->deactivated_at->toDateString()])->values(),
-                'anonymize' => $due['anonymize']->map(fn (User $user) => ['name' => $user->name, 'left' => $user->deactivated_at->toDateString()])->values(),
+                'anonymize' => $due['anonymize']->map(fn (User $user) => ['name' => $user->name, 'left' => $user->deactivated_at?->toDateString(), 'again' => $user->anonymized_at !== null])->values(),
                 'candidates' => $due['candidates']->count(),
             ],
             // The platform's support (8.32): allowed until, and its last visits.
@@ -227,23 +264,48 @@ class PrivacyController extends Controller
             : "Conservation appliquée : {$done['certificates']} certificat(s) médical(aux), {$done['personal']} dossier(s) d'anciens employés, {$done['anonymize']} anonymisation(s), {$done['candidates']} candidature(s) expirée(s).");
     }
 
-    /**
-     * What the notice and the register say: the company, the contact, the
-     * CNDP declaration and the retention periods.
-     *
-     * @return array<string, mixed>
-     */
-    private function noticeFacts(): array
+    /** The company's own retention periods (role:admin). Deletes nothing: the page then lists what is due. */
+    public function updateRetention(Request $request, PrivacyNotices $notices, CurrentCompany $current): RedirectResponse
     {
-        $company = CompanySetting::current();
+        $rules = collect(RetentionRules::LIMITS)->map(fn (array $limits) => ['required', 'integer', 'between:'.implode(',', $limits)])->all();
+        $years = array_map(intval(...), $request->validate($rules, [], [
+            'medical_certificates_years' => 'certificats médicaux', 'personal_data_years' => 'dossier d\'un ancien employé',
+            'anonymize_after_years' => 'anonymisation', 'candidates_years' => 'candidatures non retenues',
+        ]));
 
-        return [
-            'company' => $company->name,
-            'address' => trim(($company->address ?? '').', '.($company->city ?? ''), ', '),
-            'contact' => $company->privacy_contact ?: $company->email,
-            'cndpNumber' => $company->cndp_number,
-            'retention' => config('conge.retention'),
-        ];
+        $company = $current->get();
+        $before = RetentionRules::all($company);
+        if ($years == $before) {
+            return back()->with('success', 'Aucun changement.');
+        }
+
+        $company->forceFill(['retention_settings' => $years])->save();
+        $notices->current($company);
+        PersonalDataAccess::record($request->user(), null, 'privacy_settings', 'Durées de conservation : '.collect($years)
+            ->filter(fn (int $value, string $key) => $value !== $before[$key])
+            ->map(fn (int $value, string $key) => self::PERIODS[$key]." {$before[$key]} → {$value} ans")->implode(', '));
+
+        return back()->with('success', 'Durées enregistrées. La notice a changé : chacun la lira à sa prochaine connexion.');
+    }
+
+    /** The company's steps with the CNDP, and where its data is kept (role:admin). */
+    public function updateSteps(Request $request, PrivacyNotices $notices, CurrentCompany $current): RedirectResponse
+    {
+        $steps = $request->validate([
+            'authorization_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'transfer_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'hosting' => ['nullable', Rule::in(array_keys(PrivacyNotices::HOSTING))],
+        ], [], ['authorization_on' => 'date de la demande', 'transfer_on' => 'date de la notification', 'hosting' => 'lieu d\'hébergement']);
+
+        $company = $current->get();
+        $required = $company->privacy_notice_required;
+        $company->forceFill(['cndp_steps' => [...(array) $company->cndp_steps, ...$steps]])->save();
+        $notices->current($company);
+        PersonalDataAccess::record($request->user(), null, 'privacy_settings', 'Démarches CNDP');
+
+        return back()->with('success', $company->privacy_notice_required > $required
+            ? 'Démarches enregistrées. La notice a changé : chacun la lira à sa prochaine connexion.'
+            : 'Démarches enregistrées.');
     }
 
     private function download(User $user, PersonalDataExport $export, bool $byHr = false): BinaryFileResponse

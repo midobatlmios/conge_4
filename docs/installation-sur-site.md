@@ -110,6 +110,8 @@ Gardez cette phrase ailleurs aussi. Si elle est perdue, les archives sont inutil
 
 **Copiez les archives sur une autre machine.** Une sauvegarde qui reste sur le même disque disparaît avec lui.
 
+**Données supprimées ou anonymisées (loi 09-08).** Elles restent dans les archives plus anciennes jusqu'à leur effacement (`BACKUP_KEEP_DAYS`) : appliquez la même durée à vos copies sur d'autres machines. Après la restauration d'une ancienne archive, ouvrez « Protection des données » et confirmez de nouveau les suppressions listées.
+
 ## 6. Restaurer
 
 ```bash

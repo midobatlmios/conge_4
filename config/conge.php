@@ -87,7 +87,8 @@ return [
         'timezone' => 'Africa/Casablanca',
     ],
 
-    // Personal data retention (loi 09-08: kept no longer than needed). Applied by the
+    // Personal data retention (loi 09-08: kept no longer than needed): the defaults, which a
+    // company may change within RetentionRules::LIMITS (read them there). Applied by the
     // Administrateur from "Protection des données" (or `php artisan privacy:retention`).
     // - medical certificates of sick leave: deleted this many years after the leave;
     // - personal data (CIN, RIB, address…), document folder and attestations of a

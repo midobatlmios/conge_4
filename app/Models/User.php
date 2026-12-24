@@ -20,6 +20,7 @@ use Illuminate\Notifications\Notifiable;
  * @property string|null $job_title
  * @property \Illuminate\Support\Carbon|null $hire_date
  * @property int|null $manager_id
+ * @property int $privacy_notice_number
  * @property float|null $remaining_days not a column: set for the leave requests page
  */
 class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVerifyEmail, \Illuminate\Contracts\Translation\HasLocalePreference
@@ -42,6 +43,17 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
         static::saving(function (self $user) {
             if ($user->isDirty('password') && ! $user->isDirty('password_changed_at')) {
                 $user->password_changed_at = now();
+            }
+        });
+
+        // The proof of who accepted which version of the notice, however it was recorded.
+        static::saved(function (self $user) {
+            if ($user->privacy_acknowledged_at !== null && ($user->wasRecentlyCreated || $user->wasChanged(['privacy_acknowledged_at', 'privacy_notice_number']))) {
+                $acceptance = PrivacyAcceptance::withoutGlobalScopes()->firstOrNew(['user_id' => $user->id, 'notice_number' => $user->privacy_notice_number ?? 1]);
+                // The first time counts.
+                if (! $acceptance->exists) {
+                    $acceptance->forceFill(['company_id' => $user->company_id, 'accepted_at' => $user->privacy_acknowledged_at])->save();
+                }
             }
         });
     }
@@ -96,6 +108,7 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
         'last_login_at' => 'datetime',
         // Read and accepted the data protection notice (loi 09-08).
         'privacy_acknowledged_at' => 'datetime',
+        'privacy_notice_number' => 'integer',
         // Former employee whose identity was erased at the end of the retention period.
         'anonymized_at' => 'datetime',
         'hire_date' => 'date:Y-m-d',
@@ -479,6 +492,19 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
     public function isActive(): bool
     {
         return $this->deactivated_at === null;
+    }
+
+    /** Whether they accepted the notice in a version that still counts (App\Services\PrivacyNotices). */
+    public function hasAcceptedNotice(Company $company): bool
+    {
+        return $this->privacy_acknowledged_at !== null && ($this->privacy_notice_number ?? 1) >= $company->privacy_notice_required;
+    }
+
+    /** @param Builder<User> $query */
+    public function scopeNoticeNotAccepted(Builder $query): void
+    {
+        $required = app(\App\Support\CurrentCompany::class)->get()->privacy_notice_required;
+        $query->where(fn (Builder $q) => $q->whereNull('privacy_acknowledged_at')->orWhere('privacy_notice_number', '<', $required));
     }
 
     /** @param Builder<User> $query */

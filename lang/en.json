@@ -237,5 +237,13 @@
     "Double authentification activée.": "Two-step sign-in is on.",
     "Double authentification désactivée.": "Two-step sign-in is off.",
     "Double authentification réinitialisée.": "Two-step sign-in reset.",
-    "Règles de connexion enregistrées.": "Sign-in rules saved."
+    "Règles de connexion enregistrées.": "Sign-in rules saved.",
+    "Durées enregistrées. La notice a changé : chacun la lira à sa prochaine connexion.": "Periods saved. The notice has changed: everyone will read it when they next sign in.",
+    "Démarches enregistrées. La notice a changé : chacun la lira à sa prochaine connexion.": "Steps saved. The notice has changed: everyone will read it when they next sign in.",
+    "Démarches enregistrées.": "Steps saved.",
+    "Traitement ajouté au registre.": "Processing activity added to the register.",
+    "Traitement enregistré.": "Processing activity saved.",
+    "Traitement retiré du registre.": "Processing activity removed from the register.",
+    "La notice vient de changer : merci de lire la nouvelle version.": "The notice has just changed: please read the new version.",
+    "Aucun changement.": "No change."
 }

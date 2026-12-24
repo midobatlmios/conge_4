@@ -43,6 +43,8 @@ class DeleteClosedCompanies extends Command
                 'slug' => 'ferme-'.$company->id,
                 'leave_settings' => null,
                 'payroll_settings' => null,
+                'retention_settings' => null,
+                'cndp_steps' => null,
                 'support_access_until' => null,
             ])->save();
 

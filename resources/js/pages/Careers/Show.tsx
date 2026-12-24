@@ -13,10 +13,12 @@ interface ShowProps {
     offer: OfferCard & { description: string; requirements: string | null; open: boolean };
     cvMaxKb: number;
     privacyContact: string | null;
+    /** How long the company keeps an application (RetentionRules). */
+    keptYears: number;
 }
 
 /** A public offer and its application form. */
-export default function CareersShow({ careersUrl, offer, cvMaxKb, privacyContact }: ShowProps) {
+export default function CareersShow({ careersUrl, offer, cvMaxKb, privacyContact, keptYears }: ShowProps) {
     const form = useForm<{ name: string; email: string; phone: string; message: string; cv: File | null; consent: boolean; website: string }>({
         name: '',
         email: '',
@@ -138,8 +140,9 @@ export default function CareersShow({ careersUrl, offer, cvMaxKb, privacyContact
                         <label className="flex items-start gap-2 text-sm">
                             <input type="checkbox" className="mt-1" checked={data.consent} onChange={(e) => setData('consent', e.target.checked)} />
                             <span>
-                                J'accepte que mes données soient utilisées pour traiter ma candidature et conservées au plus 2 ans (loi 09-08). Je
-                                peux demander leur consultation ou leur suppression{privacyContact ? ` auprès de ${privacyContact}` : ''}.
+                                J'accepte que mes données soient utilisées pour traiter ma candidature et conservées au plus {keptYears}{' '}
+                                {keptYears > 1 ? 'ans' : 'an'} (loi 09-08). Je peux demander leur consultation ou leur suppression
+                                {privacyContact ? ` auprès de ${privacyContact}` : ''}.
                             </span>
                         </label>
                         {error('consent')}

@@ -46,6 +46,7 @@ use App\Http\Controllers\PayrollRatesController;
 use App\Http\Controllers\PayrollRunController;
 use App\Http\Controllers\PlanningController;
 use App\Http\Controllers\PrivacyController;
+use App\Http\Controllers\ProcessingRegisterController;
 use App\Http\Controllers\PublicSiteController;
 use App\Http\Controllers\RecruitmentController;
 use App\Http\Controllers\RecruitmentPayController;
@@ -309,6 +310,15 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin/privacy')->
     Route::get('/log', [PrivacyController::class, 'log'])->name('log');
     Route::get('/log/export', [PrivacyController::class, 'exportLog'])->name('log.export');
     Route::post('/retention', [PrivacyController::class, 'applyRetention'])->name('retention');
+    Route::put('/durees', [PrivacyController::class, 'updateRetention'])->name('periods');
+    Route::put('/demarches', [PrivacyController::class, 'updateSteps'])->name('steps');
+    // Register of processing activities (T4).
+    Route::get('/registre', [ProcessingRegisterController::class, 'index'])->name('activities');
+    Route::post('/registre', [ProcessingRegisterController::class, 'store'])->name('activities.store');
+    Route::get('/registre/pdf', [ProcessingRegisterController::class, 'pdf'])->name('activities.pdf');
+    Route::get('/registre/excel', [ProcessingRegisterController::class, 'excel'])->name('activities.excel');
+    Route::put('/registre/{activity}', [ProcessingRegisterController::class, 'update'])->name('activities.update');
+    Route::delete('/registre/{activity}', [ProcessingRegisterController::class, 'destroy'])->name('activities.destroy');
     // The platform's support may look at the space, read-only, for a few days (8.32).
     Route::post('/support', [SupportAccessController::class, 'allow'])->name('support.allow');
     Route::delete('/support', [SupportAccessController::class, 'revoke'])->name('support.revoke');

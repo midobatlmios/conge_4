@@ -108,6 +108,9 @@ README, DEPLOY.md, Admin guide in `pages/Help.tsx`, platform `Platform/Help` at 
   for every password field, never `min:8`. `LoginLock` locks by account, not IP. 2FA: `App\Services\TwoFactor` + `App\Support\Totp`; after the password the person stays a guest until
   `two-factor-challenge`. `EnforceAccountSecurity` sends expired passwords and missing required 2FA to where they are fixed (not support visits, not the demo). Never show a user's secret or
   codes to a support visit; `two_factor_*` stay in `User::$hidden`. Platform admins have no 2FA yet.
+- Law 09-08 (T4): retention periods only from `RetentionRules::all()`, never the config. A new table about people goes in `PersonalDataExport::data()`, `DataRetention::anonymize()` (then `ANONYMIZED_VERSION` + 1)
+  and `PersonalDataCoverageTest`, which fails until it does; retention deletes only when the Admin confirms, never in a migration. Notice text: `PrivacyNotices::content()`, French, + 1 to `TEXT_VERSION` for a change of
+  substance (everyone accepts again: `User::hasAcceptedNotice()`, `scopeNoticeNotAccepted()`, never `privacy_acknowledged_at` alone). Register: `ProcessingActivity::register()`, new entries in `defaults()`. No text found sets retention periods: don't cite one.
 - Excel import (T10): `EmployeeImport::check()` is the dry run and the only place that decides a row's `outcome` (create, update, unchanged, rejected); `import()` saves exactly that. A new check goes in `check()`
   as a `problem(column, …)`, never in `import()`. An unchanged row writes nothing (no access log entry): compare values with `same()`, not `isDirty()` (encrypted fields always look dirty with
   `APP_PREVIOUS_KEYS`). History: `EmployeeImportRun` (counts only); rejects files are personal data, deleted by `imports:prune`.
