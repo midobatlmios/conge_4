@@ -45,11 +45,13 @@ class EmployeeDocument extends Model
         static::deleted(fn (EmployeeDocument $document) => Storage::disk(self::DISK)->delete($document->path));
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by');

@@ -35,11 +35,13 @@ class WorkPeriod extends Model
     /** @var array<string, string> */
     protected $casts = ['starts_on' => 'date:Y-m-d', 'ends_on' => 'date:Y-m-d', 'first_day' => 'integer', 'versions' => 'array'];
 
+    /** @return BelongsTo<WorkTeam, $this> */
     public function team(): BelongsTo
     {
         return $this->belongsTo(WorkTeam::class, 'work_team_id');
     }
 
+    /** @return BelongsTo<WorkCycle, $this> */
     public function cycle(): BelongsTo
     {
         return $this->belongsTo(WorkCycle::class, 'work_cycle_id');

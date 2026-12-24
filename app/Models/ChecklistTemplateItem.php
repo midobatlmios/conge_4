@@ -32,6 +32,7 @@ class ChecklistTemplateItem extends Model
         'due_days' => 'integer',
     ];
 
+    /** @return BelongsTo<User, $this> */
     public function ownerUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_user_id');
@@ -54,7 +55,7 @@ class ChecklistTemplateItem extends Model
             }
         }
 
-        return static::with('ownerUser:id,name')->where('kind', $kind)->orderBy('due_days')->orderBy('id')->get();
+        return self::with('ownerUser:id,name')->where('kind', $kind)->orderBy('due_days')->orderBy('id')->get();
     }
 
     /** @return array<string, mixed> */
@@ -66,7 +67,7 @@ class ChecklistTemplateItem extends Model
             'title' => $this->title,
             'owner' => $this->owner->value,
             'owner_user_id' => $this->owner_user_id,
-            'owner_label' => $this->owner === ChecklistOwner::Person ? ($this->ownerUser?->name ?? 'Personne à désigner') : $this->owner->label(),
+            'owner_label' => $this->owner === ChecklistOwner::Person ? ($this->ownerUser->name ?? 'Personne à désigner') : $this->owner->label(),
             'due_days' => $this->due_days,
             'tied_to' => $this->tied_to,
         ];

@@ -154,7 +154,7 @@ class DepartureController extends Controller
 
         // Jobs held: the one at hiring, then each change of title (career history).
         $changes = $user->careerChanges()->reorder('effective_date')->whereNotNull('job_title')->get();
-        $initial = $changes->first()?->previous_job_title ?? $user->contracts->last()?->job_title ?? ($changes->isEmpty() ? $user->job_title : null);
+        $initial = $changes->first()->previous_job_title ?? $user->contracts->last()->job_title ?? ($changes->isEmpty() ? $user->job_title : null);
         $jobs = collect(filled($initial) ? [['title' => $initial, 'from' => null]] : [])
             ->concat($changes->map(fn ($change) => ['title' => $change->job_title, 'from' => $change->effective_date->toDateString()]));
 

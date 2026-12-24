@@ -117,7 +117,7 @@ class AttestationIssuer
 
         $start = $employee->hire_date ?? $employee->contracts->last()?->start_date;
         // An employee who left: until their last contract's end, or the day they were deactivated.
-        $left = $employee->isActive() ? null : ($contract?->end_date ?? Carbon::parse($employee->deactivated_at));
+        $left = $employee->isActive() ? null : ($contract->end_date ?? Carbon::parse($employee->deactivated_at));
 
         $gross = $attestation->type === AttestationType::Salary ? (float) $contract->gross_salary : null;
 

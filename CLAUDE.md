@@ -9,6 +9,7 @@ UI and PDFs in French; code, comments and commits in English.
 ```
 php artisan test --compact
 vendor/bin/pint --test
+composer analyse
 npm run format:check
 npm run lint:check
 npm run types
@@ -19,6 +20,9 @@ npm run build
 - Run only the affected test files while working, the full suite once at the end;
   filter output to the summary (`| grep -E "^\s+FAILED|Tests:"`).
 - `public/build/` is committed: rebuild after frontend changes.
+- `composer analyse` = Larastan level 5 (`phpstan.neon`), kept at zero without a baseline: fix the cause, no `@phpstan-ignore`. Every relation says
+  what it returns (`@return BelongsTo<User, $this>`); a `Builder` or `Collection` parameter too (`Builder<Company>`). Use `self::query()` when the return type names the model.
+- `security.yml` (also every Monday): `composer audit`, `npm audit`, Gitleaks on the whole git history (`.gitleaks.toml` allows only the `.env.e2e` key).
 
 ## Multi-company (ROADMAP.md §8)
 
@@ -104,6 +108,9 @@ README, DEPLOY.md, Admin guide in `pages/Help.tsx`, platform `Platform/Help` at 
   for every password field, never `min:8`. `LoginLock` locks by account, not IP. 2FA: `App\Services\TwoFactor` + `App\Support\Totp`; after the password the person stays a guest until
   `two-factor-challenge`. `EnforceAccountSecurity` sends expired passwords and missing required 2FA to where they are fixed (not support visits, not the demo). Never show a user's secret or
   codes to a support visit; `two_factor_*` stay in `User::$hidden`. Platform admins have no 2FA yet.
+- Access log (T3): `PersonalDataAccess::record()` is the only way to write it; `App\Services\AuditChain` numbers and chains entries per company (HMAC, key from `APP_KEY`),
+  `audit_chains` holds each log's end. Never update or delete an entry (retention included), and never change what `AuditChain::hash()` / `seal()` cover: every existing log would look broken.
+  `audit:verify` nightly; page and Excel (`AuditLogWorkbook`) for the Admin. `demande_events` is not chained (anonymization erases its contents).
 - Payroll rates by year: `PayrollRates::get($key, $year)` / `forYear()` for the current company, `legal($year)` without one; never `config('payroll…')` for a rate.
   A new law = an entry in `config/payroll.php` `years` (only what changes, source in a comment). `companies.payroll_settings` = the company's own changes by year (`PayrollRates::store()`).
 - Tax return (7.4): figures only from locked payslips (`AnnualTaxReturn`); `tax_returns` holds codes, payments, filing. `TaxReturnXml` follows

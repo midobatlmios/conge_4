@@ -17,6 +17,7 @@ class Department extends Model
 
     protected $fillable = ['name'];
 
+    /** @return HasMany<User, $this> */
     public function users(): HasMany
     {
         return $this->hasMany(User::class);

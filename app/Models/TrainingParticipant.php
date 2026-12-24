@@ -28,11 +28,13 @@ class TrainingParticipant extends Model
     /** @var array<string, string> */
     protected $casts = ['hours' => 'float', 'level_after' => SkillLevel::class];
 
+    /** @return BelongsTo<TrainingSession, $this> */
     public function session(): BelongsTo
     {
         return $this->belongsTo(TrainingSession::class, 'training_session_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

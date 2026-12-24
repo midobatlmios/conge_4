@@ -18,6 +18,7 @@ class Skill extends Model
 
     protected $fillable = ['name'];
 
+    /** @return HasMany<EmployeeSkill, $this> */
     public function levels(): HasMany
     {
         return $this->hasMany(EmployeeSkill::class);

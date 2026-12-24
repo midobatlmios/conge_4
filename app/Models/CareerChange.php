@@ -54,16 +54,19 @@ class CareerChange extends Model
         'gross_salary' => 'encrypted',
     ];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<EmploymentContract, $this> */
     public function contract(): BelongsTo
     {
         return $this->belongsTo(EmploymentContract::class, 'contract_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

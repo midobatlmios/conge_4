@@ -25,16 +25,19 @@ class EquipmentHandover extends Model
     /** @var array<string, string> */
     protected $casts = ['handed_on' => 'date:Y-m-d'];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function giver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'handed_by');
     }
 
+    /** @return HasMany<EquipmentAssignment, $this> */
     public function assignments(): HasMany
     {
         return $this->hasMany(EquipmentAssignment::class)->orderBy('id');

@@ -18,8 +18,6 @@ use Illuminate\Support\Collection;
  */
 class IcalFeed
 {
-    public function __construct(private readonly LeaveCalculator $calculator) {}
-
     public function mine(User $user): string
     {
         $leaves = $this->leaves(collect([$user->id]), [...LeaveStatus::booked(), ...LeaveStatus::awaiting()]);

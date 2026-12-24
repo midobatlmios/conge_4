@@ -37,7 +37,7 @@ class ReviewCampaignController extends Controller
                 'user_id' => $r->user_id,
                 'name' => $r->user?->name,
                 'department' => $r->user?->department?->name,
-                'manager' => $r->manager?->name ?? 'RH',
+                'manager' => $r->manager->name ?? 'RH',
                 'status' => $r->status,
                 'status_label' => Review::STATUS_LABELS[$r->status],
                 'rating_label' => $r->overall_rating?->label(),

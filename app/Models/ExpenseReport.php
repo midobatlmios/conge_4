@@ -54,26 +54,31 @@ class ExpenseReport extends Model
         static::deleting(fn (ExpenseReport $report) => $report->items()->get()->each->delete());
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return HasMany<ExpenseItem, $this> */
     public function items(): HasMany
     {
         return $this->hasMany(ExpenseItem::class)->orderBy('spent_on')->orderBy('id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function managerDecider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'manager_decided_by');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function decider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decided_by');
     }
 
+    /** @return BelongsTo<Payslip, $this> */
     public function payslip(): BelongsTo
     {
         return $this->belongsTo(Payslip::class);

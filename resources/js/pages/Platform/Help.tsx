@@ -58,6 +58,7 @@ export default function PlatformHelp({ billing, inactiveAfterDays }: HelpProps) 
             steps: [
                 'Seulement si l’Administrateur de l’entreprise l’a autorisé (« Protection des données », de 1 à 7 jours) : « Voir en tant que support » sur sa fiche ouvre son espace.',
                 'La visite est en lecture seule et dure une heure au plus. Chaque étape est inscrite dans le journal des accès de l’entreprise, avec votre nom.',
+                'Le journal de chaque entreprise est vérifié chaque nuit (« audit:verify »). S’il a été modifié en dehors de l’application, une alerte arrive dans Sentry avec le numéro de la première entrée touchée.',
             ],
         },
         {

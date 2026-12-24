@@ -62,6 +62,15 @@ const GUIDES: Guide[] = [
                 link: { href: '/admin/privacy', label: 'Protection des données' },
             },
             {
+                title: 'Journal des accès',
+                steps: [
+                    '« Protection des données » → « Journal des accès » : qui a consulté ou modifié les données de qui, et quand. Personne ne peut le modifier, vous non plus.',
+                    'Chaque entrée est numérotée et liée à la précédente. En haut de la page, « Journal intact » confirme que rien n’a été changé ; sinon, la première entrée touchée est indiquée. La plateforme fait aussi cette vérification chaque nuit.',
+                    '« Exporter (Excel) » reprend les filtres choisis (5 000 entrées au plus) et ajoute une feuille « Vérification » avec l’empreinte de la dernière entrée. Gardez ce fichier : il prouve plus tard que le journal n’a pas été réécrit.',
+                ],
+                link: { href: '/admin/privacy/log', label: 'Journal des accès' },
+            },
+            {
                 title: 'Sécurité des connexions',
                 steps: [
                     '« Sécurité des connexions » : rendez la double authentification obligatoire pour les comptes Administrateur, RH et Paie, ou pour tout le monde. Chacun la met en place à sa prochaine page, avec une application gratuite sur son téléphone.',

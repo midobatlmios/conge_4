@@ -3,20 +3,26 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Services\AuditChain;
 use App\Support\CurrentCompany;
 use App\Support\SupportSession;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
 
 /**
  * One access to someone else's personal data (loi 09-08): who viewed or
  * changed what, and when. Written by the app, read by the Administrateur only,
- * never edited. People looking at their own data are not logged.
+ * never edited: entries are chained by their hashes (AuditChain), a change made
+ * outside the app shows. People looking at their own data are not logged.
  *
+ * @property int $number Its place in the company's log, from 1.
  * @property int|null $actor_id
  * @property int|null $subject_id
  * @property string $action
  * @property string|null $detail
+ * @property string|null $previous_hash
+ * @property string $hash
  */
 class PersonalDataAccess extends Model
 {
@@ -56,6 +62,7 @@ class PersonalDataAccess extends Model
         'security_policy' => 'Modification des règles de connexion',
         'two_factor_reset' => 'Réinitialisation de la double authentification',
         'retention' => 'Application de la durée de conservation',
+        'log_export' => 'Export du journal des accès',
         // Leaving the platform (8.36).
         'company_export' => 'Export complet des données de l\'entreprise',
         // The platform's support (8.32).
@@ -70,6 +77,13 @@ class PersonalDataAccess extends Model
     /** @var array<string, string> */
     protected $casts = ['created_at' => 'datetime'];
 
+    protected static function booted(): void
+    {
+        $refuse = fn () => throw new LogicException('The access log is never changed.');
+        static::updating($refuse);
+        static::deleting($refuse);
+    }
+
     /** Records an access by $actor to $subject's data (nothing when it is their own). */
     public static function record(?User $actor, ?User $subject, string $action, ?string $detail = null): void
     {
@@ -81,7 +95,7 @@ class PersonalDataAccess extends Model
             return;
         }
 
-        (new static)->forceFill([
+        app(AuditChain::class)->append((new static)->forceFill([
             // The person's company, explicitly: the log outlives deleted accounts.
             'company_id' => $subject->company_id ?? $actor->company_id ?? app(CurrentCompany::class)->idOrFail(),
             'actor_id' => $actor?->id,
@@ -89,14 +103,32 @@ class PersonalDataAccess extends Model
             'action' => $action,
             'detail' => $detail === null ? null : mb_substr($detail, 0, 255),
             'ip' => app()->runningInConsole() ? null : request()->ip(),
-        ])->save();
+        ]));
     }
 
+    /** Entries keep the ids of accounts deleted since. */
+    public function actorName(): string
+    {
+        return $this->actor_id === null ? 'Système' : ($this->actor->name ?? "Compte supprimé (n° {$this->actor_id})");
+    }
+
+    public function subjectName(): ?string
+    {
+        return $this->subject_id === null ? null : ($this->subject->name ?? "Compte supprimé (n° {$this->subject_id})");
+    }
+
+    public function actionLabel(): string
+    {
+        return self::ACTIONS[$this->action] ?? $this->action;
+    }
+
+    /** @return BelongsTo<User, $this> */
     public function actor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'actor_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function subject(): BelongsTo
     {
         return $this->belongsTo(User::class, 'subject_id');

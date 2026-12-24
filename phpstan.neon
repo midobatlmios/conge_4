@@ -1,0 +1,21 @@
+# Static analysis (T9): `composer analyse`, and in CI (.github/workflows/lint.yml).
+# No baseline: fix an error where it comes from. Tests are left out (Pest's $this
+# has no type of its own).
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 5
+    paths:
+        - app
+        - config
+        - database
+        - routes
+    # Corrects a comment of Laravel's own: a seeder run without artisan has no command.
+    stubFiles:
+        - phpstan/Seeder.stub
+    ignoreErrors:
+        # Models: Eloquent itself builds them with "new static" and no subclass changes the constructor.
+        -
+            identifier: new.static
+            path: app/Models/*

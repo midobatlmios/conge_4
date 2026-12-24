@@ -294,7 +294,7 @@ class TrainingController extends Controller
     /**
      * Needs written by managers in the reviews of the plan's year and the year before.
      *
-     * @return Collection<int, array<string, mixed>>
+     * @return Collection<int, array{id: int, user_id: int, name: string, job_title: string|null, review_year: int, needs: string|null, training_id: int|null, training: string|null}>
      */
     private function needs(int $year): Collection
     {

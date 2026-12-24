@@ -52,15 +52,20 @@ class Demande extends Model
         'cnss_filed_on' => 'date:Y-m-d',
     ];
 
-    // Always computed from the dates, so it is included in JSON responses.
-    protected $appends = ['nbr_jours', 'calendar_days'];
+    // Computed from the dates and added to JSON responses (nbr_jours is a column: it is there already).
+    protected $appends = ['calendar_days'];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    /** Supporting documents (certificates), oldest first. */
+    /**
+     * Supporting documents (certificates), oldest first.
+     *
+     * @return HasMany<DemandeDocument, $this>
+     */
     public function documents(): HasMany
     {
         return $this->hasMany(DemandeDocument::class)->oldest('id');
@@ -72,7 +77,11 @@ class Demande extends Model
         return in_array($this->type_conge->value, LeaveRules::get('document_types'), true);
     }
 
-    /** Audit trail, oldest first. */
+    /**
+     * Audit trail, oldest first.
+     *
+     * @return HasMany<DemandeEvent, $this>
+     */
     public function events(): HasMany
     {
         return $this->hasMany(DemandeEvent::class)->oldest('created_at')->oldest('id');

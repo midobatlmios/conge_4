@@ -25,11 +25,13 @@ class Payslip extends Model
     /** @var array<string, string> */
     protected $casts = ['inputs' => 'encrypted:array', 'figures' => 'encrypted:array'];
 
+    /** @return BelongsTo<PayrollRun, $this> */
     public function run(): BelongsTo
     {
         return $this->belongsTo(PayrollRun::class, 'payroll_run_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

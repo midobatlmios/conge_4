@@ -81,8 +81,8 @@ class BalanceForecast
 
         $start = $user->hire_date && $user->hire_date->gt(Carbon::create($year, 1, 1)) ? $user->hire_date->copy() : Carbon::create($year, 1, 1);
         // At least a month, so a recent hire's first day off does not make a wild pace.
-        $pace = $taken / max(1.0, $start->floatDiffInMonths($today));
-        $toCome = max($planned, $pace * max(0.0, $today->floatDiffInMonths($horizon)));
+        $pace = $taken / max(1.0, $start->diffInMonths($today));
+        $toCome = max($planned, $pace * max(0.0, $today->diffInMonths($horizon)));
 
         // Carried-in days: used first; lost if they expire before the horizon unused.
         $carried = $calculator->carriedOver($user, $year);
@@ -92,7 +92,7 @@ class BalanceForecast
             $usableCarry = $calculator->carryUsed($user, $year);
         } elseif ($carried > 0 && $expiry->lte($horizon)) {
             $plannedByExpiry = max(0.0, $calculator->usedDaysUntil($user->id, $year, $expiry) - $taken);
-            $usedByExpiry = $taken + max($plannedByExpiry, $pace * $today->floatDiffInMonths($expiry));
+            $usedByExpiry = $taken + max($plannedByExpiry, $pace * $today->diffInMonths($expiry));
             $lost = max(0.0, $carried - $usedByExpiry);
             $usableCarry = $carried - $lost;
         } else {

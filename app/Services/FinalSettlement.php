@@ -36,7 +36,7 @@ class FinalSettlement
         $user = $departure->user;
         $lastDay = $departure->last_day->copy()->startOfDay();
         $contract = $this->contractOn($user, $lastDay);
-        $gross = (float) ($contract?->gross_salary ?? 0);
+        $gross = (float) ($contract->gross_salary ?? 0);
         $warnings = $gross > 0 ? [] : ['Salaire brut du contrat manquant : les montants sont à 0, saisissez-les ou complétez le contrat puis recalculez.'];
         $money = fn (float $amount) => number_format($amount, 2, ',', ' ').' DH';
 
@@ -77,7 +77,7 @@ class FinalSettlement
     public function suggestedNoticeDays(User $user, \Carbon\CarbonInterface|string|null $on = null): int
     {
         $on = Carbon::parse($on ?? today());
-        $category = $this->contractOn($user, $on)?->category ?? StaffCategory::Employee;
+        $category = $this->contractOn($user, $on)->category ?? StaffCategory::Employee;
         $months = $this->seniorityMonths($user, $on);
 
         foreach (config("offboarding.notice_days.{$category->value}") as $limit => $days) {

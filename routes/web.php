@@ -307,6 +307,7 @@ Route::middleware(['auth', 'verified', 'role:admin,rh,paie'])->prefix('admin')->
 Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin/privacy')->name('admin.privacy.')->group(function () {
     Route::get('/', [PrivacyController::class, 'register'])->name('register');
     Route::get('/log', [PrivacyController::class, 'log'])->name('log');
+    Route::get('/log/export', [PrivacyController::class, 'exportLog'])->name('log.export');
     Route::post('/retention', [PrivacyController::class, 'applyRetention'])->name('retention');
     // The platform's support may look at the space, read-only, for a few days (8.32).
     Route::post('/support', [SupportAccessController::class, 'allow'])->name('support.allow');

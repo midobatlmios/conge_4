@@ -59,27 +59,35 @@ class Review extends Model
         'recommended_salary' => 'encrypted',
     ];
 
+    /** @return BelongsTo<ReviewCampaign, $this> */
     public function campaign(): BelongsTo
     {
         return $this->belongsTo(ReviewCampaign::class, 'review_campaign_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function manager(): BelongsTo
     {
         return $this->belongsTo(User::class, 'manager_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
     }
 
-    /** The training of the plan that answers this review's training needs (7.2). */
+    /**
+     * The training of the plan that answers this review's training needs (7.2).
+     *
+     * @return BelongsTo<Training, $this>
+     */
     public function training(): BelongsTo
     {
         return $this->belongsTo(Training::class);

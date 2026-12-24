@@ -52,6 +52,7 @@ On an employee's phone: asking for leave, clocking in and out, payslips.
 - **Personal data protection (loi 09-08)**:
   - **Notice**: every employee must read and accept the information notice (who processes their data, why, which data, who sees it, how long, their rights, the CNDP declaration number) at their next sign-in; the date is recorded. It stays available from the user menu (**Protection des données**).
   - **Access log**: each time someone views or changes another person's file, personal data, contract, folder document, leave certificate or attestation, or exports their data, it is logged (who, whose, what, when, IP; field names only, never values). Only the Administrateur can read it; nobody can edit it.
+  - **Tamper-proof**: in each company, log entries are numbered and chained by their hashes (HMAC, key derived from `APP_KEY`), so an entry changed, removed or added directly in the database shows. The log page says « Journal intact » or gives the first broken entry; `php artisan audit:verify [--company=id|slug]` does the same and runs every night (04:00), reporting a broken log to Sentry. The Excel export (same filters, 5,000 entries at most) carries the last entry's hash: a file kept by the company shows later whether the log was rewritten. Limits: this detects tampering, it does not prevent it; someone holding both the database and `APP_KEY` could rebuild the chain; entries older than this feature are guaranteed only since the day they were sealed (the migration).
   - **Right of access**: the employee downloads a ZIP of everything held about them (readable summary, JSON, their documents, and who in HR consulted their data); HR can export it from the employee page.
   - **Retention** (`config/conge.php` → `retention`): medical certificates 2 years after the leave; personal data, folder and attestations 5 years after departure; anonymization 10 years after departure (leave and payroll history kept without identity). The Administrateur applies it from **Protection des données** (or `php artisan privacy:retention --apply`).
   - **Register page** (Administrateur): the processing register to print and the CNDP checklist (declaration, authorization for health data, transfers abroad if the host or e-mail provider is outside Morocco). The CNDP number and privacy contact are set on the **Entreprise** page.
@@ -101,7 +102,7 @@ One installation serves many companies (ROADMAP.md §8). Each company works on i
   - **Closing the account**: the Administrateur downloads all the company's data (ZIP: one CSV per table, encrypted fields in clear text, and the documents; refused during a support visit), then closes with their password; the data is deleted 30 days later by `companies:delete-closed` unless cancelled. The platform's invoices are kept.
 - **Platform administration** on `admin.{domain}` (own accounts, `php artisan platform:admin`): dashboard (companies, active employees, estimated monthly revenue, sign-ups, companies inactive for 14 days), companies list and detail (usage per module, sign-ins, invoices; counts only, never a company's personal data), suspend / reactivate, record payments. With the company's permission (**Protection des données → Accès du support**, 1 to 7 days), **Voir en tant que support** opens its space read-only for an hour; every step goes to the company's access log.
 - **Public demo** (« Essayer la démo » on the home page): `demo:refresh` builds *Atlas Distribution* as the demo company at `demo.{domain}` (status `demo`) and rebuilds it every night, touching no other company. `demo.{domain}/essayer/{employe|manager|rh|admin}` signs the visitor in without a password; the space is read-only for everyone (`EnforceDemoReadOnly`), a banner lets them switch profile or create their own space, no e-mail is sent to its accounts, and it is never invoiced, reminded or counted on the platform.
-- Scheduled commands: `reminders:send` (weekdays 08:00), `invoices:generate` (05:00), `companies:delete-closed` (03:00), `demo:refresh` (02:30), `departures:close` (01:00). Each runs company by company and skips suspended and closed ones (and the demo).
+- Scheduled commands: `reminders:send` (weekdays 08:00), `invoices:generate` (05:00), `companies:delete-closed` (03:00), `demo:refresh` (02:30), `departures:close` (01:00), `audit:verify` (04:00, every company that is not closed, the demo included). The others run company by company and skip suspended and closed ones (and the demo).
 
 ## Architecture
 
@@ -217,12 +218,15 @@ The religious holidays it adds for the current year are approximate. The `.test`
 ```bash
 php artisan test           # Pest feature tests
 vendor/bin/pint            # Format PHP (CI runs: vendor/bin/pint --test)
+composer analyse           # PHP types, Larastan level 5 (CI runs it too)
 npm run format             # Format frontend (CI runs: npm run format:check)
 npm run lint               # ESLint with auto-fix (CI runs: npm run lint:check)
 npm run types              # TypeScript type check
 ```
 
 The GitHub `linter` workflow only checks; it fails if any of these report a problem.
+
+The `security` workflow (each push, and every Monday) fails on a known vulnerability in the PHP or npm packages (`composer audit`, `npm audit`: moderate and above for what the app uses, high and above for development tools) and on a secret anywhere in the git history (Gitleaks, `.gitleaks.toml`).
 
 ### End-to-end tests (Playwright)
 

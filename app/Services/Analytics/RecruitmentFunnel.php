@@ -4,7 +4,7 @@ namespace App\Services\Analytics;
 
 use App\Models\Candidate;
 use App\Models\JobOffer;
-use Illuminate\Support\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
@@ -81,7 +81,7 @@ class RecruitmentFunnel
         return ['candidates' => $candidates->count(), 'current' => $current, 'reached' => $reached, 'steps' => $steps];
     }
 
-    /** @return array{furthest: int, entered: array<string, Carbon>} How far a candidate got, and when they entered each recorded stage. */
+    /** @return array{furthest: int, entered: array<string, CarbonInterface|null>} How far a candidate got, and when they entered each recorded stage. */
     private function journey(Candidate $candidate): array
     {
         $entered = ['new' => $candidate->created_at];

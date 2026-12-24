@@ -34,11 +34,13 @@ class HrFile extends Model
         static::deleted(fn (HrFile $file) => Storage::disk(self::DISK)->delete($file->path));
     }
 
+    /** @return MorphTo<Model, $this> */
     public function attachable(): MorphTo
     {
         return $this->morphTo();
     }
 
+    /** @return BelongsTo<User, $this> */
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by');

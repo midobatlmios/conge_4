@@ -25,6 +25,7 @@ class AttendanceRecord extends Model
     /** @var array<string, string> */
     protected $casts = ['date' => 'date:Y-m-d'];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

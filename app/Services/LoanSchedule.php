@@ -21,7 +21,7 @@ class LoanSchedule
      * What a month deducts, by employee: advances first, then the oldest loan.
      * PayslipCalculator lowers an amount when the salary does not allow it.
      *
-     * @return Collection<int, list<array{loan_id: int, kind: string, label: string, balance: float, due: float, amount: float}>>
+     * @return Collection<array-key, covariant list<array{loan_id: int, kind: string, label: string, balance: float, due: float, amount: float}>>
      */
     public function due(PayrollRun $run): Collection
     {

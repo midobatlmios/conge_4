@@ -31,11 +31,13 @@ class ShiftChange extends Model
     /** @var array<string, string> */
     protected $casts = ['date' => 'date:Y-m-d', 'shift' => 'array', 'extra' => 'boolean'];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

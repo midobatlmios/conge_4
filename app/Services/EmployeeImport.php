@@ -317,13 +317,13 @@ class EmployeeImport
             ];
         }
 
-        $rows = collect($checked);
+        $actions = array_count_values(array_column($checked, 'action'));
 
         return [
             'rows' => $checked,
-            'errors' => $rows->filter(fn (array $row) => $row['errors'] !== [])->count(),
-            'creates' => $rows->where('action', 'create')->count(),
-            'updates' => $rows->where('action', 'update')->count(),
+            'errors' => count(array_filter(array_column($checked, 'errors'))),
+            'creates' => $actions['create'] ?? 0,
+            'updates' => $actions['update'] ?? 0,
             'new_departments' => array_values($newDepartments),
             'file_error' => null,
         ];

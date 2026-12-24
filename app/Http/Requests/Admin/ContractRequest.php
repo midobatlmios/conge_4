@@ -25,7 +25,7 @@ class ContractRequest extends FormRequest
     /** The employee the contract belongs to. */
     public function employee(): User
     {
-        return $this->contract()?->user ?? $this->route('user');
+        return $this->contract()->user ?? $this->route('user');
     }
 
     public function authorize(): bool

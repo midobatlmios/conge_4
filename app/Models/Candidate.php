@@ -56,21 +56,25 @@ class Candidate extends Model
         });
     }
 
+    /** @return HasMany<CandidateStageChange, $this> */
     public function stageChanges(): HasMany
     {
         return $this->hasMany(CandidateStageChange::class)->orderBy('changed_at')->orderBy('id');
     }
 
+    /** @return BelongsTo<JobOffer, $this> */
     public function offer(): BelongsTo
     {
         return $this->belongsTo(JobOffer::class, 'job_offer_id');
     }
 
+    /** @return HasMany<CandidateInterview, $this> */
     public function interviews(): HasMany
     {
         return $this->hasMany(CandidateInterview::class)->orderBy('scheduled_at');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function hiredUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'hired_user_id');

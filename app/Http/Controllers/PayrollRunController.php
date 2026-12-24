@@ -56,7 +56,7 @@ class PayrollRunController extends Controller
             'payslips' => $payslips->map(fn (Payslip $p) => [
                 'id' => $p->id,
                 'user_id' => $p->user_id,
-                'name' => $p->user?->name ?? $p->figures['employee']['name'],
+                'name' => $p->user->name ?? $p->figures['employee']['name'],
                 'inputs' => [
                     'overtime_hours' => $p->inputs['overtime_hours'],
                     'overtime_from_attendance' => $p->inputs['overtime_from_attendance'],

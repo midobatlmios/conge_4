@@ -31,11 +31,13 @@ class AttendanceCorrection extends Model
     /** @var array<string, string> */
     protected $casts = ['date' => 'date:Y-m-d', 'decided_at' => 'datetime'];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function decider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decided_by');

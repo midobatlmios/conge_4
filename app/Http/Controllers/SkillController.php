@@ -6,6 +6,7 @@ use App\Enums\SkillLevel;
 use App\Models\EmployeeSkill;
 use App\Models\Skill;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -62,10 +63,10 @@ class SkillController extends Controller
     }
 
     /**
-     * @param  Collection<int, User>  $people
+     * @param  EloquentCollection<int, User>  $people
      * @return array{skills: Collection, levels: list<array{value: int, label: string}>, people: Collection}
      */
-    public static function matrix(Collection $people): array
+    public static function matrix(EloquentCollection $people): array
     {
         $people->loadMissing('department:id,name');
         $levels = EmployeeSkill::whereIn('user_id', $people->pluck('id'))->get()->groupBy('user_id');

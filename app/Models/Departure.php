@@ -42,11 +42,13 @@ class Departure extends Model
         'settlement_locked_at' => 'datetime',
     ];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function locker(): BelongsTo
     {
         return $this->belongsTo(User::class, 'settlement_locked_by');

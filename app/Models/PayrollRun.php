@@ -26,16 +26,19 @@ class PayrollRun extends Model
     /** @var array<string, string> */
     protected $casts = ['month' => 'date:Y-m-d', 'prepared_at' => 'datetime', 'locked_at' => 'datetime'];
 
+    /** @return HasMany<Payslip, $this> */
     public function payslips(): HasMany
     {
         return $this->hasMany(Payslip::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function preparer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'prepared_by');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function locker(): BelongsTo
     {
         return $this->belongsTo(User::class, 'locked_by');

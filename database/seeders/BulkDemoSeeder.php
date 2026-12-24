@@ -157,7 +157,7 @@ class BulkDemoSeeder extends Seeder
 
     private const COLORS = ['#0F766E', '#7C3AED', '#B45309', '#BE123C', '#1D4E89', '#15803D', '#9D174D', '#0369A1', '#4D7C0F', '#A16207'];
 
-    /** @var array<int, array{gender: string}> */
+    /** @var array<int, array{gender: string, job: array{0: string, 1: string|null, 2: int, 3: int}}> */
     private array $meta = [];
 
     public function run(): void
@@ -252,6 +252,7 @@ class BulkDemoSeeder extends Seeder
         ]);
         DemoSeeder::movableHolidays();
 
+        /** @var array<string, array{model: Department, jobs: list<array{0: string, 1: ?string, 2: int, 3: int}>, manager: ?User}> $departments */
         $departments = [];
         foreach (self::SECTORS[$sector]['departments'] as $name => $jobs) {
             $departments[$name] = ['model' => Department::create(['name' => $name]), 'jobs' => $jobs, 'manager' => null];
@@ -291,7 +292,7 @@ class BulkDemoSeeder extends Seeder
     {
         $signedUp = Carbon::parse($company->created_at);
         $names = array_keys($departments);
-        $admin = end($names);
+        $admin = (string) end($names);
         $people = [];
         $used = [];
 

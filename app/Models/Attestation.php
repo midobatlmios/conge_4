@@ -47,21 +47,25 @@ class Attestation extends Model
         'snapshot' => 'encrypted:array',
     ];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function requester(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requested_by');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function handler(): BelongsTo
     {
         return $this->belongsTo(User::class, 'handled_by');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function revoker(): BelongsTo
     {
         return $this->belongsTo(User::class, 'revoked_by');

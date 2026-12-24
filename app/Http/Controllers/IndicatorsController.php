@@ -68,7 +68,7 @@ class IndicatorsController extends Controller
             ->download(HrIndicatorsReport::fileName($year, $department?->name, 'pdf'));
     }
 
-    /** @return array{0: int, 1: ?Department}The requested year (default: this one) and department. */
+    /** @return array{0: int, 1: ?Department} The requested year (default: this one) and department. */
     private function filters(Request $request): array
     {
         $years = $this->years();

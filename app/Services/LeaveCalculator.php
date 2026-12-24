@@ -314,7 +314,7 @@ class LeaveCalculator
 
         $previous = $year - 1;
 
-        if ($previous < ($user->created_at?->year ?? now()->year)) {
+        if ($previous < ($user->created_at->year ?? now()->year)) {
             return 0.0;
         }
 
@@ -460,7 +460,7 @@ class LeaveCalculator
     {
         $taken = $this->openingTaken($userId, $year);
         $opening = $taken > 0
-            ? [['start' => Carbon::create($year, 1, 1), 'days' => $taken, 'beforeExpiry' => $taken, 'opening' => true]]
+            ? [['start' => Carbon::parse("{$year}-01-01"), 'days' => $taken, 'beforeExpiry' => $taken, 'opening' => true]]
             : [];
 
         return collect($opening)->concat(Demande::query()

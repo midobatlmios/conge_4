@@ -56,7 +56,7 @@ class TimeClock
 
         // Tomorrow's starts just after midnight, and today's is over.
         $next = $tomorrow['planned']->shift;
-        if ($next !== null && $minute >= $next->start + ShiftTimes::DAY - AttendanceCalculator::EARLIEST && $minute >= ($today['planned']->shift?->end ?? 0)) {
+        if ($next !== null && $minute >= $next->start + ShiftTimes::DAY - AttendanceCalculator::EARLIEST && $minute >= ($today['planned']->shift->end ?? 0)) {
             return [...$tomorrow, 'action' => $tomorrow['record'] ? null : 'in'];
         }
 
@@ -65,7 +65,7 @@ class TimeClock
         }
 
         // One record a day: leaving a night, nobody should clock in for the next one by mistake.
-        $opens = $today['planned']->usual ? 0 : ($today['planned']->shift?->start ?? 0) - AttendanceCalculator::EARLIEST;
+        $opens = $today['planned']->usual ? 0 : ($today['planned']->shift->start ?? 0) - AttendanceCalculator::EARLIEST;
 
         return $minute < $opens
             ? [...$today, 'opens_at' => ShiftTimes::time($opens)]
@@ -92,6 +92,6 @@ class TimeClock
         $next = $today['planned']->shift;
         $left = $next === null ? null : $next->start + ShiftTimes::DAY - self::BEFORE_NEXT;
 
-        return $left === null || $minute < $left || $left <= ($shift?->end ?? $in);
+        return $left === null || $minute < $left || $left <= ($shift->end ?? $in);
     }
 }

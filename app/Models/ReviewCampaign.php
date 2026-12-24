@@ -22,6 +22,7 @@ class ReviewCampaign extends Model
     /** @var array<string, string> */
     protected $casts = ['due_on' => 'date:Y-m-d'];
 
+    /** @return HasMany<Review, $this> */
     public function reviews(): HasMany
     {
         return $this->hasMany(Review::class);

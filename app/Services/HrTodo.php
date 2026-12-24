@@ -14,6 +14,7 @@ use App\Models\EquipmentAssignment;
 use App\Models\User;
 use App\Models\WorkAccident;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -30,10 +31,10 @@ class HrTodo
     /**
      * Sick leave of 4+ calendar days whose CNSS dossier is not filed yet, the closest deadline first.
      *
-     * @param  Collection<int, User>  $employees
+     * @param  EloquentCollection<int, User>  $employees
      * @return list<array<string, mixed>>
      */
-    public function cnss(Collection $employees): array
+    public function cnss(EloquentCollection $employees): array
     {
         $names = $employees->pluck('name', 'id');
 
@@ -84,7 +85,7 @@ class HrTodo
     /**
      * Requests waiting for each manager for at least $days working days, by manager id.
      *
-     * @return Collection<int, Collection<int, Demande>>
+     * @return Collection<array-key, covariant Collection<int, Demande>>
      */
     public function waitingForManagers(int $days): Collection
     {
@@ -111,16 +112,16 @@ class HrTodo
     }
 
     /**
-     * @param  Collection<int, User>  $employees  active, with their contracts loaded
+     * @param  EloquentCollection<int, User>  $employees  active, with their contracts loaded
      * @return list<array<string, mixed>>
      */
-    public function contracts(Collection $employees): array
+    public function contracts(EloquentCollection $employees): array
     {
         return EmploymentContractController::alerts($employees);
     }
 
     /** @return Collection<int, EmployeeDocument> */
-    public function documents(Collection $employees): Collection
+    public function documents(EloquentCollection $employees): Collection
     {
         return EmployeeDocument::needsRenewal()->whereIn('user_id', $employees->modelKeys())->with('user:id,name')->orderBy('expires_on')->get();
     }

@@ -31,11 +31,13 @@ class Checklist extends Model
         'completed_at' => 'datetime',
     ];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return HasMany<ChecklistTask, $this> */
     public function tasks(): HasMany
     {
         return $this->hasMany(ChecklistTask::class)->orderBy('due_on')->orderBy('id');

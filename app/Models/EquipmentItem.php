@@ -34,12 +34,17 @@ class EquipmentItem extends Model
         'retired_on' => 'date:Y-m-d',
     ];
 
+    /** @return HasMany<EquipmentAssignment, $this> */
     public function assignments(): HasMany
     {
         return $this->hasMany(EquipmentAssignment::class)->latest('id');
     }
 
-    /** The assignment under way, when someone has it. */
+    /**
+     * The assignment under way, when someone has it.
+     *
+     * @return HasOne<EquipmentAssignment, $this>
+     */
     public function current(): HasOne
     {
         return $this->hasOne(EquipmentAssignment::class)->whereNull('returned_on');

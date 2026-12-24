@@ -30,20 +30,26 @@ class EquipmentAssignment extends Model
         'condition_in' => EquipmentCondition::class,
     ];
 
+    /** @return BelongsTo<EquipmentHandover, $this> */
     public function handover(): BelongsTo
     {
         return $this->belongsTo(EquipmentHandover::class, 'equipment_handover_id');
     }
 
+    /** @return BelongsTo<EquipmentItem, $this> */
     public function item(): BelongsTo
     {
         return $this->belongsTo(EquipmentItem::class, 'equipment_item_id');
     }
 
-    /** What an employee still has. */
+    /**
+     * What an employee still has.
+     *
+     * @return Builder<self>
+     */
     public static function heldBy(User $user): Builder
     {
-        return static::query()->with('item')->whereNull('returned_on')
+        return self::query()->with('item')->whereNull('returned_on')
             ->whereHas('handover', fn (Builder $handover) => $handover->where('user_id', $user->id))
             ->orderBy('id');
     }

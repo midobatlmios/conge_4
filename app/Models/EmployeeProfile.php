@@ -96,11 +96,13 @@ class EmployeeProfile extends Model
         return $cin === null || $cin === '' ? null : hash_hmac('sha256', strtoupper($cin), (string) config('app.key'));
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function editor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');

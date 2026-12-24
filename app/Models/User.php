@@ -14,12 +14,13 @@ use Illuminate\Notifications\Notifiable;
 
 /**
  * @property int $company_id
- * @property Role $role
+ * @property Role|null $role null when the account was loaded without it
  * @property string|null $matricule
  * @property int|null $department_id
  * @property string|null $job_title
  * @property \Illuminate\Support\Carbon|null $hire_date
  * @property int|null $manager_id
+ * @property float|null $remaining_days not a column: set for the leave requests page
  */
 class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVerifyEmail, \Illuminate\Contracts\Translation\HasLocalePreference
 {
@@ -110,60 +111,97 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
         return in_array($this->locale, ['fr', 'ar', 'en'], true) ? $this->locale : 'fr';
     }
 
+    /** @return HasMany<Demande, $this> */
     public function demandes(): HasMany
     {
         return $this->hasMany(Demande::class);
     }
 
-    /** Personal and administrative data (HR only). Never loaded into shared props. */
+    /**
+     * Personal and administrative data (HR only). Never loaded into shared props.
+     *
+     * @return HasOne<EmployeeProfile, $this>
+     */
     public function profile(): HasOne
     {
         return $this->hasOne(EmployeeProfile::class);
     }
 
-    /** The employee's document folder (contract, CIN copy, diplomas…). */
+    /**
+     * The employee's document folder (contract, CIN copy, diplomas…).
+     *
+     * @return HasMany<EmployeeDocument, $this>
+     */
     public function documents(): HasMany
     {
         return $this->hasMany(EmployeeDocument::class);
     }
 
-    /** Arrival and departure checklists (7.1a), newest first. */
+    /**
+     * Arrival and departure checklists (7.1a), newest first.
+     *
+     * @return HasMany<Checklist, $this>
+     */
     public function checklists(): HasMany
     {
         return $this->hasMany(Checklist::class)->latest('id');
     }
 
-    /** Departures (7.1b), newest first: normally one. */
+    /**
+     * Departures (7.1b), newest first: normally one.
+     *
+     * @return HasMany<Departure, $this>
+     */
     public function departures(): HasMany
     {
         return $this->hasMany(Departure::class)->latest('id');
     }
 
-    /** Disciplinary cases (7.5), newest first: Admin and RH only, see DisciplinaryCase::canBeHandledBy(). */
+    /**
+     * Disciplinary cases (7.5), newest first: Admin and RH only, see DisciplinaryCase::canBeHandledBy().
+     *
+     * @return HasMany<DisciplinaryCase, $this>
+     */
     public function disciplinaryCases(): HasMany
     {
         return $this->hasMany(DisciplinaryCase::class)->latest('id');
     }
 
-    /** Equipment handed to them (7.6), newest first. */
+    /**
+     * Equipment handed to them (7.6), newest first.
+     *
+     * @return HasMany<EquipmentHandover, $this>
+     */
     public function equipmentHandovers(): HasMany
     {
         return $this->hasMany(EquipmentHandover::class)->latest('handed_on')->latest('id');
     }
 
-    /** Occupational health visits (7.7), the next appointments first. */
+    /**
+     * Occupational health visits (7.7), the next appointments first.
+     *
+     * @return HasMany<MedicalVisit, $this>
+     */
     public function medicalVisits(): HasMany
     {
         return $this->hasMany(MedicalVisit::class)->orderByRaw('done_on is not null')->orderByDesc('done_on')->orderBy('planned_on');
     }
 
-    /** Workplace accidents (7.7), newest first. */
+    /**
+     * Workplace accidents (7.7), newest first.
+     *
+     * @return HasMany<WorkAccident, $this>
+     */
     public function workAccidents(): HasMany
     {
         return $this->hasMany(WorkAccident::class)->latest('occurred_at');
     }
 
-    /** Employment contracts, newest first (history: CDD, renewal, CDI…). */
+    /**
+     * Employment contracts, newest first (history: CDD, renewal, CDI…).
+     *
+     * @return HasMany<EmploymentContract, $this>
+     */
     public function contracts(): HasMany
     {
         return $this->hasMany(EmploymentContract::class)->orderByDesc('start_date');
@@ -181,43 +219,71 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
             ?? $contracts->last();
     }
 
-    /** Clock-in / clock-out records, one per day. */
+    /**
+     * Clock-in / clock-out records, one per day.
+     *
+     * @return HasMany<AttendanceRecord, $this>
+     */
     public function attendanceRecords(): HasMany
     {
         return $this->hasMany(AttendanceRecord::class);
     }
 
-    /** Corrections of clocking the employee asked for. */
+    /**
+     * Corrections of clocking the employee asked for.
+     *
+     * @return HasMany<AttendanceCorrection, $this>
+     */
     public function attendanceCorrections(): HasMany
     {
         return $this->hasMany(AttendanceCorrection::class);
     }
 
-    /** Teams they worked or will work in (7.10), newest first. */
+    /**
+     * Teams they worked or will work in (7.10), newest first.
+     *
+     * @return HasMany<WorkTeamMember, $this>
+     */
     public function workTeams(): HasMany
     {
         return $this->hasMany(WorkTeamMember::class)->orderByDesc('starts_on')->orderByDesc('id');
     }
 
-    /** Days planned differently from their usual hours (7.10), newest first. */
+    /**
+     * Days planned differently from their usual hours (7.10), newest first.
+     *
+     * @return HasMany<ShiftChange, $this>
+     */
     public function shiftChanges(): HasMany
     {
         return $this->hasMany(ShiftChange::class)->orderByDesc('date');
     }
 
-    /** Retirement and health insurance plans they belong to (7.8), newest first. */
+    /**
+     * Retirement and health insurance plans they belong to (7.8), newest first.
+     *
+     * @return HasMany<BenefitMembership, $this>
+     */
     public function benefitMemberships(): HasMany
     {
         return $this->hasMany(BenefitMembership::class)->orderByDesc('starts_on')->orderByDesc('id');
     }
 
-    /** Loans and salary advances (7.9), newest first. */
+    /**
+     * Loans and salary advances (7.9), newest first.
+     *
+     * @return HasMany<Loan, $this>
+     */
     public function loans(): HasMany
     {
         return $this->hasMany(Loan::class)->orderByDesc('granted_on')->orderByDesc('id');
     }
 
-    /** Career history (promotions, raises, transfers), newest first. */
+    /**
+     * Career history (promotions, raises, transfers), newest first.
+     *
+     * @return HasMany<CareerChange, $this>
+     */
     public function careerChanges(): HasMany
     {
         return $this->hasMany(CareerChange::class)->orderByDesc('effective_date')->orderByDesc('id');
@@ -253,30 +319,47 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
             && ($contract->end_date === null || $contract->end_date->gte($day)));
     }
 
-    /** Attestations de travail / de salaire asked for or issued. */
+    /**
+     * Attestations de travail / de salaire asked for or issued.
+     *
+     * @return HasMany<Attestation, $this>
+     */
     public function attestations(): HasMany
     {
         return $this->hasMany(Attestation::class);
     }
 
-    /** The site whose local holidays apply (null: national holidays only). */
+    /**
+     * The site whose local holidays apply (null: national holidays only).
+     *
+     * @return BelongsTo<Site, $this>
+     */
     public function site(): BelongsTo
     {
         return $this->belongsTo(Site::class);
     }
 
+    /** @return BelongsTo<Department, $this> */
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
     }
 
-    /** The employee's line manager (any active employee). */
+    /**
+     * The employee's line manager (any active employee).
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function manager(): BelongsTo
     {
         return $this->belongsTo(User::class, 'manager_id');
     }
 
-    /** Employees who report to this user. */
+    /**
+     * Employees who report to this user.
+     *
+     * @return HasMany<User, $this>
+     */
     public function reports(): HasMany
     {
         return $this->hasMany(User::class, 'manager_id');
@@ -288,7 +371,11 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
         return $this->reports()->whereNull('deactivated_at')->exists();
     }
 
-    /** Delegations this manager gave (their approvals handed to someone else). */
+    /**
+     * Delegations this manager gave (their approvals handed to someone else).
+     *
+     * @return HasMany<ApprovalDelegation, $this>
+     */
     public function delegationsGiven(): HasMany
     {
         return $this->hasMany(ApprovalDelegation::class, 'manager_id')->orderBy('starts_on');

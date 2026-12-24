@@ -86,7 +86,7 @@ class PayslipCalculator
         $unpaid = $unpaidLeave + count($suspended);
         $absent = $this->absentDays($user, $first, $last, $suspended);
         $profile = $user->profile;
-        $dependents = ($profile?->marital_status === MaritalStatus::Married ? 1 : 0) + (int) ($profile?->children_count ?? 0);
+        $dependents = ($profile?->marital_status === MaritalStatus::Married ? 1 : 0) + (int) ($profile->children_count ?? 0);
 
         return [
             'base_salary' => $salary,

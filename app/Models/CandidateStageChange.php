@@ -23,6 +23,7 @@ class CandidateStageChange extends Model
     /** @var array<string, string> */
     protected $casts = ['changed_at' => 'datetime'];
 
+    /** @return BelongsTo<Candidate, $this> */
     public function candidate(): BelongsTo
     {
         return $this->belongsTo(Candidate::class);

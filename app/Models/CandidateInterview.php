@@ -24,11 +24,13 @@ class CandidateInterview extends Model
     /** @var array<string, string> */
     protected $casts = ['scheduled_at' => 'datetime', 'rating' => ReviewRating::class];
 
+    /** @return BelongsTo<Candidate, $this> */
     public function candidate(): BelongsTo
     {
         return $this->belongsTo(Candidate::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function interviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'interviewer_id');

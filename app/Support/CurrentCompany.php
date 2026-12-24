@@ -34,7 +34,7 @@ class CurrentCompany
     public function id(): ?int
     {
         // Not cached: logging in or out (actingAs in tests) changes it.
-        return $this->id ?? Auth::user()?->company_id ?? $this->fallback;
+        return $this->id ?? Auth::user()->company_id ?? $this->fallback;
     }
 
     /** @var list<int|null> Companies set before each running queued job. */

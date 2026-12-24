@@ -20,6 +20,8 @@ use Illuminate\Support\Str;
  * @property string $status
  * @property int|null $hiring_manager_id
  * @property \Illuminate\Support\Carbon|null $closes_on
+ * @property int|null $active_count only when counted (withCount)
+ * @property int|null $new_count only when counted (withCount)
  */
 class JobOffer extends Model
 {
@@ -39,16 +41,19 @@ class JobOffer extends Model
         });
     }
 
+    /** @return BelongsTo<Department, $this> */
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function hiringManager(): BelongsTo
     {
         return $this->belongsTo(User::class, 'hiring_manager_id');
     }
 
+    /** @return HasMany<Candidate, $this> */
     public function candidates(): HasMany
     {
         return $this->hasMany(Candidate::class);

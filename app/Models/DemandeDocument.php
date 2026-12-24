@@ -28,6 +28,7 @@ class DemandeDocument extends Model
     // The storage path is internal.
     protected $hidden = ['path'];
 
+    /** @return BelongsTo<Demande, $this> */
     public function demande(): BelongsTo
     {
         return $this->belongsTo(Demande::class);

@@ -27,6 +27,7 @@ class AttendanceController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
+        abort_unless($user instanceof User, 403);
         $month = $this->month($request);
         $to = $month->copy()->endOfMonth()->startOfDay()->min(today());
         $days = $month->gt(today()) ? [] : ($this->calculator->days(collect([$user]), $month, $to)[$user->id] ?? []);

@@ -49,7 +49,7 @@ class RecruitmentController extends Controller
             ->get();
 
         $candidates = Candidate::whereIn('job_offer_id', $offers->modelKeys())->get(['id', 'stage', 'created_at', 'hired_at', 'source']);
-        $hired = $candidates->where('stage', 'hired')->filter(fn ($c) => $c->hired_at);
+        $hired = $candidates->where('stage', 'hired')->filter(fn ($c) => $c->hired_at !== null);
 
         return Inertia::render('Recruitment/Index', [
             'offers' => $offers->map(fn (JobOffer $o) => [

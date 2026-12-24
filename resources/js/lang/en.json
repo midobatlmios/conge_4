@@ -2572,5 +2572,20 @@
     "Après plusieurs essais manqués, la connexion est bloquée un moment.": "After several failed attempts, sign-in is blocked for a while.",
     "Double authentification : un code du téléphone en plus du mot de passe, que l’entreprise peut rendre obligatoire.": "Two-step sign-in: a code from the phone as well as the password, which the company can make mandatory.",
     "Modification des règles de connexion": "Sign-in rules changed",
-    "Réinitialisation de la double authentification": "Two-step sign-in reset"
+    "Réinitialisation de la double authentification": "Two-step sign-in reset",
+    "Vérification du journal…": "Checking the log…",
+    "Journal intact": "Log intact",
+    "Entrées vérifiées : :count. Aucune n’a été modifiée, supprimée ou ajoutée en dehors de l’application.": "Entries checked: :count. None was changed, removed or added outside the app.",
+    "Les entrées 1 à :count existaient avant le scellement du journal : elles sont garanties depuis le :date.": "Entries 1 to :count existed before the log was sealed: they are guaranteed since :date.",
+    "Journal rompu à l’entrée n° :number": "Log broken at entry no. :number",
+    "Date inscrite : :date.": "Recorded date: :date.",
+    "Les entrées qui la précèdent sont intactes ; ne vous fiez pas aux suivantes. Contactez le support de la plateforme.": "The entries before it are intact; do not rely on the ones after. Contact the platform's support.",
+    "Cette entrée a été modifiée en dehors de l’application.": "This entry was changed outside the app.",
+    "Cette entrée a été supprimée.": "This entry was removed.",
+    "Les dernières entrées du journal ont été supprimées à partir de celle-ci.": "The log's last entries were removed, from this one on.",
+    "Cette entrée a été ajoutée en dehors de l’application.": "This entry was added outside the app.",
+    "La fin du journal a été modifiée en dehors de l’application.": "The end of the log was changed outside the app.",
+    "Export du journal des accès": "Access log exported",
+    "Exporter (Excel)": "Export (Excel)",
+    "N°": "No."
 }

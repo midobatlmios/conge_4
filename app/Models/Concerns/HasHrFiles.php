@@ -23,7 +23,7 @@ trait HasHrFiles
     public static function bootHasHrFiles(): void
     {
         // One by one, so each file leaves the disk with its row.
-        static::deleting(fn (Model $record) => $record->files()->get()->each->delete());
+        static::deleting(fn (self $record) => $record->files()->get()->each->delete());
     }
 
     /** @return MorphMany<HrFile, $this> */

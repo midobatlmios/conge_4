@@ -86,7 +86,7 @@ class OccupationalHealth
             return null;
         }
 
-        return [VisitKind::Hiring, Carbon::parse($user->currentContract()?->trial_end ?? $user->hire_date)];
+        return [VisitKind::Hiring, Carbon::parse($user->currentContract()->trial_end ?? $user->hire_date)];
     }
 
     /** @return array{0: VisitKind, 1: Carbon}|null Due the day after a long sick leave or an accident's stop, unless done since. */

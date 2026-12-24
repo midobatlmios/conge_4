@@ -2572,5 +2572,20 @@
     "Après plusieurs essais manqués, la connexion est bloquée un moment.": "بعد عدة محاولات فاشلة، يُوقف تسجيل الدخول لبعض الوقت.",
     "Double authentification : un code du téléphone en plus du mot de passe, que l’entreprise peut rendre obligatoire.": "المصادقة الثنائية: رمز من الهاتف إضافة إلى كلمة المرور، ويمكن للشركة جعلها إلزامية.",
     "Modification des règles de connexion": "تعديل قواعد تسجيل الدخول",
-    "Réinitialisation de la double authentification": "إعادة تعيين المصادقة الثنائية"
+    "Réinitialisation de la double authentification": "إعادة تعيين المصادقة الثنائية",
+    "Vérification du journal…": "جارٍ التحقق من السجل…",
+    "Journal intact": "السجل سليم",
+    "Entrées vérifiées : :count. Aucune n’a été modifiée, supprimée ou ajoutée en dehors de l’application.": "عدد الإدخالات التي تم التحقق منها: :count. لم يتم تعديل أو حذف أو إضافة أي منها خارج التطبيق.",
+    "Les entrées 1 à :count existaient avant le scellement du journal : elles sont garanties depuis le :date.": "الإدخالات من 1 إلى :count كانت موجودة قبل ختم السجل: وهي مضمونة منذ :date.",
+    "Journal rompu à l’entrée n° :number": "السجل مختل عند الإدخال رقم :number",
+    "Date inscrite : :date.": "التاريخ المسجل: :date.",
+    "Les entrées qui la précèdent sont intactes ; ne vous fiez pas aux suivantes. Contactez le support de la plateforme.": "الإدخالات السابقة له سليمة؛ لا تعتمد على الإدخالات التالية. اتصل بدعم المنصة.",
+    "Cette entrée a été modifiée en dehors de l’application.": "تم تعديل هذا الإدخال خارج التطبيق.",
+    "Cette entrée a été supprimée.": "تم حذف هذا الإدخال.",
+    "Les dernières entrées du journal ont été supprimées à partir de celle-ci.": "تم حذف آخر إدخالات السجل ابتداءً من هذا الإدخال.",
+    "Cette entrée a été ajoutée en dehors de l’application.": "تمت إضافة هذا الإدخال خارج التطبيق.",
+    "La fin du journal a été modifiée en dehors de l’application.": "تم تعديل نهاية السجل خارج التطبيق.",
+    "Export du journal des accès": "تصدير سجل الولوج",
+    "Exporter (Excel)": "تصدير (Excel)",
+    "N°": "رقم"
 }

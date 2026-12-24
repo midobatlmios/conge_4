@@ -1,0 +1,25 @@
+# Secret scan (.github/workflows/security.yml): Gitleaks' own rules, plus ours.
+title = "Tadbir RH"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "laravel-app-key"
+description = "Laravel APP_KEY: it opens the encrypted personal data and signs the access logs"
+regex = '''base64:[A-Za-z0-9+/]{43}='''
+keywords = ["base64:"]
+
+# Only this key, wherever it is: any other key in .env.e2e is still reported.
+[[allowlists]]
+description = "The end-to-end tests' own key (.env.e2e), used nowhere else"
+regexes = ['''FIUz/5HXCTwSctvBZNLAEMhc\+c5bEyOqNm\+lWNcbMh4=''']
+
+# Made-up passwords typed by the tests. A key or a token in a test is still reported.
+[[allowlists]]
+description = "Password fields filled in by the tests"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^tests/''']
+regexTarget = "match"
+regexes = ['''^password(_confirmation)?'\s*=>''']

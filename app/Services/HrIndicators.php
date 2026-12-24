@@ -6,6 +6,7 @@ use App\Enums\LeaveStatus;
 use App\Enums\LeaveType;
 use App\Models\Demande;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -120,15 +121,18 @@ class HrIndicators
         return $rows;
     }
 
-    /** @param list<array<string, mixed>> $months */
-    private function summary(Carbon $start, Carbon $end, Collection $people, array $months): array
+    /**
+     * @param  EloquentCollection<int, User>  $people
+     * @param  list<array<string, mixed>>  $months
+     */
+    private function summary(Carbon $start, Carbon $end, EloquentCollection $people, array $months): array
     {
         $months = collect($months);
         $averageHeadcount = $months->avg('headcount') ?? 0;
         $departures = $months->sum('departures');
         $active = $people->filter(fn (User $user) => $this->employedOn($user, $end));
-        $seniorities = $active->filter(fn (User $user) => $user->hire_date)
-            ->map(fn (User $user) => $user->hire_date->floatDiffInYears($end));
+        $seniorities = $active->filter(fn (User $user) => $user->hire_date !== null)
+            ->map(fn (User $user) => $user->hire_date->diffInYears($end));
         $theoretical = $months->sum('theoretical_days');
         $unplanned = $months->sum('sick_days') + $months->sum('unpaid_days');
 
@@ -155,16 +159,19 @@ class HrIndicators
         ];
     }
 
-    /** @return list<array<string, mixed>> */
-    private function byDepartment(Carbon $start, Carbon $end, Collection $people, array $workingDays, Collection $leaves): array
+    /**
+     * @param  EloquentCollection<int, User>  $people
+     * @return list<array<string, mixed>>
+     */
+    private function byDepartment(Carbon $start, Carbon $end, EloquentCollection $people, array $workingDays, Collection $leaves): array
     {
         $monthEnds = [];
         for ($month = 1; $month <= $end->month; $month++) {
             $monthEnds[] = Carbon::create($start->year, $month, 1)->endOfMonth()->startOfDay()->min($end);
         }
 
-        return $people->groupBy(fn (User $user) => $user->department?->name ?? '')
-            ->map(function (Collection $members, string $name) use ($start, $end, $workingDays, $leaves, $monthEnds) {
+        return $people->groupBy(fn (User $user) => $user->department->name ?? '')
+            ->map(function (EloquentCollection $members, string $name) use ($start, $end, $workingDays, $leaves, $monthEnds) {
                 $ids = $members->modelKeys();
                 $theoretical = $members->sum(fn (User $user) => $this->employedWorkingDays($user, $start, $end, $workingDays));
                 $mine = $leaves->whereIn('user_id', $ids);

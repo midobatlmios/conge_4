@@ -20,11 +20,13 @@ class WorkTeam extends Model
 
     protected $fillable = ['name'];
 
+    /** @return HasMany<WorkTeamMember, $this> */
     public function members(): HasMany
     {
         return $this->hasMany(WorkTeamMember::class);
     }
 
+    /** @return HasMany<WorkPeriod, $this> */
     public function periods(): HasMany
     {
         return $this->hasMany(WorkPeriod::class);

@@ -142,6 +142,7 @@ class AbsenceForecast
      * Current departments (with the people who have left them); those under
      * TeamCoverage::MIN_GROUP active people go into « Autres »; then the whole company.
      *
+     * @param  Collection<int, User>  $people
      * @return Collection<int, array{name: string, total: bool, members: Collection<int, User>}>
      */
     private function groups(Collection $people): Collection
@@ -150,11 +151,11 @@ class AbsenceForecast
         $small = $byDepartment->filter(fn (Collection $members) => $members->whereNull('deactivated_at')->count() < TeamCoverage::MIN_GROUP);
 
         $groups = $byDepartment->diffKeys($small)
-            ->map(fn (Collection $members) => ['name' => $members->first()->department?->name ?? 'Sans département', 'total' => false, 'members' => $members])
+            ->map(fn (Collection $members) => ['name' => $members->first()->department->name ?? 'Sans département', 'total' => false, 'members' => $members])
             ->sortBy('name')
             ->values();
         if ($small->isNotEmpty()) {
-            $groups->push(['name' => 'Autres', 'total' => false, 'members' => $small->flatten(1)]);
+            $groups->push(['name' => 'Autres', 'total' => false, 'members' => $people->filter(fn (User $user) => $small->has($user->department_id ?? 0))->values()]);
         }
         $groups->push(['name' => 'Toute l’entreprise', 'total' => true, 'members' => $people]);
 

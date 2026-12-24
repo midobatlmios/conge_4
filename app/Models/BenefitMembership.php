@@ -27,11 +27,13 @@ class BenefitMembership extends Model
     /** @var array<string, string> */
     protected $casts = ['member_number' => 'encrypted', 'starts_on' => 'date:Y-m-d', 'ends_on' => 'date:Y-m-d'];
 
+    /** @return BelongsTo<BenefitPlan, $this> */
     public function plan(): BelongsTo
     {
         return $this->belongsTo(BenefitPlan::class, 'benefit_plan_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

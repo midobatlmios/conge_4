@@ -17,6 +17,8 @@ use Illuminate\Validation\Rules\Unique;
  * NoCurrentCompany when there is none.
  *
  * @mixin Model
+ *
+ * @property int $company_id
  */
 trait BelongsToCompany
 {
@@ -25,7 +27,7 @@ trait BelongsToCompany
         static::addGlobalScope(new CompanyScope);
 
         // An id given explicitly (a seeder filling company B) is kept.
-        static::creating(function (Model $model) {
+        static::creating(function (self $model) {
             $model->company_id ??= app(CurrentCompany::class)->idOrFail();
         });
     }

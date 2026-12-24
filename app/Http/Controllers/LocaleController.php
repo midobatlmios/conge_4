@@ -28,7 +28,7 @@ class LocaleController extends Controller
     /** The language of this request: the account's, else the session's, else French. */
     public static function current(Request $request): string
     {
-        $locale = $request->user()?->locale ?? $request->session()->get('locale');
+        $locale = $request->user()->locale ?? $request->session()->get('locale');
 
         return in_array($locale, self::LOCALES, true) ? $locale : 'fr';
     }

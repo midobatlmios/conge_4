@@ -8,6 +8,7 @@ use App\Models\Holiday;
 use App\Models\ShiftChange;
 use App\Models\User;
 use App\Models\WorkTeam;
+use App\Models\WorkTeamMember;
 use App\Support\PlannedDay;
 use App\Support\ShiftTimes;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,7 +31,7 @@ class PlanningBoard
     public function visibleTo(User $viewer, Carbon $monday): Collection
     {
         $sunday = $monday->copy()->addDays(6);
-        $inWeek = fn (Builder $query) => $query->whereDate('starts_on', '<=', $sunday)->notOver($monday);
+        $inWeek = fn (Builder $query) => $this->inTeamBetween($query, $monday, $sunday);
         $seesAll = $viewer->canViewHr();
         $teams = $seesAll ? [] : $viewer->workTeams()->where($inWeek)->pluck('work_team_id');
 
@@ -194,5 +195,15 @@ class PlanningBoard
         }
 
         return collect($counts)->sortBy(['start', 'name'])->values()->all();
+    }
+
+    /**
+     * Team memberships that cover at least a day of the period.
+     *
+     * @param  Builder<WorkTeamMember>  $query
+     */
+    private function inTeamBetween(Builder $query, Carbon $from, Carbon $to): void
+    {
+        $query->notOver($from)->whereDate('starts_on', '<=', $to);
     }
 }

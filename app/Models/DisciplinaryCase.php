@@ -78,7 +78,7 @@ class DisciplinaryCase extends Model
 
     protected static function booted(): void
     {
-        static::creating(fn (DisciplinaryCase $case) => $case->number ??= static::nextNumber());
+        static::creating(fn (DisciplinaryCase $case) => $case->number ??= self::nextNumber());
     }
 
     /** DISC-2026-001, per company and year; the number of a deleted case may come back. */
@@ -90,6 +90,7 @@ class DisciplinaryCase extends Model
         return $prefix.str_pad((string) ((int) substr((string) $last, strlen($prefix)) + 1), 3, '0', STR_PAD_LEFT);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -136,12 +137,16 @@ class DisciplinaryCase extends Model
             : 1;
     }
 
-    /** Sanctions already given to this employee in the 12 months before this one (art. 38). */
+    /**
+     * Sanctions already given to this employee in the 12 months before this one (art. 38).
+     *
+     * @return Builder<self>
+     */
     public function previousSanctions(): Builder
     {
         $until = $this->decided_on ?? today();
 
-        return static::query()
+        return self::query()
             ->where('user_id', $this->user_id)
             ->when($this->exists, fn (Builder $q) => $q->whereKeyNot($this->id))
             ->whereNull('closed_on')

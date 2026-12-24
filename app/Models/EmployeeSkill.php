@@ -25,11 +25,13 @@ class EmployeeSkill extends Model
     /** @var array<string, string> */
     protected $casts = ['level' => SkillLevel::class, 'assessed_on' => 'date:Y-m-d'];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<Skill, $this> */
     public function skill(): BelongsTo
     {
         return $this->belongsTo(Skill::class);

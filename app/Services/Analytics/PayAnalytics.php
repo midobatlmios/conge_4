@@ -31,7 +31,7 @@ class PayAnalytics
         $months = $year === now()->year ? now()->month : 12;
         $people = User::with(['department:id,name', 'contracts', 'careerChanges'])->get();
 
-        $rows = $people->groupBy(fn (User $user) => $user->department?->name ?? '')
+        $rows = $people->groupBy(fn (User $user) => $user->department->name ?? '')
             ->map(function (Collection $members, string $name) use ($year, $months) {
                 $current = $this->cost($members, $year, $months);
                 $previous = $this->cost($members, $year - 1, $months);

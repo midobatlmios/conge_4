@@ -39,6 +39,11 @@ there, since names and prices change.
   | `companies:delete-closed` | every day 03:00 | Deletes the data of accounts closed 30 days ago |
   | `demo:refresh` | every day 02:30 | Rebuilds the public demo company (`demo.{domain}`), nothing else |
   | `departures:close` | every day 01:00 | Deactivates the accounts of employees whose last day has passed and ends their contract |
+  | `audit:verify` | every day 04:00 | Checks that no access log was changed outside the app; a broken one is reported to Sentry |
+
+  The access logs are sealed with a key derived from `APP_KEY`. If `APP_KEY`
+  ever changes, keep the old one in `APP_PREVIOUS_KEYS`: without it every log
+  shows as broken (and encrypted personal data can no longer be read).
 
   A missed day is caught up the next: `invoices:generate --date=YYYY-MM-DD`
   also replays a given day by hand.

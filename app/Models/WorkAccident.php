@@ -55,6 +55,7 @@ class WorkAccident extends Model
         'healed_on' => 'date:Y-m-d',
     ];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -85,14 +86,18 @@ class WorkAccident extends Model
     public function steps(): array
     {
         $days = config('occupational-health.accidents');
-        $step = fn (string $key, string $label, ?Carbon $from, int $delay, ?Carbon $done) => [
-            'key' => $key,
-            'label' => $label,
-            'due_on' => ($due = $from?->copy()->addDays($delay))?->toDateString(),
-            'done_on' => $done?->toDateString(),
-            'overdue' => $done === null && $due !== null && $due->lt(today()),
-            'late' => $done !== null && $due !== null && $done->gt($due),
-        ];
+        $step = function (string $key, string $label, ?Carbon $from, int $delay, ?Carbon $done): array {
+            $due = $from?->copy()->addDays($delay);
+
+            return [
+                'key' => $key,
+                'label' => $label,
+                'due_on' => $due?->toDateString(),
+                'done_on' => $done?->toDateString(),
+                'overdue' => $done === null && $due !== null && $due->lt(today()),
+                'late' => $done !== null && $due !== null && $done->gt($due),
+            ];
+        };
 
         return [
             $step('insurer', "Déclaration à l'assureur", $this->reported_on, $days['insurer_days'], $this->insurer_declared_on),

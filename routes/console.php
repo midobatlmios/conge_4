@@ -50,3 +50,11 @@ Schedule::command('departures:close')
     ->timezone(config('conge.reminders.timezone'))
     ->withoutOverlapping()
     ->onOneServer();
+
+// The access logs (T3): a log changed outside the app is reported (Sentry).
+// After the demo's rebuild and the closed accounts' deletion.
+Schedule::command('audit:verify')
+    ->dailyAt('04:00')
+    ->timezone(config('conge.reminders.timezone'))
+    ->withoutOverlapping()
+    ->onOneServer();

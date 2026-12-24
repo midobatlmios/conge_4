@@ -40,7 +40,7 @@ policy, form requests), check-only CI.
 |---|------|-----|------|
 | 3.1 | **Frontend forms → Inertia `useForm`** (replace axios + manual state) | Less code, consistent errors and loading states everywhere | M |
 | 3.2 | **End-to-end tests** (Playwright or Laravel Dusk): login → submit → approve → notified | Catches bugs like the broken password reset automatically | M |
-| 3.3 | **Static analysis** (Larastan level 5+) in CI | Finds type bugs before they reach users | S |
+| 3.3 | ✅ **Static analysis** (Larastan level 5+) in CI — done: level 5, no baseline (`composer analyse`); with it, a security workflow on each push and every Monday (`composer audit`, `npm audit`, Gitleaks on the git history) | Finds type bugs before they reach users | S |
 | 3.4 | **Frontend unit tests** (Vitest) for `resources/js/lib/leave.ts` | Keeps the browser day-count in sync with the server | S |
 | 3.5 | **Single source for leave rules**: frontend reads everything from the server (no duplicated logic) | Avoids the two copies drifting apart | S |
 | 3.6 | **Git workflow**: branches + pull requests + meaningful commit messages + CHANGELOG | Reviewable history; looks professional to employers | S |

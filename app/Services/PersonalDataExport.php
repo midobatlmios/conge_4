@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\Gender;
+use App\Enums\MaritalStatus;
 use App\Models\Attestation;
 use App\Models\BenefitMembership;
 use App\Models\CareerChange;
@@ -113,7 +115,7 @@ class PersonalDataExport
             ],
             'donnees_personnelles' => $user->profile ? collect(EmployeeProfile::FIELDS)->mapWithKeys(fn (string $field) => [
                 $field => match (true) {
-                    $user->profile->{$field} instanceof \BackedEnum => $user->profile->{$field}->label(),
+                    $user->profile->{$field} instanceof Gender || $user->profile->{$field} instanceof MaritalStatus => $user->profile->{$field}->label(),
                     $user->profile->{$field} instanceof Carbon => $user->profile->{$field}->toDateString(),
                     default => $user->profile->{$field},
                 },
@@ -222,7 +224,7 @@ class PersonalDataExport
                 ->get()
                 ->map(fn (PersonalDataAccess $access) => [
                     'le' => $access->created_at->toIso8601String(),
-                    'par' => $access->actor?->name,
+                    'par' => $access->actor_id === null ? null : $access->actorName(),
                     'action' => PersonalDataAccess::ACTIONS[$access->action] ?? $access->action,
                     'detail' => $access->detail,
                 ])->all(),

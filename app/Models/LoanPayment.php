@@ -25,11 +25,13 @@ class LoanPayment extends Model
     /** @var array<string, string> */
     protected $casts = ['amount' => 'encrypted', 'paid_on' => 'date:Y-m-d'];
 
+    /** @return BelongsTo<Loan, $this> */
     public function loan(): BelongsTo
     {
         return $this->belongsTo(Loan::class);
     }
 
+    /** @return BelongsTo<Payslip, $this> */
     public function payslip(): BelongsTo
     {
         return $this->belongsTo(Payslip::class);

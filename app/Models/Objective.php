@@ -27,6 +27,7 @@ class Objective extends Model
     /** @var array<string, string> */
     protected $casts = ['rating' => ReviewRating::class, 'weight' => 'integer', 'year' => 'integer'];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

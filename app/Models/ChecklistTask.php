@@ -38,16 +38,19 @@ class ChecklistTask extends Model
         'done_at' => 'datetime',
     ];
 
+    /** @return BelongsTo<Checklist, $this> */
     public function checklist(): BelongsTo
     {
         return $this->belongsTo(Checklist::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function ownerUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_user_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function doer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'done_by');
@@ -102,7 +105,7 @@ class ChecklistTask extends Model
      */
     public static function assignedTo(User $user): Builder
     {
-        return static::query()
+        return self::query()
             ->whereNull('done_at')
             ->whereHas('checklist', fn (Builder $checklist) => $checklist->whereNull('completed_at'))
             ->where(fn (Builder $query) => $query
@@ -126,7 +129,7 @@ class ChecklistTask extends Model
             'owner' => $this->owner->value,
             'owner_label' => $this->owner === ChecklistOwner::Hr
                 ? 'RH'
-                : ($assignee?->name ?? ($this->owner === ChecklistOwner::Manager ? 'Responsable (aucun)' : 'Personne à désigner')),
+                : ($assignee->name ?? ($this->owner === ChecklistOwner::Manager ? 'Responsable (aucun)' : 'Personne à désigner')),
             'due_on' => $this->due_on->toDateString(),
             'done_at' => $this->done_at?->toDateString(),
             'done_by' => $this->doer?->name,

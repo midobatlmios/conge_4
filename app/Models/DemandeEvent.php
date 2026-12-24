@@ -31,6 +31,7 @@ class DemandeEvent extends Model
         'created_at' => 'datetime',
     ];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -38,7 +39,7 @@ class DemandeEvent extends Model
 
     public static function recordCreated(Demande $demande): void
     {
-        static::record($demande, 'created', static::snapshot($demande));
+        self::record($demande, 'created', self::snapshot($demande));
     }
 
     public static function recordUpdated(Demande $demande): void
@@ -77,18 +78,18 @@ class DemandeEvent extends Model
             }
         }
 
-        static::record($demande, $action, $changes);
+        self::record($demande, $action, $changes);
     }
 
     /** A supporting document was added or removed ($action: document_added / document_removed). */
     public static function recordDocument(Demande $demande, string $action, string $fileName): void
     {
-        static::record($demande, $action, ['document' => $fileName]);
+        self::record($demande, $action, ['document' => $fileName]);
     }
 
     public static function recordDeleted(Demande $demande): void
     {
-        static::record($demande, 'deleted', static::snapshot($demande));
+        self::record($demande, 'deleted', self::snapshot($demande));
     }
 
     private static function record(Demande $demande, string $action, ?array $changes): void

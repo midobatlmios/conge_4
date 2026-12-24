@@ -29,6 +29,7 @@ class WorkCycle extends Model
     /** @var array<string, string> */
     protected $casts = ['weekly' => 'boolean', 'days' => 'array', 'works_holidays' => 'boolean'];
 
+    /** @return HasMany<WorkPeriod, $this> */
     public function periods(): HasMany
     {
         return $this->hasMany(WorkPeriod::class);

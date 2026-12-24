@@ -102,7 +102,11 @@ class HrFileController extends Controller
     private function record(Request $request, HrFile $file): DisciplinaryCase|EquipmentHandover|MedicalVisit|WorkAccident
     {
         $record = $file->attachable;
-        abort_unless($record?->canBeHandledBy($request->user()), 403);
+        abort_unless(
+            ($record instanceof DisciplinaryCase || $record instanceof EquipmentHandover || $record instanceof MedicalVisit || $record instanceof WorkAccident)
+                && $record->canBeHandledBy($request->user()),
+            403,
+        );
 
         return $record;
     }

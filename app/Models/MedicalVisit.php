@@ -39,6 +39,7 @@ class MedicalVisit extends Model
         'next_due_on' => 'date:Y-m-d',
     ];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

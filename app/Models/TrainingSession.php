@@ -53,11 +53,13 @@ class TrainingSession extends Model
         'refund_received_on' => 'date:Y-m-d',
     ];
 
+    /** @return BelongsTo<Training, $this> */
     public function training(): BelongsTo
     {
         return $this->belongsTo(Training::class);
     }
 
+    /** @return HasMany<TrainingParticipant, $this> */
     public function participants(): HasMany
     {
         return $this->hasMany(TrainingParticipant::class);

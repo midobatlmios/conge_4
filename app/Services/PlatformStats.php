@@ -17,7 +17,12 @@ class PlatformStats
     /** No one used the space for this many days (or ever): "à risque". */
     public const INACTIVE_AFTER_DAYS = 14;
 
-    /** A company with no activity since INACTIVE_AFTER_DAYS (or none at all). */
+    /**
+     * A company with no activity since INACTIVE_AFTER_DAYS (or none at all).
+     *
+     * @param  Builder<Company>  $query
+     * @return Builder<Company>
+     */
     public static function whereInactive(Builder $query): Builder
     {
         return $query->where(fn (Builder $q) => $q

@@ -38,7 +38,7 @@ class CreatePlatformAdmin extends Command
             return self::SUCCESS;
         }
 
-        $name = $admin?->name ?? (string) ($this->option('name') ?? text('Nom', default: 'Administrateur', required: true));
+        $name = $admin->name ?? (string) ($this->option('name') ?? text('Nom', default: 'Administrateur', required: true));
 
         $password = password('Mot de passe (12 caractères minimum)', required: true);
         $validator = Validator::make(['password' => $password], ['password' => ['required', 'string', Password::min(12)]]);

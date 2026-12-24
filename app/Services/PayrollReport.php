@@ -60,7 +60,7 @@ class PayrollReport
      * One row per employee on the payroll that month: active then, and hired by
      * the end of it (deactivated during the month still counts).
      *
-     * @return Collection<int, array<string, mixed>>
+     * @return Collection<int, covariant array<string, float|int|string|null>>
      */
     public function rows(Carbon $month): Collection
     {

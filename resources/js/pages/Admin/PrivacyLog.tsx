@@ -1,15 +1,18 @@
 import EmptyState from '@/components/empty-state';
+import AuditCheckBanner, { type AuditCheck } from '@/components/privacy/AuditCheckBanner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import { intlLocale, t } from '@/lib/i18n';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { History } from 'lucide-react';
+import { Download, History } from 'lucide-react';
 
 type Entry = {
     id: number;
+    number: number;
     at: string;
     actor: string;
     subject: string | null;
@@ -23,7 +26,9 @@ interface PrivacyLogProps {
     entries: { data: Entry[]; links: { url: string | null; label: string; active: boolean }[]; total: number };
     actions: Record<string, string>;
     people: { id: number; name: string }[];
-    filters: { person: number | null; action: string | null };
+    filters: { person: number | null; action: string | null; from: string | null; to: string | null };
+    /** Comes after the page (Inertia::defer). */
+    check?: AuditCheck;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -34,20 +39,23 @@ const breadcrumbs: BreadcrumbItem[] = [
 const selectClass = 'border-input bg-background h-9 rounded-md border px-3 text-sm';
 
 /** Who viewed or changed whose personal data. Read-only, for the Administrateur. */
-export default function PrivacyLog({ entries, actions, people, filters }: PrivacyLogProps) {
+export default function PrivacyLog({ entries, actions, people, filters, check }: PrivacyLogProps) {
     const filter = (next: Partial<PrivacyLogProps['filters']>) => {
         const params = { ...filters, ...next };
         router.get('/admin/privacy/log', Object.fromEntries(Object.entries(params).filter(([, value]) => value)), {
+            // The check covers the whole log, whatever the filters: not done again.
+            only: ['entries', 'filters'],
             preserveState: true,
             preserveScroll: true,
         });
     };
+    const query = new URLSearchParams(Object.entries(filters).flatMap(([key, value]) => (value ? [[key, String(value)]] : []))).toString();
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={t('Journal des accès')} />
             <div className="container mx-auto max-w-6xl space-y-6 px-4 py-10">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div className="space-y-4">
                     <div>
                         <h1 className="text-2xl font-bold">{t('Journal des accès aux données personnelles')}</h1>
                         <p className="text-muted-foreground mt-1 text-sm">
@@ -72,7 +80,7 @@ export default function PrivacyLog({ entries, actions, people, filters }: Privac
                         </select>
                         <select
                             aria-label={t('Action')}
-                            className={selectClass}
+                            className={`${selectClass} max-w-64`}
                             value={filters.action ?? ''}
                             onChange={(e) => filter({ action: e.target.value || null })}
                         >
@@ -83,8 +91,34 @@ export default function PrivacyLog({ entries, actions, people, filters }: Privac
                                 </option>
                             ))}
                         </select>
+                        <Input
+                            type="date"
+                            aria-label={t('Du')}
+                            title={t('Du')}
+                            className="w-auto"
+                            value={filters.from ?? ''}
+                            max={filters.to ?? undefined}
+                            onChange={(e) => filter({ from: e.target.value || null })}
+                        />
+                        <Input
+                            type="date"
+                            aria-label={t('Au')}
+                            title={t('Au')}
+                            className="w-auto"
+                            value={filters.to ?? ''}
+                            min={filters.from ?? undefined}
+                            onChange={(e) => filter({ to: e.target.value || null })}
+                        />
+                        <Button asChild variant="outline">
+                            {/* A plain link: the browser downloads the file. */}
+                            <a href={`/admin/privacy/log/export${query && `?${query}`}`}>
+                                <Download className="me-2 h-4 w-4" /> {t('Exporter (Excel)')}
+                            </a>
+                        </Button>
                     </div>
                 </div>
+
+                <AuditCheckBanner check={check} />
 
                 <Card>
                     <CardContent className="overflow-x-auto">
@@ -99,6 +133,7 @@ export default function PrivacyLog({ entries, actions, people, filters }: Privac
                             <Table>
                                 <TableHeader>
                                     <TableRow>
+                                        <TableHead>{t('N°')}</TableHead>
                                         <TableHead>{t('Date')}</TableHead>
                                         <TableHead>{t('Par')}</TableHead>
                                         <TableHead>{t('Données de')}</TableHead>
@@ -110,6 +145,7 @@ export default function PrivacyLog({ entries, actions, people, filters }: Privac
                                 <TableBody>
                                     {entries.data.map((entry) => (
                                         <TableRow key={entry.id}>
+                                            <TableCell className="text-muted-foreground tabular-nums">{entry.number}</TableCell>
                                             <TableCell className="whitespace-nowrap tabular-nums">
                                                 {new Date(entry.at).toLocaleString(intlLocale())}
                                             </TableCell>
@@ -120,7 +156,7 @@ export default function PrivacyLog({ entries, actions, people, filters }: Privac
                                                         {entry.subject}
                                                     </Link>
                                                 ) : (
-                                                    '—'
+                                                    (entry.subject ?? '—')
                                                 )}
                                             </TableCell>
                                             <TableCell>{entry.action}</TableCell>
@@ -147,7 +183,13 @@ export default function PrivacyLog({ entries, actions, people, filters }: Privac
                                 asChild={Boolean(link.url)}
                             >
                                 {link.url ? (
-                                    <Link href={link.url} preserveScroll dangerouslySetInnerHTML={{ __html: link.label }} />
+                                    <Link
+                                        href={link.url}
+                                        only={['entries', 'filters']}
+                                        preserveState
+                                        preserveScroll
+                                        dangerouslySetInnerHTML={{ __html: link.label }}
+                                    />
                                 ) : (
                                     <span dangerouslySetInnerHTML={{ __html: link.label }} />
                                 )}

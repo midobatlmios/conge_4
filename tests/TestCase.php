@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Holiday;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
@@ -23,5 +24,16 @@ abstract class TestCase extends BaseTestCase
         if (! in_array(Concerns\TwoCompanies::class, class_uses_recursive(static::class), true)) {
             app(\App\Support\CurrentCompany::class)->fallBackTo(\App\Models\Company::FIRST);
         }
+    }
+
+    /** What the page fetches once shown (Inertia::defer): the signed-in user's $prop of $component. */
+    protected function deferredProp(string $url, string $component, string $prop): mixed
+    {
+        return $this->get($url, [
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request()),
+            'X-Inertia-Partial-Component' => $component,
+            'X-Inertia-Partial-Data' => $prop,
+        ])->assertOk()->json("props.{$prop}");
     }
 }

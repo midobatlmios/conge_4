@@ -28,17 +28,23 @@ class Training extends Model
     /** @var array<string, string> */
     protected $casts = ['year' => 'integer', 'budget' => 'float'];
 
+    /** @return BelongsTo<Skill, $this> */
     public function skill(): BelongsTo
     {
         return $this->belongsTo(Skill::class);
     }
 
+    /** @return HasMany<TrainingSession, $this> */
     public function sessions(): HasMany
     {
         return $this->hasMany(TrainingSession::class)->orderBy('starts_on');
     }
 
-    /** Reviews whose training needs this training answers. */
+    /**
+     * Reviews whose training needs this training answers.
+     *
+     * @return HasMany<Review, $this>
+     */
     public function needs(): HasMany
     {
         return $this->hasMany(Review::class);

@@ -31,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $closure_requested_by
  * @property \Illuminate\Support\Carbon|null $deletion_on
  * @property \Illuminate\Support\Carbon|null $closed_at
+ * @property int|null $active_employees_count only when counted (withCount)
  */
 class Company extends Model
 {

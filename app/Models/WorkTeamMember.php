@@ -26,11 +26,13 @@ class WorkTeamMember extends Model
     /** @var array<string, string> */
     protected $casts = ['starts_on' => 'date:Y-m-d', 'ends_on' => 'date:Y-m-d'];
 
+    /** @return BelongsTo<WorkTeam, $this> */
     public function team(): BelongsTo
     {
         return $this->belongsTo(WorkTeam::class, 'work_team_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

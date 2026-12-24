@@ -189,7 +189,7 @@ class OverviewController extends Controller
             )));
 
         return $employees
-            ->groupBy(fn (User $employee) => $employee->department?->name ?? '')
+            ->groupBy(fn (User $employee) => $employee->department->name ?? '')
             ->map(function ($members, string $name) use ($year, $unpaid) {
                 $used = $members->sum(fn (User $employee) => $this->calculator->usedDays($employee->id, $year));
 

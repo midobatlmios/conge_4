@@ -3,8 +3,10 @@
 use App\Models\CompanySetting;
 use App\Models\PersonalDataAccess;
 use App\Models\User;
+use App\Services\AuditChain;
 use App\Support\CurrentCompany;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\TwoCompanies;
 
 /* 8.18: access log, retention, exports and CNDP details stay in their company. */
@@ -74,4 +76,24 @@ test('the retention command treats each company in turn', function () {
         ->assertSuccessful();
 
     expect(User::withoutGlobalScopes()->whereIn('id', [$oldA->id, $oldB->id])->whereNotNull('anonymized_at')->count())->toBe(2);
+});
+
+test('each company has its own chain: numbers, check and Excel export never mix', function () {
+    $chain = app(AuditChain::class);
+    $this->actingAs($this->b->hr)->get("/admin/users/{$this->b->employee->id}")->assertOk();
+    $numbers = fn ($people) => PersonalDataAccess::withoutGlobalScopes()->where('company_id', $people->company->id)->orderBy('number')->pluck('number')->all();
+    expect($numbers($this->a))->toBe([1])->and($numbers($this->b))->toBe([1]);
+
+    $export = $this->actingAs($this->a->admin)->get('/admin/privacy/log/export')->assertOk();
+    $this->assertStringContainsString($this->a->employee->name, $this->readableContent($export));
+    $this->assertCannotSee($this->actingAs($this->b->admin)->get('/admin/privacy/log/export'), $this->a->employee->name, $this->a->hr->name);
+
+    // A's log is broken: B's is not, and B's page does not say otherwise.
+    DB::table('personal_data_accesses')->where('company_id', $this->a->company->id)->where('number', 1)->update(['detail' => 'Faux']);
+    expect($chain->check($this->a->company->id)->intact())->toBeFalse()
+        ->and($chain->check($this->b->company->id)->intact())->toBeTrue();
+    $this->actingAs($this->b->admin);
+    expect($this->deferredProp('/admin/privacy/log', 'Admin/PrivacyLog', 'check')['intact'])->toBeTrue();
+    $this->actingAs($this->a->admin);
+    expect($this->deferredProp('/admin/privacy/log', 'Admin/PrivacyLog', 'check')['intact'])->toBeFalse();
 });

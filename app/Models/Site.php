@@ -19,11 +19,13 @@ class Site extends Model
 
     protected $fillable = ['name', 'city'];
 
+    /** @return HasMany<User, $this> */
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
     }
 
+    /** @return HasMany<Holiday, $this> */
     public function holidays(): HasMany
     {
         return $this->hasMany(Holiday::class);

@@ -42,6 +42,7 @@ class ExpenseItem extends Model
         static::deleted(fn (ExpenseItem $item) => Storage::disk(self::DISK)->delete($item->receipt_path));
     }
 
+    /** @return BelongsTo<ExpenseReport, $this> */
     public function report(): BelongsTo
     {
         return $this->belongsTo(ExpenseReport::class, 'expense_report_id');

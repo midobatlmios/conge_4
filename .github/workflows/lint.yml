@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 # Check-only: the job fails when code is not formatted or has lint/type errors.
-# Fix locally with: vendor/bin/pint && npm run format && npm run lint
+# Fix locally with: vendor/bin/pint && npm run format && npm run lint; types: composer analyse
 jobs:
   quality:
     runs-on: ubuntu-latest
@@ -39,6 +39,9 @@ jobs:
 
       - name: Check PHP code style (Pint)
         run: vendor/bin/pint --test
+
+      - name: Analyse PHP types (Larastan)
+        run: composer analyse -- --no-progress
 
       - name: Check frontend formatting (Prettier)
         run: npm run format:check

@@ -39,6 +39,7 @@ class BenefitPlan extends Model
         'ended_on' => 'date:Y-m-d',
     ];
 
+    /** @return HasMany<BenefitMembership, $this> */
     public function memberships(): HasMany
     {
         return $this->hasMany(BenefitMembership::class);

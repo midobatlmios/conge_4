@@ -11,7 +11,7 @@ class Stats
      * Quantile with linear interpolation between the closest ranks (the
      * spreadsheet QUARTILE.INC / PERCENTILE.INC method): 0.5 is the median.
      *
-     * @param  Collection<int, int|float>|list<int|float>  $values  at least one
+     * @param  Collection<int, covariant int|float>|list<int|float>  $values  at least one
      */
     public static function quantile(Collection|array $values, float $q): float
     {

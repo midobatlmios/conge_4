@@ -336,7 +336,7 @@ class WorkPlanning
     private function changedPeople(): array
     {
         return $this->changedPeople[$this->current->idOrFail()] ??= $this->changedDays() === false ? []
-            : ShiftChange::query()->toBase()->distinct()->pluck('user_id')->mapWithKeys(fn ($id) => [(int) $id => true])->all();
+            : array_fill_keys(ShiftChange::query()->toBase()->distinct()->pluck('user_id')->map(fn ($id) => (int) $id)->all(), true);
     }
 
     /** Days since 1970, to count days without a calendar. */

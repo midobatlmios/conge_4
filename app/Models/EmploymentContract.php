@@ -40,6 +40,7 @@ class EmploymentContract extends Model
         'gross_salary' => 'encrypted',
     ];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

@@ -5,11 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\CompanySetting;
 use App\Models\PersonalDataAccess;
 use App\Models\User;
+use App\Services\AuditChain;
+use App\Services\AuditLogWorkbook;
 use App\Services\DataRetention;
 use App\Services\PersonalDataExport;
 use App\Support\CurrentCompany;
+use App\Support\SupportSession;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -88,25 +93,23 @@ class PrivacyController extends Controller
         ]);
     }
 
-    /** Who viewed or changed whose personal data (role:admin; read-only). */
-    public function log(Request $request): Response
+    /** Who viewed or changed whose personal data, and whether the log holds (role:admin; read-only). */
+    public function log(Request $request, AuditChain $chain, CurrentCompany $current): Response
     {
-        $action = $request->string('action')->toString();
+        $filters = $this->logFilters($request);
 
-        $entries = PersonalDataAccess::with(['actor:id,name', 'subject:id,name'])
-            ->when($request->integer('person'), fn ($q, $id) => $q->where(fn ($q) => $q->where('subject_id', $id)->orWhere('actor_id', $id)))
-            ->when(array_key_exists($action, PersonalDataAccess::ACTIONS), fn ($q) => $q->where('action', $action))
-            ->latest('created_at')
-            ->latest('id')
+        $entries = $this->logEntries($filters)
             ->paginate(50)
             ->withQueryString()
             ->through(fn (PersonalDataAccess $access) => [
                 'id' => $access->id,
+                'number' => $access->number,
                 'at' => $access->created_at->toIso8601String(),
-                'actor' => $access->actor?->name ?? 'Système',
-                'subject' => $access->subject?->name,
-                'subject_id' => $access->subject_id,
-                'action' => PersonalDataAccess::ACTIONS[$access->action] ?? $access->action,
+                'actor' => $access->actorName(),
+                'subject' => $access->subjectName(),
+                // A deleted account has no page to open.
+                'subject_id' => $access->subject?->id,
+                'action' => $access->actionLabel(),
                 'detail' => $access->detail,
                 'ip' => $access->ip,
             ]);
@@ -115,8 +118,102 @@ class PrivacyController extends Controller
             'entries' => $entries,
             'actions' => PersonalDataAccess::ACTIONS,
             'people' => User::orderBy('name')->get(['id', 'name']),
-            'filters' => ['person' => $request->integer('person') ?: null, 'action' => $action ?: null],
+            'filters' => $filters,
+            // Reads the whole log: after the page is shown.
+            'check' => Inertia::defer(function () use ($chain, $current) {
+                $check = $chain->check($current->idOrFail());
+
+                return [
+                    'intact' => $check->intact(),
+                    'count' => $check->count,
+                    'reason' => $check->reason,
+                    'brokenNumber' => $check->brokenNumber,
+                    'brokenAt' => $check->brokenAt === null ? null : Carbon::parse($check->brokenAt, 'UTC')->toIso8601String(),
+                    'sealedCount' => $check->sealedCount,
+                    'startedAt' => $check->startedAt === null ? null : Carbon::parse($check->startedAt, 'UTC')->toIso8601String(),
+                ];
+            }),
         ]);
+    }
+
+    /** The log as Excel, same filters, with the check's result (role:admin). */
+    public function exportLog(Request $request, AuditChain $chain, CurrentCompany $current, AuditLogWorkbook $workbook): BinaryFileResponse|RedirectResponse
+    {
+        // As for the full export: a support visit reads pages, it takes no file away.
+        abort_if(SupportSession::active(), 403);
+        $filters = $this->logFilters($request);
+
+        if ($this->logEntries($filters)->count() >= AuditLogWorkbook::MAX_ROWS) {
+            return redirect()->route('admin.privacy.log', array_filter($filters))
+                ->with('error', 'Trop d\'entrées pour un seul fichier ('.number_format(AuditLogWorkbook::MAX_ROWS, 0, ',', ' ').' au plus) : choisissez une période plus courte.');
+        }
+
+        $scope = $this->describe($filters);
+        // Logged first: the file's last hash then covers this export too.
+        PersonalDataAccess::record($request->user(), null, 'log_export', $scope);
+
+        $entries = $this->logEntries($filters)->limit(AuditLogWorkbook::MAX_ROWS)->get();
+        $company = CompanySetting::current()->name ?? $current->get()->name;
+        $path = $workbook->toXlsx($entries, $chain->check($current->idOrFail()), $company, $scope);
+
+        return response()->download($path, AuditLogWorkbook::fileName())->deleteFileAfterSend();
+    }
+
+    /**
+     * What the page and its export are limited to; anything unreadable is ignored.
+     *
+     * @return array{person: int|null, action: string|null, from: string|null, to: string|null}
+     */
+    private function logFilters(Request $request): array
+    {
+        $action = $request->string('action')->toString();
+        $day = function (string $key) use ($request): ?string {
+            $value = $request->string($key)->toString();
+
+            return Carbon::canBeCreatedFromFormat($value, 'Y-m-d') ? $value : null;
+        };
+
+        return [
+            'person' => $request->integer('person') ?: null,
+            'action' => array_key_exists($action, PersonalDataAccess::ACTIONS) ? $action : null,
+            'from' => $day('from'),
+            'to' => $day('to'),
+        ];
+    }
+
+    /**
+     * Latest first. The days are Moroccan days.
+     *
+     * @param  array{person: int|null, action: string|null, from: string|null, to: string|null}  $filters
+     * @return Builder<PersonalDataAccess>
+     */
+    private function logEntries(array $filters): Builder
+    {
+        $midnight = fn (string $day) => Carbon::parse($day, config('conge.reminders.timezone'))->startOfDay();
+
+        return PersonalDataAccess::with(['actor:id,name', 'subject:id,name'])
+            ->when($filters['person'], fn ($q, $id) => $q->where(fn ($q) => $q->where('subject_id', $id)->orWhere('actor_id', $id)))
+            ->when($filters['action'], fn ($q, $action) => $q->where('action', $action))
+            ->when($filters['from'], fn ($q, $day) => $q->where('created_at', '>=', $midnight($day)->utc()))
+            ->when($filters['to'], fn ($q, $day) => $q->where('created_at', '<', $midnight($day)->addDay()->utc()))
+            ->latest('number');
+    }
+
+    /** @param  array{person: int|null, action: string|null, from: string|null, to: string|null}  $filters */
+    private function describe(array $filters): string
+    {
+        $day = fn (string $value) => Carbon::parse($value)->format('d/m/Y');
+
+        return implode(', ', array_filter([
+            match (true) {
+                $filters['from'] && $filters['to'] => "Du {$day($filters['from'])} au {$day($filters['to'])}",
+                (bool) $filters['from'] => "Depuis le {$day($filters['from'])}",
+                (bool) $filters['to'] => "Jusqu'au {$day($filters['to'])}",
+                default => 'Toutes les dates',
+            },
+            $filters['person'] ? 'personne : '.(User::find($filters['person'])->name ?? "n° {$filters['person']}") : null,
+            $filters['action'] ? 'action : '.PersonalDataAccess::ACTIONS[$filters['action']] : null,
+        ]));
     }
 
     /** Applies the retention periods now (role:admin). */

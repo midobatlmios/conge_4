@@ -101,7 +101,7 @@ class AppManifestController extends Controller
 
     private static function version(CompanySetting $company): int
     {
-        return $company->updated_at?->timestamp ?? 0;
+        return $company->updated_at->timestamp ?? 0;
     }
 
     /** The uploaded logo, centered on white, or null without a readable logo. */

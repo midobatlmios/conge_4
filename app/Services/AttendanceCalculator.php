@@ -129,7 +129,7 @@ class AttendanceCalculator
     public static function endsNextDay(string $clockIn, string $clockOut, ?ShiftTimes $shift): bool
     {
         return ShiftTimes::minutes($clockOut) < ShiftTimes::minutes($clockIn)
-            && ShiftTimes::minutes($clockOut) + ShiftTimes::DAY <= ($shift?->end ?? ShiftTimes::DAY) + 6 * 60;
+            && ShiftTimes::minutes($clockOut) + ShiftTimes::DAY <= ($shift->end ?? ShiftTimes::DAY) + 6 * 60;
     }
 
     /**
