@@ -14,6 +14,7 @@ use App\Models\Checklist;
 use App\Models\Demande;
 use App\Models\Department;
 use App\Models\DisciplinaryCase;
+use App\Models\EmployeeDocument;
 use App\Models\EmployeeProfile;
 use App\Models\EquipmentAssignment;
 use App\Models\MedicalVisit;
@@ -70,7 +71,7 @@ class EmployeeController extends Controller
             'managers' => User::active()->orderBy('name')->get(['id', 'name']),
             'roles' => AdminController::roleOptions($request->user()),
             'passwordRules' => SecurityPolicy::for()->passwordHint(),
-            'documents' => EmployeeDocumentController::folder($user),
+            'documents' => EmployeeDocumentController::folder($user, withVersions: true),
             'contracts' => $user->contracts->map(EmploymentContractController::present(...))->all(),
             'contractAlerts' => EmploymentContractController::alerts(collect([$user])),
             'contractOptions' => EmploymentContractController::options(),
@@ -87,6 +88,7 @@ class EmployeeController extends Controller
             'attestations' => $user->attestations()->with(['handler:id,name', 'revoker:id,name'])->latest()->get()->map->present(),
             'attestationTypes' => AttestationType::options(),
             'documentCategories' => DocumentCategory::options(),
+            'documentTags' => EmployeeDocument::knownTags(),
             'documentMaxKb' => config('conge.employee_document_max_kb'),
             // Arrival / departure (7.1): checklists, the departure and its settlement.
             'checklists' => ChecklistController::load($user->checklists())->get()->map(fn (Checklist $checklist) => $checklist->present($request->user())),

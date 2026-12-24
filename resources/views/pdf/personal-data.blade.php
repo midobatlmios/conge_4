@@ -8,7 +8,7 @@
         'email' => 'E-mail', 'role' => 'Rôle', 'departement' => 'Département', 'date_embauche' => 'Date d\'embauche', 'cree_le' => 'Créé le', 'desactive_le' => 'Désactivé le', 'notice_acceptee_le' => 'Notice acceptée le',
         'categorie' => 'Catégorie', 'debut' => 'Début', 'fin_periode_essai' => 'Fin de la période d\'essai', 'arrivee' => 'Arrivée', 'depart' => 'Départ', 'annee' => 'Année', 'resultat' => 'Résultat', 'numero' => 'Numéro', 'motif_de_refus' => 'Motif de refus',
         'a' => 'À', 'telephone' => 'Téléphone', 'recue_le' => 'Reçue le', 'corrige' => 'Corrigé', 'employe' => 'Employé', 'duree' => 'Durée', 'demandee_le' => 'Demandée le', 'terminee_le' => 'Terminée le', 'taches' => 'Tâches', 'tache' => 'Tâche',
-        'amenagements' => 'Aménagements', 'annulee_le' => 'Annulée le', 'apres' => 'Après', 'arret_au' => 'Arrêt au', 'arret_du' => 'Arrêt du', 'competence' => 'Compétence', 'date_effet' => 'Date d\'effet',
+        'ajoute_le' => 'Ajouté le', 'etiquettes' => 'Étiquettes', 'remplacee_le' => 'Remplacée le', 'amenagements' => 'Aménagements', 'annulee_le' => 'Annulée le', 'apres' => 'Après', 'arret_au' => 'Arrêt au', 'arret_du' => 'Arrêt du', 'competence' => 'Compétence', 'date_effet' => 'Date d\'effet',
         'decidee_le' => 'Décidée le', 'declare_a_l_assureur_le' => 'Déclaré à l\'assureur le', 'delivree_le' => 'Délivrée le', 'depenses' => 'Dépenses', 'equipe' => 'Équipe', 'etat' => 'État', 'etat_au_retour' => 'État au retour',
         'evaluee_le' => 'Évaluée le', 'gueri_ou_consolide_le' => 'Guéri ou consolidé le', 'intitule' => 'Intitulé', 'jours_de_preavis' => 'Jours de préavis', 'lesions' => 'Lésions', 'materiel' => 'Matériel', 'montant_accepte' => 'Montant accepté',
         'numero_adherent' => 'Numéro d\'adhérent', 'poste_propose' => 'Poste proposé', 'regime' => 'Régime', 'reste_a_rembourser' => 'Reste à rembourser', 'revoquee_le' => 'Révoquée le', 'salaire_propose' => 'Salaire proposé', 'verse_le' => 'Versé le',
@@ -17,11 +17,11 @@
     $label = fn (string $key) => $words[$key] ?? ucfirst(str_replace('_', ' ', $key));
     // Nested lists on one line each; the payslip's detail is only in the JSON.
     $value = function ($v) use (&$value, $label): string {
-        if (is_array($v)) {
+        if (is_array($v) && $v !== []) {
             return collect($v)->map(fn ($item, $k) => (is_string($k) ? $label($k).' : ' : '').$value($item))->implode(array_is_list($v) ? "\n" : ', ');
         }
         return match (true) {
-            $v === null, $v === '' => '—',
+            $v === null, $v === '', $v === [] => '—',
             is_bool($v) => $v ? 'oui' : 'non',
             is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) === 1 => \Illuminate\Support\Carbon::parse($v)->format('d/m/Y'),
             is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}T[\d:+.Z-]+$/', $v) === 1 => \Illuminate\Support\Carbon::parse($v)->setTimezone(config('conge.reminders.timezone'))->format('d/m/Y H:i'),

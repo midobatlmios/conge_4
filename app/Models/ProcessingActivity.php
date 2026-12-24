@@ -89,7 +89,8 @@ class ProcessingActivity extends Model
         $r = array_map(RetentionRules::years(...), RetentionRules::all());
 
         return match ($key) {
-            'staff', 'discipline' => "{$r['personal_data_years']} après le départ de l'employé.",
+            'staff' => "{$r['personal_data_years']} après le départ de l'employé.".(($sooner = RetentionRules::documentsText()) ? " Supprimés plus tôt : {$sooner}." : ''),
+            'discipline' => "{$r['personal_data_years']} après le départ de l'employé.",
             'leave' => "Certificats médicaux : {$r['medical_certificates_years']} après l'arrêt. Historique des congés : rendu anonyme {$r['anonymize_after_years']} après le départ.",
             'time', 'payroll', 'career' => "Rendu anonyme {$r['anonymize_after_years']} après le départ de l'employé ; les montants et les heures restent, sans identité.",
             'recruitment' => "Candidatures non retenues : {$r['candidates_years']} après leur réception. Candidature d'une personne embauchée : {$r['personal_data_years']} après son départ.",

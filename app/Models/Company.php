@@ -31,7 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $closure_requested_by
  * @property \Illuminate\Support\Carbon|null $deletion_on
  * @property \Illuminate\Support\Carbon|null $closed_at
- * @property array<string, int>|null $retention_settings
+ * @property array<string, mixed>|null $retention_settings
  * @property array<string, mixed>|null $cndp_steps
  * @property int $privacy_notice_required
  * @property int $privacy_text_version

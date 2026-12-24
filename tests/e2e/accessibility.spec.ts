@@ -34,6 +34,7 @@ const pages: Record<keyof typeof ACCOUNTS, string[]> = {
         '/admin/users',
         '/admin/indicators',
         '/admin/attestations',
+        '/admin/documents',
         '/admin/payroll',
         '/admin/departments',
         '/admin/holidays',

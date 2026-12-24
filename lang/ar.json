@@ -256,5 +256,8 @@
     "Traitement enregistré.": "تم حفظ المعالجة.",
     "Traitement retiré du registre.": "تمت إزالة المعالجة من السجل.",
     "La notice vient de changer : merci de lire la nouvelle version.": "تغيّر الإشعار للتو: يرجى قراءة النسخة الجديدة.",
-    "Aucun changement.": "لا تغيير."
+    "Aucun changement.": "لا تغيير.",
+    "Document modifié.": "تم تعديل الوثيقة.",
+    "Nouvelle version enregistrée. L'ancien fichier est conservé.": "تم حفظ النسخة الجديدة. الملف القديم محفوظ.",
+    "Ancienne version supprimée.": "تم حذف النسخة القديمة."
 }

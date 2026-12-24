@@ -293,6 +293,17 @@ const GUIDES: Guide[] = [
                 link: { href: '/admin/overview', label: 'Vue d’ensemble' },
             },
             {
+                title: 'Dossiers et documents',
+                steps: [
+                    'Sur la fiche d’un employé, « Dossier documents » : ajoutez un fichier avec son type, sa date, sa date d’expiration et des étiquettes. Le crayon modifie ces informations sans renvoyer le fichier.',
+                    'Une CIN renouvelée ? « Remplacer » : le nouveau fichier devient le document actuel et l’alerte d’expiration suit ses dates. L’ancien reste dans « Anciennes versions ».',
+                    '« Documents » cherche dans tous les dossiers : intitulé, type, étiquette, nom du fichier ou de l’employé. Le texte à l’intérieur des fichiers n’est pas lu.',
+                    'L’employé voit ses documents actuels, pas les anciennes versions ; elles sont dans l’export de ses données.',
+                    'L’Administrateur peut garder un type de document moins longtemps que le dossier : « Protection des données », « Durées par type de document du dossier ».',
+                ],
+                link: { href: '/admin/documents', label: 'Documents' },
+            },
+            {
                 title: 'Horaires, équipes et planning',
                 steps: [
                     '« Horaires et équipes » sert à ceux qui n’ont pas les heures de l’entreprise : un horaire donne les heures d’une journée (de nuit aussi), un cycle les répète, une équipe suit un cycle. Une équipe peut être une seule personne : un gardien de nuit, un temps partiel.',

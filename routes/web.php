@@ -26,6 +26,7 @@ use App\Http\Controllers\DemoController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DepartureController;
 use App\Http\Controllers\DisciplinaryController;
+use App\Http\Controllers\DocumentSearchController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeeDocumentController;
 use App\Http\Controllers\EmployeeImportController;
@@ -245,6 +246,10 @@ Route::middleware(['auth', 'verified', 'role:admin,rh,paie'])->prefix('admin')->
     Route::get('/users', [AdminController::class, 'users'])->name('users.index');
     Route::get('/users/{user}', [EmployeeController::class, 'show'])->name('users.show');
 
+    // Every employee's folder, searched (T5); a file replaced since.
+    Route::get('/documents', [DocumentSearchController::class, 'index'])->name('documents.index');
+    Route::get('/employee-document-versions/{version}', [EmployeeDocumentController::class, 'showVersion'])->name('employee-document-versions.show');
+
     // Monthly leave summary for payroll (page + Excel download).
     Route::get('/payroll', [PayrollController::class, 'index'])->name('payroll.index');
     Route::get('/payroll/export', [PayrollController::class, 'export'])->name('payroll.export');
@@ -375,6 +380,9 @@ Route::middleware(['auth', 'verified', 'role:admin,rh'])->prefix('admin')->name(
 
     // Employee document folder (contract, CIN copy, diplomas…).
     Route::post('/users/{user}/documents', [EmployeeDocumentController::class, 'store'])->name('users.documents.store');
+    Route::put('/employee-documents/{document}', [EmployeeDocumentController::class, 'update'])->name('employee-documents.update');
+    Route::post('/employee-documents/{document}/versions', [EmployeeDocumentController::class, 'replace'])->name('employee-documents.replace');
+    Route::delete('/employee-document-versions/{version}', [EmployeeDocumentController::class, 'destroyVersion'])->name('employee-document-versions.destroy');
     Route::delete('/employee-documents/{document}', [EmployeeDocumentController::class, 'destroy'])->name('employee-documents.destroy');
 
     // Employment contracts (history: CDD, renewal, CDI…).

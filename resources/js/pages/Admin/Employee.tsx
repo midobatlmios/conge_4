@@ -72,6 +72,8 @@ interface EmployeeProps {
     /** The document folder (contract, CIN copy, diplomas…). */
     documents: FolderDocument[];
     documentCategories: CategoryOption[];
+    /** Tags already used in the company. */
+    documentTags: string[];
     documentMaxKb: number;
     /** Contract history, newest first, and what HR must act on soon. */
     contracts: Contract[];
@@ -130,6 +132,7 @@ export default function Employee({
     roles,
     documents,
     documentCategories,
+    documentTags,
     documentMaxKb,
     contracts,
     contractAlerts,
@@ -618,7 +621,11 @@ export default function Employee({
                         )}
                         <DocumentFolder
                             documents={documents}
-                            upload={canEditData ? { employeeId: employee.id, categories: documentCategories, maxKb: documentMaxKb } : undefined}
+                            upload={
+                                canEditData
+                                    ? { employeeId: employee.id, categories: documentCategories, tags: documentTags, maxKb: documentMaxKb }
+                                    : undefined
+                            }
                         />
                     </CardContent>
                 </Card>

@@ -38,6 +38,8 @@ class PersonalDataAccess extends Model
         'career_change' => 'Évolution de carrière (promotion, salaire, mutation)',
         'open_document' => 'Ouverture d\'un document du dossier',
         'add_document' => 'Ajout d\'un document au dossier',
+        'edit_document' => 'Modification des informations d\'un document du dossier',
+        'replace_document' => 'Nouvelle version d\'un document du dossier',
         'delete_document' => 'Suppression d\'un document du dossier',
         'open_certificate' => 'Ouverture d\'un justificatif de congé',
         'payslip_pdf' => 'Téléchargement d\'un bulletin de paie',

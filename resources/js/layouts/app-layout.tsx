@@ -33,6 +33,7 @@ import {
     FileSpreadsheet,
     FileText,
     Filter,
+    FolderSearch,
     Gauge,
     GraduationCap,
     Grid3x3,
@@ -364,6 +365,11 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                             </li>
                                         </>
                                     )}
+                                    <li>
+                                        <NavLink href="/admin/documents" onNavigate={() => setSidebarOpen(false)}>
+                                            <FolderSearch className="h-4 w-4" /> {t('Documents')}
+                                        </NavLink>
+                                    </li>
                                     <li>
                                         <NavLink href="/admin/attestations" onNavigate={() => setSidebarOpen(false)}>
                                             <FileBadge className="h-4 w-4" /> {t('Attestations')}

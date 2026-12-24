@@ -17,6 +17,7 @@ use App\Models\Department;
 use App\Models\Departure;
 use App\Models\DisciplinaryCase;
 use App\Models\EmployeeDocument;
+use App\Models\EmployeeDocumentVersion;
 use App\Models\EmployeeImportRun;
 use App\Models\EmploymentContract;
 use App\Models\EquipmentAssignment;
@@ -96,11 +97,14 @@ function companyARecords(CompanyPeople $a): array
     $cycle = WorkCycle::create(['name' => 'Cycle A', 'weekly' => true, 'days' => [$morning->id, null, null, null, null, null, null]]);
     $team = WorkTeam::create(['name' => 'Équipe A']);
 
+    $document = $make(EmployeeDocument::class, ['user_id' => $employee->id, 'category' => 'contrat', 'original_name' => 'a.pdf', 'path' => 'companies/1/employee-documents/a.pdf', 'mime_type' => 'application/pdf', 'size' => 1]);
+
     $records = [
         User::class => $employee,
         Demande::class => $demande,
         DemandeDocument::class => $make(DemandeDocument::class, ['demande_id' => $demande->id, 'original_name' => 'a.pdf', 'path' => 'companies/1/documents/a.pdf', 'mime_type' => 'application/pdf', 'size' => 1]),
-        EmployeeDocument::class => $make(EmployeeDocument::class, ['user_id' => $employee->id, 'category' => 'contrat', 'original_name' => 'a.pdf', 'path' => 'companies/1/employee-documents/a.pdf', 'mime_type' => 'application/pdf', 'size' => 1]),
+        EmployeeDocument::class => $document,
+        EmployeeDocumentVersion::class => $document->versions()->create(['version' => 1, 'original_name' => 'a0.pdf', 'path' => 'companies/1/employee-documents/a0.pdf', 'mime_type' => 'application/pdf', 'size' => 1]),
         ApprovalDelegation::class => ApprovalDelegation::create(['manager_id' => $hr->id, 'delegate_id' => $a->admin->id, 'starts_on' => '2026-06-15', 'ends_on' => '2026-06-26', 'created_by' => $hr->id]),
         AttendanceCorrection::class => $make(AttendanceCorrection::class, ['user_id' => $employee->id, 'date' => '2026-06-09', 'clock_in' => '08:30', 'reason' => 'x', 'status' => 'pending']),
         ReviewCampaign::class => $campaign,

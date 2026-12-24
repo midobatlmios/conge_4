@@ -245,5 +245,8 @@
     "Traitement enregistré.": "Processing activity saved.",
     "Traitement retiré du registre.": "Processing activity removed from the register.",
     "La notice vient de changer : merci de lire la nouvelle version.": "The notice has just changed: please read the new version.",
-    "Aucun changement.": "No change."
+    "Aucun changement.": "No change.",
+    "Document modifié.": "Document updated.",
+    "Nouvelle version enregistrée. L'ancien fichier est conservé.": "New version saved. The old file is kept.",
+    "Ancienne version supprimée.": "Older version deleted."
 }

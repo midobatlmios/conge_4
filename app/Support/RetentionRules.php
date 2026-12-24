@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\DocumentCategory;
 use App\Models\Company;
 
 /**
@@ -38,6 +39,36 @@ class RetentionRules
             'anonymize_after_years' => $years('anonymize_after_years'),
             'candidates_years' => $years('candidates_years'),
         ];
+    }
+
+    /**
+     * Types of folder documents deleted sooner than the rest of the folder,
+     * in years after departure (retention_settings.documents). Never longer:
+     * the folder goes as a whole after personal_data_years.
+     *
+     * @return array<string, int> By DocumentCategory value, only the shorter ones
+     */
+    public static function documents(?Company $company = null): array
+    {
+        $company ??= app(CurrentCompany::class)->has() ? app(CurrentCompany::class)->get() : null;
+        $folder = self::all($company)['personal_data_years'];
+
+        return array_filter(
+            array_map(intval(...), (array) ($company?->retention_settings['documents'] ?? [])),
+            fn (int $years, string $category) => $years >= 1 && $years < $folder && DocumentCategory::tryFrom($category) !== null,
+            ARRAY_FILTER_USE_BOTH,
+        );
+    }
+
+    /** "CV : 1 an, Diplôme : 2 ans", or null when every type follows the folder. */
+    public static function documentsText(?Company $company = null): ?string
+    {
+        $texts = [];
+        foreach (self::documents($company) as $category => $years) {
+            $texts[] = DocumentCategory::from($category)->label().' : '.self::years($years);
+        }
+
+        return $texts === [] ? null : implode(', ', $texts);
     }
 
     /** "1 an", "2 ans". */

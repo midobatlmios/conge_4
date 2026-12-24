@@ -78,7 +78,14 @@ class PrivacyNotices
         // Version 1 always told the default periods.
         $periods = $textVersion === 1 ? config('conge.retention') : RetentionRules::all($company);
 
-        return hash('sha256', (string) json_encode([$textVersion, $periods, $textVersion === 1 ? null : $company->hosting()]));
+        $told = [$textVersion, $periods, $textVersion === 1 ? null : $company->hosting()];
+        // Only when set: without any, notices accepted before T5 still count.
+        if ($textVersion !== 1 && ($documents = RetentionRules::documents($company)) !== []) {
+            ksort($documents);
+            $told[] = $documents;
+        }
+
+        return hash('sha256', (string) json_encode($told));
     }
 
     /** @return list<array{title: string, blocks: list<array{text?: string, items?: list<string>}>}> */
@@ -146,12 +153,13 @@ class PrivacyNotices
                 }],
             ]],
             ['title' => 'Combien de temps', 'blocks' => [
-                ['items' => [
+                ['items' => array_values(array_filter([
                     "certificats médicaux : {$r['medical_certificates_years']} après l'arrêt ;",
                     "données personnelles, dossier, attestations, visites médicales et dossiers disciplinaires : {$r['personal_data_years']} après votre départ ;",
+                    ! $old && ($sooner = RetentionRules::documentsText($company)) ? "certains documents de votre dossier sont supprimés plus tôt après votre départ ({$sooner}) ;" : null,
                     "accidents du travail et bons de matériel : {$r['anonymize_after_years']} après votre départ ;",
                     "historique des congés, du temps de travail et de la paie : conservé pour les obligations comptables, puis rendu anonyme {$r['anonymize_after_years']} après votre départ.",
-                ]],
+                ]))],
             ]],
             ['title' => 'Vos droits (loi 09-08)', 'blocks' => [
                 ['text' => 'Vous pouvez accéder à vos données (bouton « Télécharger mes données » ci-dessous), en demander la rectification au service RH et vous opposer, pour des motifs légitimes, à un traitement qui n\'est pas obligatoire. Vous pouvez aussi saisir la CNDP (www.cndp.ma).'],

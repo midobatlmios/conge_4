@@ -19,6 +19,8 @@ import { useState } from 'react';
 
 interface Due {
     certificates: { name: string | null; leave: string }[];
+    /** Of a type kept less long than the folder. */
+    documents: { id: number; label: string; name: string; left: string }[];
     personal: { name: string; left: string }[];
     anonymize: { name: string; left: string | null; again: boolean }[];
     /** Applications not hired, older than the retention period. */
@@ -30,6 +32,8 @@ interface PrivacyRegisterProps {
     contact: string | null;
     retention: Periods;
     limits: Record<keyof Periods, [number, number]>;
+    documentPeriods: Record<string, number>;
+    documentTypes: { value: string; label: string }[];
     steps: Steps;
     hostings: Record<string, string>;
     versions: { number: number; at: string; must_accept: boolean; accepted: number; content: NoticeSection[] }[];
@@ -53,6 +57,8 @@ export default function PrivacyRegister({
     contact,
     retention,
     limits,
+    documentPeriods,
+    documentTypes,
     steps,
     hostings,
     versions,
@@ -64,14 +70,14 @@ export default function PrivacyRegister({
 }: PrivacyRegisterProps) {
     const onPremise = useOnPremise();
     const [applying, setApplying] = useState(false);
-    const dueCount = due.certificates.length + due.personal.length + due.anonymize.length + due.candidates;
+    const dueCount = due.certificates.length + due.documents.length + due.personal.length + due.anonymize.length + due.candidates;
 
     const applyRetention = async () => {
         const ok = await confirmAction({
             title: t('Appliquer les durées de conservation ?'),
             description: t(
-                'Supprimer définitivement :p0 certificat(s) médical(aux), les données de :p1 ancien(s) employé(s) anonymiser :p2 compte(s) et supprimer :p3 candidature(s) expirée(s) ? Cette action est irréversible.',
-                { p0: due.certificates.length, p1: due.personal.length, p2: due.anonymize.length, p3: due.candidates },
+                'Supprimer définitivement :p0 certificat(s) médical(aux), les données de :p1 ancien(s) employé(s), :p4 document(s) de dossier, anonymiser :p2 compte(s) et supprimer :p3 candidature(s) expirée(s) ? Cette action est irréversible.',
+                { p0: due.certificates.length, p1: due.personal.length, p2: due.anonymize.length, p3: due.candidates, p4: due.documents.length },
             ),
             confirmLabel: t('Supprimer définitivement'),
             destructive: true,
@@ -150,6 +156,11 @@ export default function PrivacyRegister({
                                     {t('ans.')}
                                 </p>
                             )}
+                            {due.documents.map((d) => (
+                                <p key={`d-${d.id}`}>
+                                    {t('Document « :label » de :name', { label: d.label, name: d.name })} {t('(parti le')} {frDate(d.left)}).
+                                </p>
+                            ))}
                             {due.personal.map((p) => (
                                 <p key={`p-${p.name}`}>
                                     {t('Données de')} {p.name} {t('(parti le')} {frDate(p.left)}).
@@ -181,7 +192,7 @@ export default function PrivacyRegister({
 
                 {onPremise ? <DataExportCard /> : <SupportAccessCard support={supportAccess} />}
 
-                <RetentionCard periods={retention} limits={limits} />
+                <RetentionCard periods={retention} limits={limits} documentPeriods={documentPeriods} documentTypes={documentTypes} />
 
                 <StepsCard
                     steps={steps}

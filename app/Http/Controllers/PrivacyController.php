@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\DocumentCategory;
 use App\Models\CompanySetting;
+use App\Models\EmployeeDocument;
 use App\Models\PersonalDataAccess;
 use App\Models\PrivacyAcceptance;
 use App\Models\PrivacyNotice;
@@ -19,6 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -92,6 +95,8 @@ class PrivacyController extends Controller
             'contact' => $settings->privacy_contact ?: $settings->email,
             'retention' => RetentionRules::all(),
             'limits' => RetentionRules::LIMITS,
+            'documentPeriods' => (object) RetentionRules::documents(),
+            'documentTypes' => DocumentCategory::options(),
             'steps' => [
                 'authorization_on' => $company->cndp_steps['authorization_on'] ?? null,
                 'transfer_on' => $company->cndp_steps['transfer_on'] ?? null,
@@ -109,6 +114,7 @@ class PrivacyController extends Controller
                     'name' => $certificate->demande->user?->name,
                     'leave' => $certificate->demande->date_debut,
                 ])->values(),
+                'documents' => $due['documents']->map(fn (EmployeeDocument $document) => ['id' => $document->id, 'label' => $document->label(), 'name' => $document->user->name, 'left' => $document->user->deactivated_at->toDateString()])->values(),
                 'personal' => $due['personal']->map(fn (User $user) => ['name' => $user->name, 'left' => $user->deactivated_at->toDateString()])->values(),
                 'anonymize' => $due['anonymize']->map(fn (User $user) => ['name' => $user->name, 'left' => $user->deactivated_at?->toDateString(), 'again' => $user->anonymized_at !== null])->values(),
                 'candidates' => $due['candidates']->count(),
@@ -268,22 +274,37 @@ class PrivacyController extends Controller
     public function updateRetention(Request $request, PrivacyNotices $notices, CurrentCompany $current): RedirectResponse
     {
         $rules = collect(RetentionRules::LIMITS)->map(fn (array $limits) => ['required', 'integer', 'between:'.implode(',', $limits)])->all();
-        $years = array_map(intval(...), $request->validate($rules, [], [
+        // By type of folder document, shorter than the folder; empty = as the folder.
+        $rules['documents'] = ['sometimes', 'array:'.implode(',', array_column(DocumentCategory::cases(), 'value'))];
+        $rules['documents.*'] = ['nullable', 'integer', 'min:1', 'lte:personal_data_years'];
+        $validated = $request->validate($rules, ['documents.*.lte' => 'Un type de document ne peut pas être gardé plus longtemps que le dossier.'], [
             'medical_certificates_years' => 'certificats médicaux', 'personal_data_years' => 'dossier d\'un ancien employé',
             'anonymize_after_years' => 'anonymisation', 'candidates_years' => 'candidatures non retenues',
-        ]));
+            'documents.*' => 'durée du type de document',
+        ]);
 
         $company = $current->get();
         $before = RetentionRules::all($company);
-        if ($years == $before) {
+        $years = array_map(intval(...), array_intersect_key($validated, RetentionRules::LIMITS));
+        $documentsBefore = RetentionRules::documents($company);
+        // Absent (not sent): unchanged. As long as the folder: not a rule of its own.
+        $documents = array_filter(
+            array_map(intval(...), $validated['documents'] ?? $documentsBefore),
+            fn (int $value) => $value >= 1 && $value < $years['personal_data_years'],
+        );
+        if ($years == $before && $documents == $documentsBefore) {
             return back()->with('success', 'Aucun changement.');
         }
 
-        $company->forceFill(['retention_settings' => $years])->save();
+        $company->forceFill(['retention_settings' => [...$years, ...($documents === [] ? [] : ['documents' => $documents])]])->save();
         $notices->current($company);
-        PersonalDataAccess::record($request->user(), null, 'privacy_settings', 'Durées de conservation : '.collect($years)
+        $changes = collect($years)
             ->filter(fn (int $value, string $key) => $value !== $before[$key])
-            ->map(fn (int $value, string $key) => self::PERIODS[$key]." {$before[$key]} → {$value} ans")->implode(', '));
+            ->map(fn (int $value, string $key) => self::PERIODS[$key]." {$before[$key]} → {$value} ans");
+        if ($documents != $documentsBefore) {
+            $changes->push('par type de document : '.(RetentionRules::documentsText($company) ?? 'comme le dossier'));
+        }
+        PersonalDataAccess::record($request->user(), null, 'privacy_settings', Str::limit('Durées de conservation : '.$changes->implode(', '), 250));
 
         return back()->with('success', 'Durées enregistrées. La notice a changé : chacun la lira à sa prochaine connexion.');
     }

@@ -65,7 +65,7 @@ class OverviewController extends Controller
                     'name' => $document->user->name,
                     'label' => $document->title ?: $document->category->label(),
                     'expires_on' => $document->expires_on->toDateString(),
-                    'expiry' => EmployeeDocumentController::expiry($document),
+                    'expiry' => $document->expiry(),
                 ]),
             ...$absences,
             'birthdays' => $this->birthdays($employees, $today),

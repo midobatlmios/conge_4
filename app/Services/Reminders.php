@@ -149,7 +149,7 @@ class Reminders
     private function adminSections(): array
     {
         $due = $this->retention->due();
-        $count = $due['certificates']->count() + $due['personal']->count() + $due['anonymize']->count() + $due['candidates']->count();
+        $count = $due['certificates']->count() + $due['documents']->count() + $due['personal']->count() + $due['anonymize']->count() + $due['candidates']->count();
 
         return $count === 0 ? [] : [[
             'title' => 'Données à supprimer (durées de conservation)',

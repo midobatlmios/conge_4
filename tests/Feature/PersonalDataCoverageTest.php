@@ -83,6 +83,7 @@ const PERSON_TABLES = [
     'demandes' => 'demandes_de_conge',
     'departures' => 'depart',
     'disciplinary_cases' => 'sanctions_disciplinaires',
+    'employee_document_versions' => 'documents',
     'employee_documents' => 'documents',
     'employee_import_runs' => '— files HR imported: counts only',
     'employee_profiles' => 'donnees_personnelles',
@@ -151,7 +152,8 @@ function everythingAbout(User $person, User $hr): void
     $mine = ['user_id' => $person->id];
 
     $person->profile()->create(['cin' => 'ZM998877', 'cnss_number' => '987654321', 'address' => $said, 'personal_email' => 'zineb@perso.test', 'rib' => '011780000012345678901234', 'emergency_contact_name' => $said]);
-    $make(EmployeeDocument::class, [...$mine, 'category' => 'contrat', 'title' => $said, ...$file('a/doc.pdf')]);
+    $make(EmployeeDocument::class, [...$mine, 'category' => 'contrat', 'title' => $said, 'tags' => ['Marqueuse'], ...$file('a/doc.pdf')])
+        ->replaceFile([...$file('a/doc-2.pdf'), 'uploaded_by' => $hr->id, 'document_date' => '2011-01-01', 'expires_on' => null]);
     $make(EmploymentContract::class, [...$mine, 'type' => 'cdi', 'start_date' => '2010-01-01', 'job_title' => 'Marqueuse', 'notes' => $said, 'gross_salary' => '12345']);
     $make(CareerChange::class, [...$mine, 'kind' => 'promotion', 'effective_date' => '2011-01-01', 'job_title' => 'Marqueuse', 'notes' => $said]);
     $make(Attestation::class, [...$mine, 'type' => 'travail', 'status' => 'demandee', 'purpose' => $said, 'snapshot' => ['employee' => ['name' => 'Zineb Marqueur']]]);

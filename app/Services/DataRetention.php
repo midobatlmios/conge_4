@@ -7,6 +7,7 @@ use App\Models\Candidate;
 use App\Models\Demande;
 use App\Models\DemandeDocument;
 use App\Models\DemandeEvent;
+use App\Models\EmployeeDocument;
 use App\Models\EquipmentHandover;
 use App\Models\ExpenseReport;
 use App\Models\Loan;
@@ -44,7 +45,7 @@ class DataRetention
      */
     public const ANONYMIZED_VERSION = 1;
 
-    /** @return array{certificates: Collection, personal: Collection, anonymize: Collection, candidates: Collection} */
+    /** @return array{certificates: Collection, documents: Collection, personal: Collection, anonymize: Collection, candidates: Collection} */
     public function due(): array
     {
         $years = RetentionRules::all();
@@ -56,6 +57,7 @@ class DataRetention
                     ->whereDate('date_fin', '<', today()->subYears($years['medical_certificates_years'])))
                 ->with('demande.user:id,name')
                 ->get(),
+            'documents' => $this->dueDocuments($years['personal_data_years']),
             'personal' => User::query()
                 ->whereNotNull('deactivated_at')
                 ->where('deactivated_at', '<', now()->subYears($years['personal_data_years']))
@@ -77,7 +79,32 @@ class DataRetention
         ];
     }
 
-    /** @return array{certificates: int, personal: int, anonymize: int, candidates: int} How many of each were handled. */
+    /**
+     * Folder documents of a type kept less long than the folder
+     * (RetentionRules::documents()), of people whose folder is not due yet.
+     *
+     * @return Collection<int, EmployeeDocument>
+     */
+    private function dueDocuments(int $folderYears): Collection
+    {
+        $types = RetentionRules::documents();
+        if ($types === []) {
+            return new Collection;
+        }
+
+        return EmployeeDocument::query()
+            ->whereHas('user', fn (Builder $q) => $q->where('deactivated_at', '>=', now()->subYears($folderYears)))
+            ->where(function (Builder $q) use ($types) {
+                foreach ($types as $type => $years) {
+                    $q->orWhere(fn (Builder $one) => $one->where('category', $type)
+                        ->whereHas('user', fn (Builder $user) => $user->where('deactivated_at', '<', now()->subYears($years))));
+                }
+            })
+            ->with('user:id,name,deactivated_at')
+            ->get();
+    }
+
+    /** @return array{certificates: int, documents: int, personal: int, anonymize: int, candidates: int} How many of each were handled. */
     public function apply(?User $by): array
     {
         $due = $this->due();
@@ -86,6 +113,11 @@ class DataRetention
             $owner = $certificate->demande->user;
             $certificate->delete(); // the file goes with it
             PersonalDataAccess::record($by, $owner, 'retention', 'Certificat médical supprimé (fin de la durée de conservation)');
+        }
+
+        foreach ($due['documents'] as $document) {
+            $document->delete(); // its files, older versions included, go with it
+            PersonalDataAccess::record($by, $document->user, 'retention', "Document supprimé : {$document->label()} (fin de la durée de conservation)");
         }
 
         foreach ($due['personal'] as $person) {

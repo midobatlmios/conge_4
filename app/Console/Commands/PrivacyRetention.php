@@ -34,6 +34,7 @@ class PrivacyRetention extends Command
 
         $this->table(['À traiter', 'Nombre'], [
             ['Certificats médicaux', $due['certificates']->count()],
+            ['Documents d\'un type gardé moins longtemps', $due['documents']->count()],
             ['Dossiers d\'anciens employés', $due['personal']->count()],
             ['Anonymisations', $due['anonymize']->count()],
             ['Candidatures expirées', $due['candidates']->count()],
