@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\Gender;
 use App\Enums\MaritalStatus;
+use App\Models\ApiKey;
 use App\Models\ApprovalDelegation;
 use App\Models\AttendanceCorrection;
 use App\Models\Attestation;
@@ -302,6 +303,13 @@ class PersonalDataExport
                 'anciennes_versions' => $doc->versions->map(fn (EmployeeDocumentVersion $v) => [
                     'version' => $v->version, 'fichier' => $v->original_name, 'date' => $date($v->document_date), 'expire_le' => $date($v->expires_on), 'remplacee_le' => $date($v->created_at),
                 ])->all(),
+            ])->all(),
+            // The connected programs (T7) that can read this person's data today.
+            'logiciels_connectes' => ApiKey::query()->working()->orderBy('name')->orderBy('id')->get()->map(fn (ApiKey $key) => [
+                'logiciel' => $key->name,
+                'gere_par' => $key->provider ?? 'l\'entreprise',
+                'usage' => $key->purpose,
+                'donnees_lues' => PrivacyNotices::reads($key),
             ])->all(),
             // Who in HR looked at or changed this person's data.
             'consultations' => PersonalDataAccess::with('actor:id,name')

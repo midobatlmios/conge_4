@@ -49,7 +49,7 @@ README, DEPLOY.md, Admin guide in `pages/Help.tsx`, platform `Platform/Help` at 
 - Payments (8.35): the platform records them (`paid_on`, `payment_method`, reference; can be cancelled).
   `Company::overdueInvoice()` = unpaid `billing.read_only_after_days` (15) after due → `EnforceUnpaidReadOnly`
   (web group, last) refuses non-GET except sign-in/out, password, language, privacy notice, support
-  access; shared prop `unpaid` drives the banner. Computed per request, nothing to reset when paid.
+  access, revoking an API key; shared prop `unpaid` drives the banner. Computed per request, nothing to reset when paid.
 - Closing (8.36): `App\Services\CompanyData` finds company tables from the schema (any table with
   `company_id`): ZIP export (CSV per table, encrypted casts decrypted, minus password/token/secret
   columns, + `companies/{id}/` files; refused during a support visit) and deletion. Admin closes on Abonnement (password) → `deletion_on` = +`billing.closure_days` (30),
@@ -116,6 +116,10 @@ README, DEPLOY.md, Admin guide in `pages/Help.tsx`, platform `Platform/Help` at 
 - Excel import (T10): `EmployeeImport::check()` is the dry run and the only place that decides a row's `outcome` (create, update, unchanged, rejected); `import()` saves exactly that. A new check goes in `check()`
   as a `problem(column, …)`, never in `import()`. An unchanged row writes nothing (no access log entry): compare values with `same()`, not `isDirty()` (encrypted fields always look dirty with
   `APP_PREVIOUS_KEYS`). History: `EmployeeImportRun` (counts only); rejects files are personal data, deleted by `imports:prune`.
+- API (T7, `routes/api.php`, `Api\*Controller`): read-only. The contract is `resources/openapi/v1.json` (hand-written, OpenAPI 3.0 for Postman and Swagger), which also draws `/documentation-api`;
+  `ApiDocumentationTest` compares it with routes, parameters and real answers: change both together, only add fields (a rename or removal is `/v2`). `AuthenticateApiKey` finds the company from the key and runs in it, with nobody signed in
+  and no session; a new address also needs `api.permission:x` and a name `api.<kind of data>…` (what `ApiUsage` counts, and logs as `api_read` once per key, kind and day). Why someone is away only when `tellsReasons()`, else null. Never give CIN,
+  CNSS, RIB, pay, address, comments or files. An `ApiKey` is never deleted nor its permissions changed: the row says who received the data (notice, register, data export). Errors: `ApiProblem`. Tests: `CallsApi`.
 - Access log (T3): `PersonalDataAccess::record()` is the only way to write it; `App\Services\AuditChain` numbers and chains entries per company (HMAC, key from `APP_KEY`),
   `audit_chains` holds each log's end. Never update or delete an entry (retention included), and never change what `AuditChain::hash()` / `seal()` cover: every existing log would look broken.
   `audit:verify` nightly; page and Excel (`AuditLogWorkbook`) for the Admin. `demande_events` is not chained (anonymization erases its contents).

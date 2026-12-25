@@ -23,6 +23,8 @@ interface Activity {
     people: string;
     data: string;
     recipients: string;
+    /** The same, followed by the connected programs for the entry about them. */
+    recipients_text: string;
     /** Null: written from the company's periods (retention_text). */
     retention: string | null;
     retention_text: string;
@@ -95,6 +97,11 @@ function ActivityForm({ activity, onDone }: { activity: Activity | null; onDone:
                     {key === 'retention' && activity && (
                         <p className="text-muted-foreground text-xs">
                             {t('Laissez vide pour suivre les durées réglées dans « Protection des données ».')}
+                        </p>
+                    )}
+                    {key === 'recipients' && activity && activity.recipients_text !== activity.recipients && (
+                        <p className="text-muted-foreground text-xs">
+                            {t('La liste des logiciels connectés s’ajoute à la suite de ce texte, d’après « Connexions API ».')}
                         </p>
                     )}
                     <InputError message={errors[key]} />
@@ -202,7 +209,11 @@ export default function ProcessingRegister({ activities }: { activities: Activit
                                     <div key={key} className="contents">
                                         <dt className="text-muted-foreground">{t(label)}</dt>
                                         <dd className="whitespace-pre-line">
-                                            {key === 'retention' ? activity.retention_text : activity[key] || t('Non précisé')}
+                                            {key === 'retention'
+                                                ? activity.retention_text
+                                                : key === 'recipients'
+                                                  ? activity.recipients_text
+                                                  : activity[key] || t('Non précisé')}
                                         </dd>
                                     </div>
                                 ))}

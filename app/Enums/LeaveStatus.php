@@ -28,6 +28,19 @@ enum LeaveStatus: string
         };
     }
 
+    /** Its name in the API (T7), read by other programs: never changes. */
+    public function code(): string
+    {
+        return match ($this) {
+            self::Pending => 'pending',
+            self::ManagerApproved => 'manager_approved',
+            self::Accepted => 'accepted',
+            self::Refused => 'refused',
+            self::CancellationRequested => 'cancellation_requested',
+            self::Cancelled => 'cancelled',
+        };
+    }
+
     /** A final decision: the employee is told. */
     public function isDecided(): bool
     {

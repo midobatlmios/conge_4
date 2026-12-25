@@ -2,9 +2,13 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\ApiPermission;
+use App\Enums\Role;
+use App\Models\ApiKey;
 use App\Models\Company;
 use App\Models\User;
 use App\Services\CompanyData;
+use App\Services\PrivacyNotices;
 use App\Support\CompanyHost;
 use App\Support\CurrentCompany;
 use Database\Seeders\DemoSeeder;
@@ -64,8 +68,11 @@ class DemoRefresh extends Command
                 [DemoSeeder::$companyId, DemoSeeder::$domain] = [$companyId, $domain];
             }
 
+            $this->apiKey();
+
             // A fictitious company: visitors go straight in, the notice counts as read.
-            User::query()->where('company_id', $company->id)->update(['privacy_acknowledged_at' => now()]);
+            $notice = app(PrivacyNotices::class)->current($company);
+            User::query()->where('company_id', $company->id)->update(['privacy_acknowledged_at' => now(), 'privacy_notice_number' => $notice->number]);
         });
 
         // A set-up company: no « Premiers pas » checklist for the visitors.
@@ -74,5 +81,17 @@ class DemoRefresh extends Command
         $this->info('Démo publique reconstruite : '.app(CompanyHost::class)->url($company, '/'));
 
         return self::SUCCESS;
+    }
+
+    /** The key that lets anyone try the API (T7), shown in its documentation: the same every night. */
+    private function apiKey(): void
+    {
+        (new ApiKey([
+            'name' => 'Essai de l’API',
+            'purpose' => 'Montrer l’API à qui veut connecter un logiciel',
+            'permissions' => ApiPermission::values(),
+            'expires_on' => today()->addMonths((int) config('api.max_months')),
+            'created_by' => User::query()->where('role', Role::Admin)->oldest('id')->value('id'),
+        ]))->issueForDemo();
     }
 }

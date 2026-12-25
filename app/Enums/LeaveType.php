@@ -29,6 +29,20 @@ enum LeaveType: string
         };
     }
 
+    /** Its name in the API (T7), read by other programs: never changes. */
+    public function code(): string
+    {
+        return match ($this) {
+            self::Annual => 'annual',
+            self::Marriage => 'marriage',
+            self::Birth => 'birth',
+            self::Death => 'bereavement',
+            self::Unpaid => 'unpaid',
+            self::Recovery => 'recovery',
+            self::Sick => 'sick',
+        };
+    }
+
     /**
      * Declared rather than requested: no manager approval (the manager is only
      * told), HR validates it once the medical certificate is in.

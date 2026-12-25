@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\Role;
+use App\Models\ApiKey;
 use App\Models\Demande;
 use App\Models\User;
 use App\Notifications\BalanceForecastReminder;
@@ -151,10 +152,37 @@ class Reminders
         $due = $this->retention->due();
         $count = $due['certificates']->count() + $due['documents']->count() + $due['personal']->count() + $due['anonymize']->count() + $due['candidates']->count();
 
-        return $count === 0 ? [] : [[
-            'title' => 'Données à supprimer (durées de conservation)',
-            'items' => ["{$count} élément(s) à traiter dans « Protection des données »"],
-        ]];
+        $keys = $this->endingKeys();
+
+        return [
+            ...($count === 0 ? [] : [[
+                'title' => 'Données à supprimer (durées de conservation)',
+                'items' => ["{$count} élément(s) à traiter dans « Protection des données »"],
+            ]]),
+            ...($keys === [] ? [] : [['title' => 'Clés à renouveler dans « Connexions API »', 'items' => $keys]]),
+        ];
+    }
+
+    /**
+     * Connected programs (T7) that will soon stop reading, and those that just
+     * did although they were in use: a last reading in the month before.
+     *
+     * @return list<string>
+     */
+    private function endingKeys(): array
+    {
+        $days = (int) config('api.expiry_reminder_days');
+
+        return ApiKey::query()
+            ->whereNull('revoked_at')
+            ->whereDate('expires_on', '>=', today()->subDays(7))
+            ->whereDate('expires_on', '<=', today()->addDays($days))
+            ->orderBy('expires_on')->orderBy('id')->get()
+            ->filter(fn (ApiKey $key) => $key->state() === ApiKey::ACTIVE || $key->last_used_at?->gte($key->expires_on->subDays($days)))
+            ->map(fn (ApiKey $key) => $key->state() === ApiKey::ACTIVE
+                ? "{$key->name} : expire le {$key->expires_on->format('d/m/Y')}"
+                : "{$key->name} : a expiré le {$key->expires_on->format('d/m/Y')}, ce logiciel ne peut plus rien lire")
+            ->values()->all();
     }
 
     /** @return int managers reminded (or who would be) */

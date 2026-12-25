@@ -966,6 +966,14 @@ export default function Home({ prices, domain, demoUrl }: Props) {
                             </li>
                         ))}
                     </ul>
+                    <p className="text-muted-foreground mt-6 max-w-2xl text-sm">
+                        {t(
+                            'Votre logiciel de paie, votre pointeuse ou votre tableau de bord peut aussi lire vos employés, congés et absences, avec une clé que vous créez.',
+                        )}{' '}
+                        <Link href={route('api.docs')} className="text-foreground underline underline-offset-4">
+                            {t('Documentation de l’API')}
+                        </Link>
+                    </p>
                 </div>
             </section>
 

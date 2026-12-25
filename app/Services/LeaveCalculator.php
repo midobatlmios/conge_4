@@ -10,6 +10,7 @@ use App\Support\CurrentCompany;
 use App\Support\LeaveRules;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -28,6 +29,15 @@ class LeaveCalculator
     /** Already set to a site (forSite / forUser). */
     private bool $scoped = false;
 
+    /** The user, when their requests were read with everyone's (balancesOf()); null: they are read when needed. */
+    private ?User $person = null;
+
+    /** @var Collection<int, Demande>|null All the bookedRequests() of that person. */
+    private ?Collection $booked = null;
+
+    /** @var array<int, Collection<int, array{start: Carbon, days: float, beforeExpiry: float, opening?: bool}>> What acceptedInYear() answers for that person, by year. */
+    private array $accepted = [];
+
     /** @var array<int, array<int, int|null>> Site of each user, loaded once per company. */
     private static array $userSites = [];
 
@@ -38,6 +48,7 @@ class LeaveCalculator
         $copy->siteId = $siteId;
         $copy->userId = null;
         $copy->scoped = true;
+        [$copy->person, $copy->booked, $copy->accepted] = [null, null, []];
 
         return $copy;
     }
@@ -392,6 +403,24 @@ class LeaveCalculator
     }
 
     /**
+     * The balance() of many people: their requests are read once for all of them.
+     *
+     * @param  Collection<int, User>  $people  with all their columns
+     * @return array<int, array<string, mixed>> By user id
+     */
+    public function balancesOf(Collection $people): array
+    {
+        $booked = $this->bookedRequests()->whereIn('user_id', $people->pluck('id'))->get()->groupBy('user_id');
+
+        return $people->mapWithKeys(function (User $person) use ($booked) {
+            $calculator = $this->forUser($person);
+            [$calculator->person, $calculator->booked] = [$person, $booked[$person->id] ?? collect()];
+
+            return [$person->id => $calculator->balance($person)];
+        })->all();
+    }
+
+    /**
      * First calendar year in which accepting this leave would use days not yet
      * available, or null if it fits. Requests are taken in date order: each one
      * may only use what has been earned by the day it starts, after the earlier
@@ -458,20 +487,38 @@ class LeaveCalculator
      */
     private function acceptedInYear(int $userId, int $year, ?int $excludeDemandeId = null): Collection
     {
+        if ($this->booked !== null && $excludeDemandeId === null) {
+            return $this->accepted[$year] ??= $this->daysUsed($userId, $year, $this->booked->filter(
+                fn (Demande $demande) => Carbon::parse($demande->date_debut)->year <= $year && Carbon::parse($demande->date_fin)->year >= $year
+            ));
+        }
+
+        return $this->daysUsed($userId, $year, $this->bookedRequests()
+            ->where('user_id', $userId)
+            ->when($excludeDemandeId !== null, fn ($q) => $q->whereKeyNot($excludeDemandeId))
+            ->whereDate('date_debut', '<=', Carbon::create($year, 12, 31))
+            ->whereDate('date_fin', '>=', Carbon::create($year, 1, 1))
+            ->get());
+    }
+
+    /** @return Builder<Demande> Requests that use allowance days. While HR has not decided on a cancellation, the leave keeps them. */
+    private function bookedRequests(): Builder
+    {
+        return Demande::query()->whereIn('etat', LeaveStatus::booked())->whereIn('type_conge', $this->allowanceTypeValues());
+    }
+
+    /**
+     * @param  Collection<int, Demande>  $requests  of that user, on that year
+     * @return Collection<int, array{start: Carbon, days: float, beforeExpiry: float, opening?: bool}>
+     */
+    private function daysUsed(int $userId, int $year, Collection $requests): Collection
+    {
         $taken = $this->openingTaken($userId, $year);
         $opening = $taken > 0
             ? [['start' => Carbon::parse("{$year}-01-01"), 'days' => $taken, 'beforeExpiry' => $taken, 'opening' => true]]
             : [];
 
-        return collect($opening)->concat(Demande::query()
-            ->where('user_id', $userId)
-            // A leave whose cancellation is pending keeps its days until an admin approves.
-            ->whereIn('etat', LeaveStatus::booked())
-            ->whereIn('type_conge', $this->allowanceTypeValues())
-            ->when($excludeDemandeId !== null, fn ($q) => $q->whereKeyNot($excludeDemandeId))
-            ->whereDate('date_debut', '<=', Carbon::create($year, 12, 31))
-            ->whereDate('date_fin', '>=', Carbon::create($year, 1, 1))
-            ->get()
+        return collect($opening)->concat($requests
             ->map(fn (Demande $demande) => [
                 'start' => Carbon::parse($demande->date_debut)->max(Carbon::create($year, 1, 1)),
                 'days' => $this->allowanceDays(
@@ -488,6 +535,10 @@ class LeaveCalculator
     /** Days of a year's allowance taken before the company used the app (opening balance, 9.6). */
     private function openingTaken(int $userId, int $year): float
     {
+        if ($this->person !== null) {
+            return $this->person->opening_year === $year ? (float) $this->person->opening_taken_days : 0.0;
+        }
+
         return (float) User::query()->whereKey($userId)->where('opening_year', $year)->value('opening_taken_days');
     }
 

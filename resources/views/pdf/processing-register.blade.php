@@ -17,14 +17,14 @@
                 'Finalité' => $activity->purpose,
                 'Base légale' => $activity->legal_basis,
                 'Personnes concernées' => $activity->people,
-                'Données' => $activity->data.($activity->sensitive ? ' (dont données sensibles)' : ''),
-                'Destinataires' => $activity->recipients,
+                'Données' => $activity->data.($activity->isSensitive() ? ' (dont données sensibles)' : ''),
+                'Destinataires' => $activity->recipientsText(),
                 'Durée de conservation' => $activity->retentionText(),
                 'Sécurité' => $activity->security,
                 'Transferts hors du Maroc' => $activity->transfers ?: 'Non précisé',
                 'CNDP' => $activity->cndp_number ? "Récépissé n° {$activity->cndp_number}" : ($activity->cndp_filed_on ? 'Demande du '.$activity->cndp_filed_on->format('d/m/Y') : 'À compléter'),
             ] as $label => $value)
-                <tr><td class="label">{{ $label }}</td><td>{{ $value }}</td></tr>
+                <tr><td class="label">{{ $label }}</td><td>{!! nl2br(e($value)) !!}</td></tr>
             @endforeach
         </table>
     @endforeach

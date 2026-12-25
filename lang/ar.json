@@ -259,5 +259,15 @@
     "Aucun changement.": "لا تغيير.",
     "Document modifié.": "تم تعديل الوثيقة.",
     "Nouvelle version enregistrée. L'ancien fichier est conservé.": "تم حفظ النسخة الجديدة. الملف القديم محفوظ.",
-    "Ancienne version supprimée.": "تم حذف النسخة القديمة."
+    "Ancienne version supprimée.": "تم حذف النسخة القديمة.",
+    "Le motif complète les demandes de congé ou les absences : cochez l’une des deux.": "السبب يكمّل طلبات الإجازة أو الغيابات: حددوا أحدهما.",
+    "Vous avez déjà :max clés qui fonctionnent : retirez d’abord celles qui ne servent plus.": "لديكم بالفعل :max مفتاحًا صالحًا: اسحبوا أولًا ما لم يعد مستعملًا.",
+    "Une clé dure :max mois au plus : choisissez une date jusqu’au :date.": "مدة المفتاح :max شهرًا على الأكثر: اختاروا تاريخًا لا يتجاوز :date.",
+    "Cochez au moins un type de données.": "حددوا نوعًا واحدًا من البيانات على الأقل.",
+    "Ce que lit une clé ne change pas : créez-en une autre.": "ما يقرؤه المفتاح لا يتغير: أنشئوا مفتاحًا آخر.",
+    "La date de fin doit être après aujourd’hui.": "يجب أن يكون تاريخ الانتهاء بعد اليوم.",
+    "La date de l’autorisation ne peut pas être dans le futur.": "لا يمكن أن يكون تاريخ الإذن في المستقبل.",
+    "Clé créée.": "أُنشئ المفتاح.",
+    "Clé modifiée.": "عُدّل المفتاح.",
+    "Clé retirée : ce logiciel ne peut plus rien lire.": "سُحب المفتاح: لم يعد هذا البرنامج قادرًا على قراءة أي شيء."
 }

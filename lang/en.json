@@ -248,5 +248,15 @@
     "Aucun changement.": "No change.",
     "Document modifié.": "Document updated.",
     "Nouvelle version enregistrée. L'ancien fichier est conservé.": "New version saved. The old file is kept.",
-    "Ancienne version supprimée.": "Older version deleted."
+    "Ancienne version supprimée.": "Older version deleted.",
+    "Le motif complète les demandes de congé ou les absences : cochez l’une des deux.": "The reason goes with leave requests or absences: tick one of the two.",
+    "Vous avez déjà :max clés qui fonctionnent : retirez d’abord celles qui ne servent plus.": "You already have :max working keys: first withdraw those no longer used.",
+    "Une clé dure :max mois au plus : choisissez une date jusqu’au :date.": "A key lasts :max months at most: choose a date up to :date.",
+    "Cochez au moins un type de données.": "Tick at least one type of data.",
+    "Ce que lit une clé ne change pas : créez-en une autre.": "What a key reads does not change: create another one.",
+    "La date de fin doit être après aujourd’hui.": "The end date must be after today.",
+    "La date de l’autorisation ne peut pas être dans le futur.": "The date of the authorization cannot be in the future.",
+    "Clé créée.": "Key created.",
+    "Clé modifiée.": "Key changed.",
+    "Clé retirée : ce logiciel ne peut plus rien lire.": "Key withdrawn: this software can no longer read anything."
 }

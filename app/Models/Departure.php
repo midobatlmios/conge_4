@@ -31,6 +31,14 @@ class Departure extends Model
     // Salary figures: only the employee file (HR, Paie) and the receipt read them.
     protected $hidden = ['settlement'];
 
+    /**
+     * The last day is part of the employee's record: connected programs (T7) that ask what changed must hear of a
+     * departure, and of one that is cancelled.
+     *
+     * @var list<string>
+     */
+    protected $touches = ['user'];
+
     /** @var array<string, string> */
     protected $casts = [
         'reason' => DepartureReason::class,

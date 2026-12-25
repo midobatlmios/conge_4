@@ -19,10 +19,10 @@ class EnforceUnpaidReadOnly
     /** The overdue invoice, looked up once per request (null: none). */
     public const INVOICE = 'unpaid_invoice';
 
-    /** Still allowed: signing in and out, own password, two-step sign-in and language, the notice to accept, support access, closing the account. */
+    /** Still allowed: signing in and out, own password, two-step sign-in and language, the notice to accept, ending what others can see (support access, a connected program's key), closing the account. */
     private const ALLOWED = [
         'logout', 'locale.update', 'password.email', 'password.store', 'password.update', 'two-factor.*', 'verification.send',
-        'privacy.acknowledge', 'support.exit', 'admin.privacy.support.*',
+        'privacy.acknowledge', 'support.exit', 'admin.privacy.support.*', 'admin.api.destroy',
         // Leaving stays possible (8.36).
         'admin.subscription.closure.*',
     ];

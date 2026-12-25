@@ -98,7 +98,7 @@ class PublicSiteController extends Controller
     /** sitemap.xml of the public site, for search engines. */
     public function sitemap(): \Illuminate\Http\Response
     {
-        $urls = [route('home'), route('security'), route('contact'), route('signup'), route('terms')];
+        $urls = [route('home'), route('security'), route('contact'), route('signup'), route('terms'), route('api.docs')];
         foreach (array_keys(self::GUIDES) as $slug) {
             $urls[] = route('guides.show', $slug);
         }

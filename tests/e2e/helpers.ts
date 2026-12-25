@@ -54,7 +54,14 @@ export async function requestLeave(page: Page, period: { start: string; end: str
  */
 export async function expectAccessible(page: Page, url: string): Promise<void> {
     await page.goto(url);
+    await expectAccessibleNow(page, url);
+}
+
+/** The same check of the page as it is now: a form that is open, a dialog… */
+export async function expectAccessibleNow(page: Page, name: string): Promise<void> {
     await page.waitForLoadState('networkidle');
+    // Messages fade in and out: their colours can't be measured meanwhile.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 10_000 });
 
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     const problems = results.violations.map(
@@ -71,5 +78,5 @@ export async function expectAccessible(page: Page, url: string): Promise<void> {
     );
 
     // Soft: one run lists the problems of every page, not only the first one.
-    expect.soft(problems, `${url}\n${problems.join('\n')}`).toEqual([]);
+    expect.soft(problems, `${name}\n${problems.join('\n')}`).toEqual([]);
 }

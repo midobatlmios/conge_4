@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\AbsencePatternsController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\ApiDocumentationController;
+use App\Http\Controllers\ApiKeyController;
 use App\Http\Controllers\AppManifestController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceCorrectionController;
@@ -95,6 +97,9 @@ Route::get('/calendrier/abonnement/{token}/{feed}.ics', [CalendarFeedController:
     ->where(['token' => '[A-Za-z0-9]{48}', 'feed' => 'me|team'])
     ->middleware('throttle:60,1')
     ->name('calendar.feed');
+
+// How to connect a program (T7), for whoever writes it: open to everyone, on every address.
+Route::get('/documentation-api', [ApiDocumentationController::class, 'page'])->name('api.docs');
 
 // Bare domain: the public site (a company's subdomain: straight to the app).
 Route::get('/', [PublicSiteController::class, 'home'])->name('home');
@@ -343,6 +348,14 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin/payroll-rat
 Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin/securite')->name('admin.security.')->group(function () {
     Route::get('/', [SecurityPolicyController::class, 'edit'])->name('edit');
     Route::put('/', [SecurityPolicyController::class, 'update'])->name('update');
+});
+
+// The programs connected to the company's space (T7) and their keys: Administrateur only.
+Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin/api')->name('admin.api.')->group(function () {
+    Route::get('/', [ApiKeyController::class, 'index'])->name('index');
+    Route::post('/', [ApiKeyController::class, 'store'])->name('store');
+    Route::put('/{key}', [ApiKeyController::class, 'update'])->name('update');
+    Route::delete('/{key}', [ApiKeyController::class, 'destroy'])->name('destroy');
 });
 
 // The company's subscription (plan, cycle, next invoices): Administrateur only.

@@ -93,6 +93,17 @@ const GUIDES: Guide[] = [
                 link: { href: '/admin/securite', label: 'Sécurité des connexions' },
             },
             {
+                title: 'Connecter un logiciel (API)',
+                steps: [
+                    '« Connexions API » : un logiciel de paie, une pointeuse ou un tableau de bord peut lire vos employés, vos congés, vos absences et vos soldes, sans rien pouvoir modifier. CIN, numéro CNSS, RIB, salaires, certificats et dossiers disciplinaires ne sont jamais accessibles.',
+                    '« Connecter un logiciel » : dites à quoi il sert et ne cochez que les données dont il a besoin. « Motif des absences » peut révéler une maladie : gardez-le pour la paie. Une clé par logiciel, pour pouvoir en retirer une sans couper les autres.',
+                    'La clé ne s’affiche qu’une fois. Copiez-la, puis donnez-la à votre prestataire par un moyen sûr, avec le lien vers la documentation.',
+                    'Votre notice d’information dira quels logiciels lisent des données. Au premier, chacun devra l’accepter de nouveau. Si le logiciel sert à autre chose que la gestion du personnel, demandez d’abord l’autorisation de la CNDP.',
+                    'La page montre la dernière utilisation de chaque clé et ses appels sur 30 jours ; le journal des accès garde sa première lecture de chaque jour. Vous êtes prévenu avant la fin d’une clé. Un doute ? « Retirer » la coupe tout de suite.',
+                ],
+                link: { href: '/admin/api', label: 'Connexions API' },
+            },
+            {
                 title: 'Récupérer ses données, fermer le compte',
                 steps: [
                     '« Abonnement » → « Télécharger toutes les données (ZIP) » : un ZIP avec un fichier CSV par table et tous les documents (sans les mots de passe). Les données protégées (CIN, RIB, salaires…) y sont en clair : gardez-le dans un endroit sûr.',

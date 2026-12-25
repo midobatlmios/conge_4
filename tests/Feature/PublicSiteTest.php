@@ -88,6 +88,9 @@ test('the home page and the footer link to the security page', function () {
 
     expect($home)->toContain("route('security')")
         ->and($layout)->toContain("route('security')");
+    // How to connect other software (T7).
+    expect($home)->toContain("route('api.docs')")
+        ->and($layout)->toContain("route('api.docs')");
 });
 
 /* 9.2: the named tools on the home page each match a working feature. */

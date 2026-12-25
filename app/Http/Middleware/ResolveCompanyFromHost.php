@@ -36,10 +36,10 @@ use Symfony\Component\HttpFoundation\Response;
 class ResolveCompanyFromHost
 {
     /** Routes that work without a company (on the bare domain). */
-    public const PLATFORM_ROUTES = ['home', 'terms', 'security', 'contact', 'contact.send', 'guides.show', 'sitemap', 'signup', 'signup.check', 'signup.store', 'login', 'workspace.find', 'locale.update', 'calendar.feed', 'pwa.manifest', 'pwa.icon'];
+    public const PLATFORM_ROUTES = ['home', 'terms', 'security', 'contact', 'contact.send', 'guides.show', 'sitemap', 'signup', 'signup.check', 'signup.store', 'login', 'workspace.find', 'locale.update', 'calendar.feed', 'api.docs', 'pwa.manifest', 'pwa.icon'];
 
     /** One address: the public site, the same for everyone, signed in or not. */
-    private const SITE_ROUTES = [...self::SITE_ROUTES_ONLINE, 'calendar.feed'];
+    private const SITE_ROUTES = [...self::SITE_ROUTES_ONLINE, 'calendar.feed', 'api.docs'];
 
     /** One address: before signing in, so before a company is known. */
     private const GUEST_ROUTES = [...self::PASSWORD_ROUTES, 'two-factor.challenge', 'two-factor.verify', 'locale.update', 'pwa.manifest', 'pwa.icon'];

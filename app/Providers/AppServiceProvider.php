@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Auth\CompanyUserProvider;
+use App\Http\Middleware\AuthenticateApiKey;
+use App\Models\ApiKey;
 use App\Models\Company;
 use App\Models\User;
 use App\Services\WorkPlanning;
@@ -13,8 +15,10 @@ use App\Support\PayrollRates;
 use App\Support\SecurityPolicy;
 use App\Support\SupportSession;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobProcessed;
@@ -24,6 +28,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -58,6 +63,16 @@ class AppServiceProvider extends ServiceProvider
 
         // Every form that sets a password follows the company's rules.
         Password::defaults(fn () => SecurityPolicy::for()->passwordRule());
+
+        // The API (T7): so many calls a minute for each key, wherever they come from. The demo's key
+        // is everyone's: there, for each visitor.
+        RateLimiter::for('api', function (Request $request) {
+            $key = $request->attributes->get(AuthenticateApiKey::KEY);
+
+            return $key instanceof ApiKey && $key->prefix !== ApiKey::DEMO_PREFIX
+                ? Limit::perMinute(config('api.calls_per_minute'))->by("key:{$key->id}")
+                : Limit::perMinute(config('api.demo_calls_per_minute'))->by("demo:{$request->ip()}");
+        });
 
         // Links point to the current company's subdomain, also from commands
         // and queued e-mails (which only know APP_URL).

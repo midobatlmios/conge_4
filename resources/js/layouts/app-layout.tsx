@@ -48,6 +48,7 @@ import {
     MessagesSquare,
     Network,
     Percent,
+    Plug,
     Receipt,
     Scale,
     Settings,
@@ -488,6 +489,13 @@ export default function AppLayout({ children, breadcrumbs }: AppLayoutProps) {
                                         <li>
                                             <NavLink href="/admin/securite" onNavigate={() => setSidebarOpen(false)}>
                                                 <KeyRound className="h-4 w-4" /> {t('Sécurité des connexions')}
+                                            </NavLink>
+                                        </li>
+                                    )}
+                                    {can.manage_roles && (
+                                        <li>
+                                            <NavLink href="/admin/api" onNavigate={() => setSidebarOpen(false)}>
+                                                <Plug className="h-4 w-4" /> {t('Connexions API')}
                                             </NavLink>
                                         </li>
                                     )}

@@ -25,8 +25,8 @@ class ProcessingRegisterWorkbook
             'Traitement' => 30, 'Finalité' => 45, 'Base légale' => 35, 'Personnes concernées' => 28, 'Données' => 45, 'Données sensibles' => 12,
             'Destinataires' => 40, 'Conservation' => 40, 'Sécurité' => 45, 'Transferts hors du Maroc' => 30, 'N° de récépissé CNDP' => 20, 'Demandé le' => 14,
         ], ProcessingActivity::register()->map(fn (ProcessingActivity $a) => [
-            $a->name, $a->purpose, $a->legal_basis, $a->people, $a->data, $a->sensitive ? 'Oui' : 'Non',
-            $a->recipients, $a->retentionText(), $a->security, $a->transfers ?? '', $a->cndp_number ?? '', $a->cndp_filed_on?->format('d/m/Y') ?? '',
+            $a->name, $a->purpose, $a->legal_basis, $a->people, $a->data, $a->isSensitive() ? 'Oui' : 'Non',
+            $a->recipientsText(), $a->retentionText(), $a->security, $a->transfers ?? '', $a->cndp_number ?? '', $a->cndp_filed_on?->format('d/m/Y') ?? '',
         ])->values()->all());
 
         $this->sheet($workbook, 'Versions de la notice', ['Version' => 10, 'Depuis le' => 14, 'À relire par tous' => 16, 'Texte' => 120],

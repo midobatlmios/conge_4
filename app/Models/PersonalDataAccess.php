@@ -67,6 +67,9 @@ class PersonalDataAccess extends Model
         'privacy_settings' => 'Modification des réglages de protection des données',
         'retention' => 'Application de la durée de conservation',
         'log_export' => 'Export du journal des accès',
+        // Connected programs (T7): their keys, and what each one reads, once a day.
+        'api_key' => 'Clé d\'un logiciel connecté',
+        'api_read' => 'Lecture par un logiciel connecté',
         // Leaving the platform (8.36).
         'company_export' => 'Export complet des données de l\'entreprise',
         // The platform's support (8.32).
@@ -113,7 +116,11 @@ class PersonalDataAccess extends Model
     /** Entries keep the ids of accounts deleted since. */
     public function actorName(): string
     {
-        return $this->actor_id === null ? 'Système' : ($this->actor->name ?? "Compte supprimé (n° {$this->actor_id})");
+        return match (true) {
+            $this->actor_id !== null => $this->actor->name ?? "Compte supprimé (n° {$this->actor_id})",
+            $this->action === 'api_read' => 'Logiciel connecté',
+            default => 'Système',
+        };
     }
 
     public function subjectName(): ?string

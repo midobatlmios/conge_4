@@ -150,6 +150,8 @@ Dans `deploy/on-premise` :
 
 > `docker compose down -v` **efface la base et les documents**. N'utilisez jamais `-v`.
 
+**Connecter un autre logiciel** (paie, pointeuse, tableau de bord) : l'Administrateur crée une clé sur la page « Connexions API ». Le logiciel lit alors les données, sans pouvoir les modifier, à `https://<votre adresse>/api/v1` ; la documentation pour son prestataire est à `https://<votre adresse>/documentation-api`. S'il ne tourne pas sur votre réseau, il doit pouvoir joindre ce serveur, et votre proxy doit laisser passer l'en-tête `Authorization`.
+
 ## 9. Problèmes courants
 
 | Ce que vous voyez | Cause probable |

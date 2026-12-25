@@ -33,7 +33,7 @@ export default function PlatformHelp({ billing, inactiveAfterDays }: HelpProps) 
             steps: [
                 'La liste se filtre par statut, formule et activité, et se recherche par nom ou par identifiant (le sous-domaine, quand il y en a).',
                 'La fiche d’une entreprise montre son utilisation par module, les connexions et ses factures : des chiffres, jamais les données personnelles de ses employés.',
-                'Suspendre coupe l’accès à tout l’espace (page « Espace suspendu ») et arrête ses rappels et ses factures ; réactiver remet tout en marche.',
+                'Suspendre coupe l’accès à tout l’espace (page « Espace suspendu »), y compris pour les logiciels connectés par une clé, et arrête ses rappels et ses factures ; réactiver remet tout en marche.',
                 'La démo publique (statut « Démo publique ») n’est pas un client : ni facture, ni rappel, ni place dans les chiffres. Elle est en lecture seule et reconstruite chaque nuit par demo:refresh ; on la retrouve dans la liste avec ce filtre.',
             ],
             link: { href: route('platform.companies.index'), label: 'Entreprises' },

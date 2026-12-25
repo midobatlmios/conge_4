@@ -2,7 +2,7 @@ import SiteLayout, { ACCENT, primaryButton, secondaryButton } from '@/layouts/si
 import { useT } from '@/lib/i18n';
 import { useSingleAddress } from '@/lib/single-address';
 import { Head, Link } from '@inertiajs/react';
-import { Building2, Download, Headset, KeyRound, type LucideIcon, Server, ShieldCheck, Users } from 'lucide-react';
+import { Building2, Download, Headset, KeyRound, type LucideIcon, Plug, Server, ShieldCheck, Users } from 'lucide-react';
 
 interface Props {
     /** Days between closing a space and deleting its data (config/billing.php). */
@@ -131,6 +131,19 @@ export default function Security({ closureDays, supportDays, supportMinutes, ret
                                 minutes: supportMinutes,
                             }),
                             t('L’autorisation se retire à tout moment, depuis la page Protection des données.'),
+                        ]}
+                    />
+                    <Block
+                        icon={Plug}
+                        title={t('Un logiciel connecté ne fait que lire')}
+                        points={[
+                            t(
+                                'Seul l’administrateur connecte un logiciel : une clé pour chacun, avec les données choisies et une date de fin. Il la retire quand il veut.',
+                            ),
+                            t('CIN, numéros CNSS, RIB, salaires, certificats et dossiers disciplinaires ne sont jamais accessibles par ce moyen.'),
+                            t(
+                                'Ses lectures sont notées au registre des accès, et la notice de confidentialité dit aux employés quel logiciel lit leurs données.',
+                            ),
                         ]}
                     />
                     <Block

@@ -107,6 +107,9 @@ export default function SiteLayout({ children }: PropsWithChildren) {
                         <Link href={route('security')} className={navLink}>
                             {t('Sécurité et données')}
                         </Link>
+                        <Link href={route('api.docs')} className={navLink}>
+                            {t('API')}
+                        </Link>
                         <Link href={route('terms')} className={navLink}>
                             {t('Conditions d’utilisation')}
                         </Link>

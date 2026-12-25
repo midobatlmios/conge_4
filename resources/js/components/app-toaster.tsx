@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { Toaster, toast } from 'sonner';
 
 export { toast };
@@ -9,6 +9,9 @@ export const toastErrors = (errors: Record<string, string>) => {
     const message = Object.values(errors).join(' ');
     if (message) toast.error(message);
 };
+
+/** Sonner's own green is hard to read on its light background: 4.25:1, where WCAG AA asks for 4.5:1. */
+const LIGHT = { '--success-text': 'hsl(140 100% 24%)' } as CSSProperties;
 
 type Flash = { success?: string | null; error?: string | null };
 
@@ -40,5 +43,14 @@ export default function AppToaster() {
         if (flash?.error) toast.error(flash.error);
     }, [flash]);
 
-    return <Toaster position="top-right" richColors closeButton theme={dark ? 'dark' : 'light'} toastOptions={{ duration: 5000 }} />;
+    return (
+        <Toaster
+            position="top-right"
+            richColors
+            closeButton
+            theme={dark ? 'dark' : 'light'}
+            style={dark ? undefined : LIGHT}
+            toastOptions={{ duration: 5000 }}
+        />
+    );
 }

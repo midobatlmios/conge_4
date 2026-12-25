@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ApiKey;
 use App\Models\ApprovalDelegation;
 use App\Models\AttendanceCorrection;
 use App\Models\Attestation;
@@ -56,6 +57,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\CallsApi;
 use Tests\Concerns\TwoCompanies;
 use Tests\Support\CompanyPeople;
 
@@ -63,11 +65,12 @@ use Tests\Support\CompanyPeople;
  * 8.22, safety audit: generated from the route list. Every route that takes a
  * record in its URL is called by company B's Administrateur (the widest
  * rights) with a record of company A: the answer must be 404 or 403, whatever
- * the method. A new route with a record type not listed below fails here
- * until a company-A example is added.
+ * the method. The API (T7), where nobody is signed in, is called with a key of
+ * company B. A new route with a record type not listed below fails here until a
+ * company-A example is added.
  */
 
-uses(RefreshDatabase::class, TwoCompanies::class);
+uses(RefreshDatabase::class, TwoCompanies::class, CallsApi::class);
 
 /** @return array<class-string<Model>, Model> One record of each kind, in company A. */
 function companyARecords(CompanyPeople $a): array
@@ -101,6 +104,7 @@ function companyARecords(CompanyPeople $a): array
 
     $records = [
         User::class => $employee,
+        ApiKey::class => tap(new ApiKey(['name' => 'Logiciel A', 'purpose' => 'x', 'permissions' => ['employees'], 'expires_on' => today()->addYear()]))->issue(),
         Demande::class => $demande,
         DemandeDocument::class => $make(DemandeDocument::class, ['demande_id' => $demande->id, 'original_name' => 'a.pdf', 'path' => 'companies/1/documents/a.pdf', 'mime_type' => 'application/pdf', 'size' => 1]),
         EmployeeDocument::class => $document,
@@ -167,6 +171,7 @@ test('company B\'s Administrateur gets 404 or 403 on every route given a company
     $leaks = [];
     $missing = [];
     $this->actingAs($this->b->admin);
+    $key = ['HTTP_AUTHORIZATION' => 'Bearer '.$this->apiKey($this->b->company)];
 
     foreach (Route::getRoutes() as $route) {
         /** @var RoutingRoute $route */
@@ -198,7 +203,7 @@ test('company B\'s Administrateur gets 404 or 403 on every route given a company
 
         $method = collect($route->methods())->reject(fn ($m) => $m === 'HEAD')->first();
         $url = url(strtr('/'.$route->uri(), collect($parameters)->mapWithKeys(fn ($id, $name) => ['{'.$name.'}' => $id])->all()));
-        $status = $this->call($method, $url, [])->getStatusCode();
+        $status = $this->call($method, $url, server: str_starts_with((string) $route->getName(), 'api.') ? $key : [])->getStatusCode();
         $checked++;
 
         if (! in_array($status, [403, 404], true)) {

@@ -1,0 +1,794 @@
+{
+    "openapi": "3.0.3",
+    "info": {
+        "title": "API de lecture des données RH",
+        "version": "1.0.0",
+        "description": "Lecture seule des données RH d’une entreprise : employés, demandes de congé, absences et soldes.\n\nChaque appel porte une clé, créée par l’Administrateur de l’entreprise sur la page « Connexions API » de son espace.\n\nLes listes donnent `data` et `next` : l’adresse de la page suivante, ou `null` à la dernière. Les dates s’écrivent `AAAA-MM-JJ`, les heures en UTC (`2026-12-24T08:00:00Z`).\n\nDes champs peuvent s’ajouter : ignorez ceux que vous ne connaissez pas. Aucun ne sera retiré ni renommé dans cette version."
+    },
+    "servers": [{ "url": "/api/v1" }],
+    "security": [{ "bearerAuth": [] }],
+    "tags": [
+        { "name": "Clé", "description": "Vérifier qu’une clé fonctionne." },
+        { "name": "Employés", "description": "Les personnes de l’entreprise." },
+        { "name": "Demandes de congé", "description": "Les demandes, quel que soit leur état." },
+        { "name": "Absences", "description": "Qui est absent, jour par jour." },
+        { "name": "Soldes de congés", "description": "Ce qu’il reste à chacun." }
+    ],
+    "paths": {
+        "/key": {
+            "get": {
+                "operationId": "getKey",
+                "tags": ["Clé"],
+                "summary": "Vérifier la clé",
+                "description": "Le premier appel à faire : il dit de quelle entreprise vient la clé, ce qu’elle permet de lire et jusqu’à quand.",
+                "responses": {
+                    "200": {
+                        "description": "La clé fonctionne.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["data"],
+                                    "properties": { "data": { "$ref": "#/components/schemas/Key" } }
+                                },
+                                "example": {
+                                    "data": {
+                                        "company": "Exemple SARL",
+                                        "name": "Logiciel de paie",
+                                        "permissions": ["employees", "leaves", "reasons"],
+                                        "expires_on": "2027-12-24"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/Unauthorized" },
+                    "403": { "$ref": "#/components/responses/Forbidden" },
+                    "429": { "$ref": "#/components/responses/TooManyCalls" }
+                }
+            }
+        },
+        "/employees": {
+            "get": {
+                "operationId": "listEmployees",
+                "tags": ["Employés"],
+                "summary": "Liste des employés",
+                "description": "Toutes les personnes qui ont un compte dans l’espace de l’entreprise, dans l’ordre de leur numéro. Sans filtre, seulement les comptes actifs.\n\nUne fiche rendue anonyme à la fin de sa durée de conservation n’apparaît plus.",
+                "x-permission": "employees",
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "`active` : comptes actifs ;\n`left` : personnes parties (compte désactivé) ;\n`all` : tout le monde.",
+                        "schema": { "type": "string", "enum": ["active", "left", "all"], "default": "active" }
+                    },
+                    {
+                        "name": "matricule",
+                        "in": "query",
+                        "description": "La personne qui a ce matricule.",
+                        "schema": { "type": "string", "maxLength": 50 }
+                    },
+                    {
+                        "name": "updated_since",
+                        "in": "query",
+                        "description": "Seulement les fiches créées ou modifiées depuis ce moment, y compris leur département, leur site ou leur départ : une date (`2026-12-24`) ou une date et heure (`2026-12-24T08:00:00Z`).",
+                        "schema": { "type": "string", "example": "2026-12-24T08:00:00Z" }
+                    },
+                    { "$ref": "#/components/parameters/limit" },
+                    { "$ref": "#/components/parameters/after" }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Une page d’employés.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["data", "next"],
+                                    "properties": {
+                                        "data": { "type": "array", "items": { "$ref": "#/components/schemas/Employee" } },
+                                        "next": { "$ref": "#/components/schemas/Next" }
+                                    }
+                                },
+                                "example": {
+                                    "data": [
+                                        {
+                                            "id": 12,
+                                            "matricule": "ATL-012",
+                                            "name": "Salma Idrissi",
+                                            "email": "salma.idrissi@example.com",
+                                            "job_title": "Comptable",
+                                            "department": { "id": 3, "name": "Finance" },
+                                            "site": { "id": 1, "name": "Casablanca" },
+                                            "manager_id": 4,
+                                            "hired_on": "2021-03-01",
+                                            "last_day": null,
+                                            "active": true,
+                                            "updated_at": "2026-12-02T09:14:00Z"
+                                        }
+                                    ],
+                                    "next": null
+                                }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/Unauthorized" },
+                    "403": { "$ref": "#/components/responses/Forbidden" },
+                    "422": { "$ref": "#/components/responses/InvalidParameters" },
+                    "429": { "$ref": "#/components/responses/TooManyCalls" }
+                }
+            }
+        },
+        "/employees/{employee}": {
+            "get": {
+                "operationId": "getEmployee",
+                "tags": ["Employés"],
+                "summary": "Un employé",
+                "description": "La même fiche que dans la liste, compte actif ou non.",
+                "x-permission": "employees",
+                "parameters": [
+                    {
+                        "name": "employee",
+                        "in": "path",
+                        "required": true,
+                        "description": "Le numéro de la personne (`id`).",
+                        "schema": { "type": "integer", "example": 12 }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "L’employé.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["data"],
+                                    "properties": { "data": { "$ref": "#/components/schemas/Employee" } }
+                                },
+                                "example": {
+                                    "data": {
+                                        "id": 12,
+                                        "matricule": "ATL-012",
+                                        "name": "Salma Idrissi",
+                                        "email": "salma.idrissi@example.com",
+                                        "job_title": "Comptable",
+                                        "department": { "id": 3, "name": "Finance" },
+                                        "site": { "id": 1, "name": "Casablanca" },
+                                        "manager_id": 4,
+                                        "hired_on": "2021-03-01",
+                                        "last_day": null,
+                                        "active": true,
+                                        "updated_at": "2026-12-02T09:14:00Z"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/Unauthorized" },
+                    "403": { "$ref": "#/components/responses/Forbidden" },
+                    "404": { "$ref": "#/components/responses/NotFound" },
+                    "429": { "$ref": "#/components/responses/TooManyCalls" }
+                }
+            }
+        },
+        "/leaves": {
+            "get": {
+                "operationId": "listLeaves",
+                "tags": ["Demandes de congé"],
+                "summary": "Liste des demandes de congé",
+                "description": "Toutes les demandes, dans l’ordre de leur numéro, quel que soit leur état. Pour savoir qui est absent un jour donné, `/absences` est plus simple.",
+                "x-permission": "leaves",
+                "x-example-query": "from=2026-12-01&to=2026-12-31",
+                "parameters": [
+                    { "$ref": "#/components/parameters/employee" },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Seulement les demandes dans cet état.",
+                        "schema": { "$ref": "#/components/schemas/LeaveStatus" }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Seulement les congés qui se terminent ce jour-là ou après.",
+                        "schema": { "type": "string", "format": "date", "example": "2026-12-01" }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Seulement les congés qui commencent ce jour-là ou avant.",
+                        "schema": { "type": "string", "format": "date", "example": "2026-12-31" }
+                    },
+                    {
+                        "name": "updated_since",
+                        "in": "query",
+                        "description": "Seulement les demandes créées ou modifiées depuis ce moment : une date (`2026-12-24`) ou une date et heure (`2026-12-24T08:00:00Z`). Celles qui ont été supprimées sont dans `/leaves/deleted`.",
+                        "schema": { "type": "string", "example": "2026-12-24T08:00:00Z" }
+                    },
+                    { "$ref": "#/components/parameters/limit" },
+                    { "$ref": "#/components/parameters/after" }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Une page de demandes.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["data", "next"],
+                                    "properties": {
+                                        "data": { "type": "array", "items": { "$ref": "#/components/schemas/Leave" } },
+                                        "next": { "$ref": "#/components/schemas/Next" }
+                                    }
+                                },
+                                "example": {
+                                    "data": [
+                                        {
+                                            "id": 341,
+                                            "employee": { "id": 12, "matricule": "ATL-012", "name": "Salma Idrissi" },
+                                            "status": "accepted",
+                                            "type": "annual",
+                                            "starts_on": "2026-12-28",
+                                            "ends_on": "2026-12-31",
+                                            "starts_at_noon": false,
+                                            "ends_at_noon": true,
+                                            "days": 3.5,
+                                            "requested_on": "2026-12-01",
+                                            "updated_at": "2026-12-03T10:42:00Z"
+                                        }
+                                    ],
+                                    "next": null
+                                }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/Unauthorized" },
+                    "403": { "$ref": "#/components/responses/Forbidden" },
+                    "422": { "$ref": "#/components/responses/InvalidParameters" },
+                    "429": { "$ref": "#/components/responses/TooManyCalls" }
+                }
+            }
+        },
+        "/leaves/{leave}": {
+            "get": {
+                "operationId": "getLeave",
+                "tags": ["Demandes de congé"],
+                "summary": "Une demande de congé",
+                "description": "La même demande que dans la liste.",
+                "x-permission": "leaves",
+                "parameters": [
+                    {
+                        "name": "leave",
+                        "in": "path",
+                        "required": true,
+                        "description": "Le numéro de la demande (`id`).",
+                        "schema": { "type": "integer", "example": 341 }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "La demande.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["data"],
+                                    "properties": { "data": { "$ref": "#/components/schemas/Leave" } }
+                                },
+                                "example": {
+                                    "data": {
+                                        "id": 341,
+                                        "employee": { "id": 12, "matricule": "ATL-012", "name": "Salma Idrissi" },
+                                        "status": "accepted",
+                                        "type": "annual",
+                                        "starts_on": "2026-12-28",
+                                        "ends_on": "2026-12-31",
+                                        "starts_at_noon": false,
+                                        "ends_at_noon": true,
+                                        "days": 3.5,
+                                        "requested_on": "2026-12-01",
+                                        "updated_at": "2026-12-03T10:42:00Z"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/Unauthorized" },
+                    "403": { "$ref": "#/components/responses/Forbidden" },
+                    "404": { "$ref": "#/components/responses/NotFound" },
+                    "429": { "$ref": "#/components/responses/TooManyCalls" }
+                }
+            }
+        },
+        "/leaves/deleted": {
+            "get": {
+                "operationId": "listDeletedLeaves",
+                "tags": ["Demandes de congé"],
+                "summary": "Demandes supprimées",
+                "description": "Une demande supprimée disparaît de `/leaves`. Cette liste donne leurs numéros, pour les retirer aussi de votre logiciel.",
+                "x-permission": "leaves",
+                "x-example-query": "deleted_since=2026-12-01",
+                "parameters": [
+                    {
+                        "name": "deleted_since",
+                        "in": "query",
+                        "description": "Seulement celles supprimées depuis ce moment : une date (`2026-12-24`) ou une date et heure (`2026-12-24T08:00:00Z`).",
+                        "schema": { "type": "string", "example": "2026-12-24T08:00:00Z" }
+                    },
+                    { "$ref": "#/components/parameters/limit" },
+                    { "$ref": "#/components/parameters/after" }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Une page de demandes supprimées.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["data", "next"],
+                                    "properties": {
+                                        "data": { "type": "array", "items": { "$ref": "#/components/schemas/DeletedLeave" } },
+                                        "next": { "$ref": "#/components/schemas/Next" }
+                                    }
+                                },
+                                "example": {
+                                    "data": [{ "id": 338, "deleted_at": "2026-12-04T15:20:00Z" }],
+                                    "next": null
+                                }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/Unauthorized" },
+                    "403": { "$ref": "#/components/responses/Forbidden" },
+                    "422": { "$ref": "#/components/responses/InvalidParameters" },
+                    "429": { "$ref": "#/components/responses/TooManyCalls" }
+                }
+            }
+        },
+        "/absences": {
+            "get": {
+                "operationId": "listAbsences",
+                "tags": ["Absences"],
+                "summary": "Absences jour par jour",
+                "description": "Une ligne par personne et par jour où elle devait travailler et ne vient pas : congé accepté, arrêt maladie déclaré, ou absence sans congé constatée par le pointage quand l’entreprise l’utilise. Les jours de repos et les jours fériés n’y sont pas.\n\nSans dates, c’est aujourd’hui. Une page réunit les absences de `limit` personnes au plus : elle peut être vide alors que `next` ne l’est pas.",
+                "x-permission": "absences",
+                "x-example-query": "from=2026-12-30&to=2026-12-31",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Premier jour. Sans lui : aujourd’hui.",
+                        "schema": { "type": "string", "format": "date", "example": "2026-12-28" }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Dernier jour, 31 jours au plus avec le premier. Sans lui : le premier jour seulement.",
+                        "schema": { "type": "string", "format": "date", "example": "2026-12-31" }
+                    },
+                    { "$ref": "#/components/parameters/employee" },
+                    {
+                        "name": "department",
+                        "in": "query",
+                        "description": "Seulement les personnes de ce département (son `id`).",
+                        "schema": { "type": "integer", "example": 3 }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Personnes par page, de 1 à 100.",
+                        "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 100 }
+                    },
+                    { "$ref": "#/components/parameters/after" }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Une page d’absences.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["data", "next"],
+                                    "properties": {
+                                        "data": { "type": "array", "items": { "$ref": "#/components/schemas/Absence" } },
+                                        "next": { "$ref": "#/components/schemas/Next" }
+                                    }
+                                },
+                                "example": {
+                                    "data": [
+                                        {
+                                            "date": "2026-12-30",
+                                            "employee": { "id": 12, "matricule": "ATL-012", "name": "Salma Idrissi" },
+                                            "part": "full",
+                                            "kind": "leave",
+                                            "type": "annual",
+                                            "leave_id": 341
+                                        },
+                                        {
+                                            "date": "2026-12-31",
+                                            "employee": { "id": 12, "matricule": "ATL-012", "name": "Salma Idrissi" },
+                                            "part": "morning",
+                                            "kind": "leave",
+                                            "type": "annual",
+                                            "leave_id": 341
+                                        }
+                                    ],
+                                    "next": null
+                                }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/Unauthorized" },
+                    "403": { "$ref": "#/components/responses/Forbidden" },
+                    "422": { "$ref": "#/components/responses/InvalidParameters" },
+                    "429": { "$ref": "#/components/responses/TooManyCalls" }
+                }
+            }
+        },
+        "/balances": {
+            "get": {
+                "operationId": "listBalances",
+                "tags": ["Soldes de congés"],
+                "summary": "Soldes de congés",
+                "description": "Le solde de l’année en cours, à ce jour, des personnes dont le compte est actif : le même que dans l’application.",
+                "x-permission": "balances",
+                "parameters": [
+                    { "$ref": "#/components/parameters/employee" },
+                    { "$ref": "#/components/parameters/limit" },
+                    { "$ref": "#/components/parameters/after" }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Une page de soldes.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["data", "next"],
+                                    "properties": {
+                                        "data": { "type": "array", "items": { "$ref": "#/components/schemas/Balance" } },
+                                        "next": { "$ref": "#/components/schemas/Next" }
+                                    }
+                                },
+                                "example": {
+                                    "data": [
+                                        {
+                                            "employee": { "id": 12, "matricule": "ATL-012", "name": "Salma Idrissi" },
+                                            "year": 2026,
+                                            "entitlement": 18,
+                                            "earned": 16.5,
+                                            "used": 12,
+                                            "carried_over": 2,
+                                            "carried_over_until": "2026-03-31",
+                                            "remaining": 6.5,
+                                            "as_of": "2026-12-24"
+                                        }
+                                    ],
+                                    "next": null
+                                }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/Unauthorized" },
+                    "403": { "$ref": "#/components/responses/Forbidden" },
+                    "422": { "$ref": "#/components/responses/InvalidParameters" },
+                    "429": { "$ref": "#/components/responses/TooManyCalls" }
+                }
+            }
+        }
+    },
+    "components": {
+        "securitySchemes": {
+            "bearerAuth": {
+                "type": "http",
+                "scheme": "bearer",
+                "description": "La clé, dans l’en-tête de chaque appel : `Authorization: Bearer VOTRE_CLE`. Jamais dans l’adresse."
+            }
+        },
+        "parameters": {
+            "limit": {
+                "name": "limit",
+                "in": "query",
+                "description": "Éléments par page, de 1 à 100.",
+                "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 100 }
+            },
+            "after": {
+                "name": "after",
+                "in": "query",
+                "description": "Repère de la page suivante. Ne le calculez pas : suivez l’adresse donnée par `next`.",
+                "schema": { "type": "integer", "minimum": 0 }
+            },
+            "employee": {
+                "name": "employee",
+                "in": "query",
+                "description": "Seulement cette personne (son `id`).",
+                "schema": { "type": "integer", "example": 12 }
+            }
+        },
+        "schemas": {
+            "Next": {
+                "type": "string",
+                "format": "uri",
+                "nullable": true,
+                "description": "L’adresse de la page suivante, `null` à la dernière."
+            },
+            "Key": {
+                "type": "object",
+                "required": ["company", "name", "permissions", "expires_on"],
+                "properties": {
+                    "company": { "type": "string", "description": "L’entreprise dont la clé lit les données." },
+                    "name": { "type": "string", "description": "Le nom donné à la clé par l’Administrateur." },
+                    "permissions": {
+                        "type": "array",
+                        "items": { "type": "string", "enum": ["employees", "leaves", "absences", "balances", "reasons"] },
+                        "description": "Ce qu’elle permet de lire. `reasons` ajoute le motif aux demandes et aux absences."
+                    },
+                    "expires_on": { "type": "string", "format": "date", "description": "Le dernier jour où elle fonctionne." }
+                }
+            },
+            "Person": {
+                "type": "object",
+                "required": ["id", "matricule", "name"],
+                "description": "La personne concernée.",
+                "properties": {
+                    "id": { "type": "integer", "description": "Son numéro dans l’application : il ne change jamais." },
+                    "matricule": { "type": "string", "nullable": true, "description": "Son matricule dans l’entreprise, s’il est saisi." },
+                    "name": { "type": "string", "description": "Son nom complet." }
+                }
+            },
+            "Department": {
+                "type": "object",
+                "required": ["id", "name"],
+                "nullable": true,
+                "description": "Son département.",
+                "properties": {
+                    "id": { "type": "integer", "description": "Numéro du département." },
+                    "name": { "type": "string", "description": "Nom du département." }
+                }
+            },
+            "Site": {
+                "type": "object",
+                "required": ["id", "name"],
+                "nullable": true,
+                "description": "Son lieu de travail.",
+                "properties": {
+                    "id": { "type": "integer", "description": "Numéro du site." },
+                    "name": { "type": "string", "description": "Nom du site." }
+                }
+            },
+            "Employee": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "matricule",
+                    "name",
+                    "email",
+                    "job_title",
+                    "department",
+                    "site",
+                    "manager_id",
+                    "hired_on",
+                    "last_day",
+                    "active",
+                    "updated_at"
+                ],
+                "properties": {
+                    "id": { "type": "integer", "description": "Numéro de la personne dans l’application : il ne change jamais." },
+                    "matricule": { "type": "string", "nullable": true, "description": "Matricule dans l’entreprise, s’il est saisi." },
+                    "name": { "type": "string", "description": "Nom complet." },
+                    "email": { "type": "string", "format": "email", "description": "E-mail professionnel, celui de sa connexion." },
+                    "job_title": { "type": "string", "nullable": true, "description": "Poste." },
+                    "department": { "$ref": "#/components/schemas/Department" },
+                    "site": { "$ref": "#/components/schemas/Site" },
+                    "manager_id": { "type": "integer", "nullable": true, "description": "Numéro (`id`) de son responsable." },
+                    "hired_on": { "type": "string", "format": "date", "nullable": true, "description": "Date d’entrée dans l’entreprise." },
+                    "last_day": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true,
+                        "description": "Dernier jour de travail, dès qu’un départ est enregistré."
+                    },
+                    "active": { "type": "boolean", "description": "`false` : le compte est désactivé, la personne est partie." },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Dernière modification de la fiche, de son département, de son site ou de son départ."
+                    }
+                }
+            },
+            "LeaveStatus": {
+                "type": "string",
+                "enum": ["pending", "manager_approved", "accepted", "refused", "cancellation_requested", "cancelled"],
+                "description": "`pending` : en attente ;\n`manager_approved` : validée par le responsable, en attente des RH ;\n`accepted` : acceptée ;\n`refused` : refusée ;\n`cancellation_requested` : acceptée, l’employé a demandé à l’annuler ;\n`cancelled` : annulée."
+            },
+            "LeaveType": {
+                "type": "string",
+                "nullable": true,
+                "enum": ["annual", "marriage", "birth", "bereavement", "unpaid", "recovery", "sick", null],
+                "description": "`annual` : congé annuel ;\n`marriage` : mariage ;\n`birth` : naissance ;\n`bereavement` : décès d’un proche ;\n`unpaid` : sans solde ;\n`recovery` : récupération ;\n`sick` : maladie.\n`null` si la clé n’a pas l’accès « Motif des absences »."
+            },
+            "Leave": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "employee",
+                    "status",
+                    "type",
+                    "starts_on",
+                    "ends_on",
+                    "starts_at_noon",
+                    "ends_at_noon",
+                    "days",
+                    "requested_on",
+                    "updated_at"
+                ],
+                "properties": {
+                    "id": { "type": "integer", "description": "Numéro de la demande : il ne change jamais." },
+                    "employee": { "$ref": "#/components/schemas/Person" },
+                    "status": { "$ref": "#/components/schemas/LeaveStatus" },
+                    "type": { "$ref": "#/components/schemas/LeaveType" },
+                    "starts_on": { "type": "string", "format": "date", "description": "Premier jour." },
+                    "ends_on": { "type": "string", "format": "date", "description": "Dernier jour, compris." },
+                    "starts_at_noon": { "type": "boolean", "description": "Le premier jour, seulement l’après-midi." },
+                    "ends_at_noon": { "type": "boolean", "description": "Le dernier jour, seulement le matin." },
+                    "days": {
+                        "type": "number",
+                        "multipleOf": 0.5,
+                        "minimum": 0,
+                        "description": "Jours de travail concernés, sans les repos ni les jours fériés. Recalculé à chaque lecture : un jour férié ajouté peut le changer sans changer `updated_at`."
+                    },
+                    "requested_on": { "type": "string", "format": "date", "description": "Date de la demande." },
+                    "updated_at": { "type": "string", "format": "date-time", "description": "Dernière modification de la demande." }
+                }
+            },
+            "DeletedLeave": {
+                "type": "object",
+                "required": ["id", "deleted_at"],
+                "properties": {
+                    "id": { "type": "integer", "description": "Numéro qu’avait la demande." },
+                    "deleted_at": { "type": "string", "format": "date-time", "description": "Moment de la suppression." }
+                }
+            },
+            "Absence": {
+                "type": "object",
+                "required": ["date", "employee", "part", "kind", "type", "leave_id"],
+                "properties": {
+                    "date": { "type": "string", "format": "date", "description": "Le jour." },
+                    "employee": { "$ref": "#/components/schemas/Person" },
+                    "part": {
+                        "type": "string",
+                        "enum": ["full", "morning", "afternoon"],
+                        "description": "Quand la personne est absente : `full` toute la journée, `morning` le matin, `afternoon` l’après-midi."
+                    },
+                    "kind": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": ["leave", "unjustified", null],
+                        "description": "`leave` : congé ou arrêt ;\n`unjustified` : absence sans congé, constatée par le pointage.\n`null` si la clé n’a pas l’accès « Motif des absences »."
+                    },
+                    "type": { "$ref": "#/components/schemas/LeaveType" },
+                    "leave_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "Numéro de la demande de congé. `null` pour une absence sans congé, ou si la clé n’a pas l’accès « Motif des absences »."
+                    }
+                }
+            },
+            "Balance": {
+                "type": "object",
+                "required": ["employee", "year", "entitlement", "earned", "used", "carried_over", "carried_over_until", "remaining", "as_of"],
+                "properties": {
+                    "employee": { "$ref": "#/components/schemas/Person" },
+                    "year": { "type": "integer", "description": "Année du solde." },
+                    "entitlement": { "type": "number", "minimum": 0, "description": "Jours acquis sur une année entière, ancienneté comprise." },
+                    "earned": { "type": "number", "minimum": 0, "description": "Jours acquis à ce jour, depuis le 1er janvier ou l’embauche." },
+                    "used": { "type": "number", "minimum": 0, "description": "Jours pris ou acceptés cette année, y compris ceux à venir." },
+                    "carried_over": { "type": "number", "minimum": 0, "description": "Jours reportés de l’année précédente." },
+                    "carried_over_until": { "type": "string", "format": "date", "description": "Dernier jour pour prendre les jours reportés." },
+                    "remaining": {
+                        "type": "number",
+                        "description": "Jours restants : acquis et reportés, moins ceux pris ou acceptés. Après `carried_over_until`, seuls les jours reportés déjà pris comptent encore. Peut être négatif."
+                    },
+                    "as_of": { "type": "string", "format": "date", "description": "Jour du calcul." }
+                }
+            },
+            "Error": {
+                "type": "object",
+                "required": ["error"],
+                "properties": {
+                    "error": {
+                        "type": "object",
+                        "required": ["code", "message"],
+                        "properties": {
+                            "code": {
+                                "type": "string",
+                                "enum": [
+                                    "missing_key",
+                                    "invalid_key",
+                                    "revoked_key",
+                                    "expired_key",
+                                    "company_suspended",
+                                    "missing_permission",
+                                    "not_found",
+                                    "read_only",
+                                    "invalid_parameters",
+                                    "too_many_calls",
+                                    "server_error",
+                                    "unavailable"
+                                ],
+                                "description": "Pour le programme : il ne change jamais."
+                            },
+                            "message": { "type": "string", "description": "Pour la personne qui le lit, en français : il peut changer." },
+                            "fields": {
+                                "type": "object",
+                                "additionalProperties": { "type": "array", "items": { "type": "string" } },
+                                "description": "Avec `invalid_parameters` seulement : ce qui ne va pas, paramètre par paramètre."
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "responses": {
+            "Unauthorized": {
+                "description": "Clé absente (`missing_key`), inconnue à cette adresse (`invalid_key`), retirée (`revoked_key`) ou expirée (`expired_key`).",
+                "content": {
+                    "application/json": {
+                        "schema": { "$ref": "#/components/schemas/Error" },
+                        "example": { "error": { "code": "invalid_key", "message": "Clé inconnue à cette adresse." } }
+                    }
+                }
+            },
+            "Forbidden": {
+                "description": "La clé ne donne pas accès à ces données (`missing_permission`), ou le compte de l’entreprise est suspendu (`company_suspended`).",
+                "content": {
+                    "application/json": {
+                        "schema": { "$ref": "#/components/schemas/Error" },
+                        "example": { "error": { "code": "missing_permission", "message": "Cette clé ne donne pas accès à ces données." } }
+                    }
+                }
+            },
+            "NotFound": {
+                "description": "Adresse ou élément introuvable (`not_found`).",
+                "content": {
+                    "application/json": {
+                        "schema": { "$ref": "#/components/schemas/Error" },
+                        "example": { "error": { "code": "not_found", "message": "Adresse ou élément introuvable." } }
+                    }
+                }
+            },
+            "InvalidParameters": {
+                "description": "Un paramètre est inconnu, vide ou mal écrit (`invalid_parameters`).",
+                "content": {
+                    "application/json": {
+                        "schema": { "$ref": "#/components/schemas/Error" },
+                        "example": {
+                            "error": {
+                                "code": "invalid_parameters",
+                                "message": "Un paramètre n’est pas valable.",
+                                "fields": { "limite": ["Paramètre inconnu : limite."] }
+                            }
+                        }
+                    }
+                }
+            },
+            "TooManyCalls": {
+                "description": "Trop d’appels en une minute (`too_many_calls`) : attendez le nombre de secondes de l’en-tête `Retry-After`.",
+                "headers": {
+                    "Retry-After": { "description": "Secondes à attendre.", "schema": { "type": "integer" } }
+                },
+                "content": {
+                    "application/json": {
+                        "schema": { "$ref": "#/components/schemas/Error" },
+                        "example": {
+                            "error": {
+                                "code": "too_many_calls",
+                                "message": "Trop d’appels : attendez le nombre de secondes indiqué par l’en-tête « Retry-After »."
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -119,6 +119,8 @@ sign-in page for a company's subdomain.
 gets its subdomain (its slug; seen on the platform's companies list) and keeps
 its data. Tell people their new address: careers links and attestation QR codes
 made before point to the `laravel.cloud` address and stop working there.
+Programs connected with a key (**Connexions API**) keep working on it: the key,
+not the address, names the company.
 
 Add **two** domains in the environment: the bare domain (`tadbir-rh.ma`) and the
 wildcard (`*.tadbir-rh.ma`). The wildcard serves every company (`{slug}.tadbir-rh.ma`)

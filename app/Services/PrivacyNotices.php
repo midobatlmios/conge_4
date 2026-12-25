@@ -2,10 +2,13 @@
 
 namespace App\Services;
 
+use App\Enums\ApiPermission;
+use App\Models\ApiKey;
 use App\Models\Company;
 use App\Models\CompanySetting;
 use App\Models\PrivacyAcceptance;
 use App\Models\PrivacyNotice;
+use App\Support\CurrentCompany;
 use App\Support\RetentionRules;
 use Illuminate\Support\Facades\DB;
 
@@ -27,6 +30,9 @@ class PrivacyNotices
 
     /** Where the company says its data is kept (companies.cndp_steps.hosting). */
     public const HOSTING = ['maroc' => 'Au Maroc', 'etranger' => 'Hors du Maroc, en tout ou partie'];
+
+    /** What the API gives of an employee's record (Api\EmployeeController). */
+    private const RECORD = 'nom, matricule, e-mail professionnel, poste, département, site, responsable, dates d\'entrée et de sortie';
 
     /** The version in force, written first if the text changed. For the current company. */
     public function current(Company $company): PrivacyNotice
@@ -65,6 +71,50 @@ class PrivacyNotices
         return $notice;
     }
 
+    /**
+     * Whether connecting a program (T7) has everyone accept the notice again:
+     * the company's first one ever, or its first that reads why people are
+     * away. The same comparison as current(), as if the key were there already.
+     */
+    public function connectionMustBeAccepted(bool $reasons): bool
+    {
+        $connections = array_values(array_unique([...$this->connections(), 'program', ...($reasons ? ['reasons'] : [])]));
+
+        return PrivacyNotice::query()->latest('number')->value('substance')
+            !== $this->substance(app(CurrentCompany::class)->get(), connections: $connections);
+    }
+
+    /**
+     * "Logiciel de paie (Préparer la paie ; prestataire : Cabinet Alami)": a
+     * connected program (T7) in the Administrateur's words, for the notice and the register.
+     */
+    public static function program(ApiKey $key): string
+    {
+        return "{$key->name} (".rtrim($key->purpose, ' .;').($key->provider === null ? '' : " ; prestataire : {$key->provider}").')';
+    }
+
+    /**
+     * What a connected program reads about someone, said to them: "votre nom,
+     * votre matricule et vos demandes de congé, sans le motif des absences".
+     */
+    public static function reads(ApiKey $key, bool $detailed = true): string
+    {
+        $data = collect([
+            ...($key->allows(ApiPermission::Employees)
+                ? ['votre fiche professionnelle'.($detailed ? ' ('.self::RECORD.')' : '')]
+                : ['votre nom', 'votre matricule']),
+            ...($key->allows(ApiPermission::Leaves) ? ['vos demandes de congé'] : []),
+            ...($key->allows(ApiPermission::Absences) ? ['vos jours d\'absence'] : []),
+            ...($key->allows(ApiPermission::Balances) ? ['votre solde de congés'] : []),
+        ])->join(', ', ' et ');
+
+        return $data.match (true) {
+            ! $key->allows(ApiPermission::Leaves) && ! $key->allows(ApiPermission::Absences) => '',
+            $key->allows(ApiPermission::Reasons) => ', avec le motif des absences, maladie comprise',
+            default => ', sans le motif des absences',
+        };
+    }
+
     private function write(Company $company, int $number, int $textVersion, bool $mustAccept): PrivacyNotice
     {
         return PrivacyNotice::create([
@@ -73,7 +123,24 @@ class PrivacyNotices
         ]);
     }
 
-    private function substance(Company $company, int $textVersion = self::TEXT_VERSION): string
+    /**
+     * What connecting programs (T7) made true once and for all: keys are never
+     * deleted. Which ones work today only changes the text.
+     *
+     * @return list<string> 'program': one was connected; 'reasons': one was told why people are away
+     */
+    private function connections(): array
+    {
+        $keys = ApiKey::query()->get(['id', 'permissions']);
+
+        return array_keys(array_filter([
+            'program' => $keys->isNotEmpty(),
+            'reasons' => $keys->contains(fn (ApiKey $key) => $key->allows(ApiPermission::Reasons)),
+        ]));
+    }
+
+    /** @param  list<string>|null  $connections  null: the company's own */
+    private function substance(Company $company, int $textVersion = self::TEXT_VERSION, ?array $connections = null): string
     {
         // Version 1 always told the default periods.
         $periods = $textVersion === 1 ? config('conge.retention') : RetentionRules::all($company);
@@ -83,6 +150,10 @@ class PrivacyNotices
         if ($textVersion !== 1 && ($documents = RetentionRules::documents($company)) !== []) {
             ksort($documents);
             $told[] = $documents;
+        }
+        // The same for a company that never connected a program (T7).
+        if ($textVersion !== 1 && ($connections ??= $this->connections()) !== []) {
+            $told[] = $connections;
         }
 
         return hash('sha256', (string) json_encode($told));
@@ -143,6 +214,7 @@ class PrivacyNotices
                     'votre responsable : vos demandes de congé, votre planning, vos corrections de pointage, vos notes de frais et vos entretiens annuels, sans vos justificatifs d\'absence ni votre dossier personnel ;',
                     'vos collègues : votre nom, poste et département (organigramme) et vos dates d\'absence, sans leur motif ; ceux de votre équipe ou de votre département voient aussi vos heures prévues (planning).',
                 ]],
+                ...($old ? [] : $this->connectedPrograms()),
                 ['text' => 'Chaque consultation ou modification de vos données par une autre personne est enregistrée dans un journal.'],
             ]],
             $old ? null : ['title' => 'Où sont vos données', 'blocks' => [
@@ -167,5 +239,29 @@ class PrivacyNotices
         ];
 
         return array_values(array_filter($sections));
+    }
+
+    /**
+     * The programs connected today (T7): what for, who runs them, and what each reads.
+     *
+     * @return list<array{text?: string, items?: list<string>}> Empty without any
+     */
+    private function connectedPrograms(): array
+    {
+        $keys = ApiKey::query()->working()->orderBy('name')->orderBy('id')->get();
+        if ($keys->isEmpty()) {
+            return [];
+        }
+
+        // A key and the one about to replace it: one program.
+        $programs = $keys->map(fn (ApiKey $key) => self::program($key).' : '.self::reads($key, detailed: false))->unique()->values();
+
+        return [
+            ['text' => 'Logiciels connectés par l\'entreprise : ils lisent les données indiquées, sans pouvoir les modifier.'],
+            ['items' => $programs->map(fn (string $program, int $i) => $program.($i === $programs->count() - 1 ? '.' : ' ;'))->all()],
+            // Once, however many programs read it.
+            ...($keys->contains(fn (ApiKey $key) => $key->allows(ApiPermission::Employees))
+                ? [['text' => 'Votre fiche professionnelle : '.self::RECORD.'.']] : []),
+        ];
     }
 }

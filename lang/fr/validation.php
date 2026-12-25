@@ -9,6 +9,10 @@ return [
 
     'after_or_equal' => 'Le champ :attribute doit être une date égale ou postérieure à :date.',
     'before_or_equal' => 'Le champ :attribute doit être une date égale ou antérieure à :date.',
+    'between' => [
+        'numeric' => 'Le champ :attribute doit être compris entre :min et :max.',
+        'string' => 'Le champ :attribute doit contenir entre :min et :max caractères.',
+    ],
     'boolean' => 'Le champ :attribute doit être vrai ou faux.',
     'confirmed' => 'La confirmation du champ :attribute ne correspond pas.',
     'current_password' => 'Le mot de passe est incorrect.',

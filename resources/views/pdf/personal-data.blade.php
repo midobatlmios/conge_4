@@ -12,7 +12,7 @@
         'decidee_le' => 'Décidée le', 'declare_a_l_assureur_le' => 'Déclaré à l\'assureur le', 'delivree_le' => 'Délivrée le', 'depenses' => 'Dépenses', 'equipe' => 'Équipe', 'etat' => 'État', 'etat_au_retour' => 'État au retour',
         'evaluee_le' => 'Évaluée le', 'gueri_ou_consolide_le' => 'Guéri ou consolidé le', 'intitule' => 'Intitulé', 'jours_de_preavis' => 'Jours de préavis', 'lesions' => 'Lésions', 'materiel' => 'Matériel', 'montant_accepte' => 'Montant accepté',
         'numero_adherent' => 'Numéro d\'adhérent', 'poste_propose' => 'Poste proposé', 'regime' => 'Régime', 'reste_a_rembourser' => 'Reste à rembourser', 'revoquee_le' => 'Révoquée le', 'salaire_propose' => 'Salaire proposé', 'verse_le' => 'Versé le',
-        'notifie_le' => 'Notifié le', 'a_ameliorer' => 'À améliorer', 'cv' => 'CV',
+        'notifie_le' => 'Notifié le', 'a_ameliorer' => 'À améliorer', 'cv' => 'CV', 'gere_par' => 'Géré par', 'donnees_lues' => 'Données lues',
     ];
     $label = fn (string $key) => $words[$key] ?? ucfirst(str_replace('_', ' ', $key));
     // Nested lists on one line each; the payslip's detail is only in the JSON.
@@ -30,7 +30,7 @@
     };
     // Longer tables would make the file slow to build and to read.
     $limit = 60;
-    $titles = ['bulletins_de_paie' => 'Bulletins de paie', 'demandes_de_conge' => 'Demandes de congé', 'consultations' => 'Consultations et modifications par le service RH', 'arrivee_et_depart' => 'Arrivée et départ', 'depart' => 'Départ', 'notices_acceptees' => 'Notices acceptées', 'evolution_de_carriere' => 'Évolution de carrière', 'visites_medicales' => 'Visites médicales du travail', 'prets_et_avances' => 'Prêts et avances', 'equipes' => 'Équipes', 'competences' => 'Compétences', 'delegations' => 'Délégations', 'materiel' => 'Matériel remis'];
+    $titles = ['bulletins_de_paie' => 'Bulletins de paie', 'demandes_de_conge' => 'Demandes de congé', 'logiciels_connectes' => 'Logiciels connectés', 'consultations' => 'Consultations et modifications par le service RH', 'arrivee_et_depart' => 'Arrivée et départ', 'depart' => 'Départ', 'notices_acceptees' => 'Notices acceptées', 'evolution_de_carriere' => 'Évolution de carrière', 'visites_medicales' => 'Visites médicales du travail', 'prets_et_avances' => 'Prêts et avances', 'equipes' => 'Équipes', 'competences' => 'Compétences', 'delegations' => 'Délégations', 'materiel' => 'Matériel remis'];
 @endphp
 @component('pdf.partials.letter', ['company' => $company, 'logo' => $logo, 'title' => 'Données personnelles'])
     <style>
